@@ -124,11 +124,14 @@ function load(){
 
 function counts(){ return S.data.customers.length + ' عميل · ' + S.data.servers.length + ' سيرفر'; }
 function serverName(id){ var s = S.data.servers.find(function(x){ return x.id === id; }); return s ? s.name : "—"; }
+function expOf(c){ return c.expires || (c.server_exp && c.server_exp !== "never" ? c.server_exp : ""); }
+function expText(c){ var e = expOf(c); return e ? e : (c.server_exp === "never" ? "بدون انتهاء" : "—"); }
 function statusOf(c){
   if (!c.enabled) return { k:"off", t:"موقوف" };
-  if (c.expires && c.expires < S.data.today) return { k:"off", t:"منتهي" };
-  if (c.expires){
-    var days = Math.round((new Date(c.expires) - new Date(S.data.today)) / 86400000);
+  var e = expOf(c);
+  if (e && e < S.data.today) return { k:"off", t:"منتهي" };
+  if (e){
+    var days = Math.round((new Date(e) - new Date(S.data.today)) / 86400000);
     if (days <= 7) return { k:"soon", t:"ينتهي بعد " + days + " يوم" };
   }
   return { k:"ok", t:"فعّال" };
@@ -194,9 +197,9 @@ function drawList(){
     return '<div class="card cust" data-id="' + c.id + '"><div class="top"><div class="nm">' + esc(c.name || c.username) + '</div>' +
       '<span class="chip ' + st.k + '">' + st.t + '</span></div>' +
       '<div class="kv"><span>المستخدم: <code>' + esc(c.username) + '</code></span><span>🖥️ ' + esc(serverName(c.server_id)) + '</span>' +
-      (c.expires ? '<span>ينتهي: ' + esc(c.expires) + '</span>' : '') + '<span class="dim">' + ago(c.last_login) + '</span></div>' +
+      (expOf(c) ? '<span>ينتهي: ' + esc(expOf(c)) + '</span>' : '') + '<span class="dim">' + ago(c.last_login) + '</span></div>' +
       (c.note ? '<div class="small muted">' + esc(c.note) + '</div>' : '') +
-      '<div class="row"><button class="btn sm acc" data-a="msg">إرسال للعميل</button><button class="btn sm" data-a="edit">تعديل</button>' +
+      '<div class="row"><button class="btn sm acc" data-a="copy">📋 نسخ البيانات</button><button class="btn sm" data-a="msg">إرسال</button><button class="btn sm" data-a="edit">تعديل</button>' +
       '<button class="btn sm" data-a="toggle">' + (c.enabled ? "إيقاف" : "تفعيل") + '</button><button class="btn sm red" data-a="del">حذف</button></div></div>';
   }).join("") + (rows.length > shown.length ? '<div class="small muted">يظهر أول 300 من ' + rows.length + '. استخدم البحث.</div>' : '');
   list.querySelectorAll(".cust button").forEach(function(b){
@@ -205,6 +208,7 @@ function drawList(){
       var a = b.dataset.a;
       if (a === "edit") customerSheet(c);
       if (a === "msg") sendToCustomer(c);
+      if (a === "copy") copyCustomer(c, b);
       if (a === "toggle") api("customers/" + id, "PUT", Object.assign({}, c, { enabled: !c.enabled })).then(function(){ toast(c.enabled ? "تم الإيقاف" : "تم التفعيل"); return load(); }).catch(function(e){ toast(e.message); });
       if (a === "del" && confirm("حذف " + (c.name || c.username) + "؟\n\nلو دخل التطبيق مرة ثانية ينضاف من جديد. لمنعه استخدم «إيقاف» بدل الحذف.")) api("customers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
     };
@@ -212,14 +216,43 @@ function drawList(){
 }
 
 function customerMessage(c){
+  var code = S.data.downloader_code;
   return (c.name ? "أهلاً " + c.name + "\n\n" : "") +
-    "حمّل تطبيق RAJA TV على التلفزيون: افتح تطبيق Downloader واكتب هذا الرابط:\n" + S.data.download +
-    "\n\nبعد التثبيت ادخل بهذه البيانات:\nاسم المستخدم: " + c.username + "\nكلمة المرور: " + c.password;
+    "📺 بيانات اشتراكك في RAJA TV\n" +
+    "اسم المستخدم: " + c.username + "\n" +
+    "كلمة المرور: " + c.password + "\n" +
+    "ينتهي الاشتراك: " + expText(c) + "\n\n" +
+    "طريقة التثبيت على التلفزيون:\n" +
+    "1- ثبّت تطبيق Downloader من متجر التلفزيون\n" +
+    (code ? "2- افتحه واكتب الكود: " + code + "\n" : "2- افتحه واكتب هذا الرابط:\n" + S.data.download + "\n") +
+    "3- ثبّت RAJA TV، وادخل باسم المستخدم وكلمة المرور";
+}
+/** Asks the server for the line's expiry date first (a few seconds at most), then the message. */
+function freshMessage(c){
+  return api("customers/" + c.id + "/check", "POST", {}).then(function(j){
+    Object.assign(c, j.customer);
+    return customerMessage(c);
+  }).catch(function(){ return customerMessage(c); });
+}
+function copyCustomer(c, btn){
+  btn.disabled = true;
+  var done = function(){ btn.disabled = false; drawList(); };
+  // Safari copies only during the tap: the text is handed over as a promise.
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write){
+    var blob = freshMessage(c).then(function(t){ return new Blob([t], { type: "text/plain" }); });
+    navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })])
+      .then(function(){ toast("تم نسخ بيانات العميل"); })
+      .catch(function(){ return freshMessage(c).then(copy); })
+      .then(done);
+    return;
+  }
+  freshMessage(c).then(copy).then(done);
 }
 function sendToCustomer(c){
-  var text = customerMessage(c);
-  if (navigator.share){ navigator.share({ text: text }).catch(function(){}); return; }
-  copy(text);
+  freshMessage(c).then(function(text){
+    if (navigator.share){ navigator.share({ text: text }).catch(function(){ copy(text); }); return; }
+    copy(text);
+  });
 }
 function copy(text){
   (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function(){ toast("تم النسخ"); }).catch(function(){
@@ -345,12 +378,19 @@ function viewServers(main){
 
 // ------------------------------------------------------------ settings
 function viewSettings(main){
-  main.innerHTML = '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
+  main.innerHTML = '<h2>كود Downloader</h2><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
+    '<input name="downloader_code" dir="ltr" inputmode="numeric" value="' + esc(S.data.downloader_code) + '"><div id="de"></div><button class="btn acc full" id="dgo">حفظ الكود</button></div>' +
+    '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
     '<button class="btn" id="cp">نسخ الرابط</button></div>' +
     '<h2>تغيير كلمة سر المدير</h2><div class="card stack" id="pf"><div><label>الحالية</label><input type="password" name="current"></div>' +
     '<div><label>الجديدة (8 أحرف أو أكثر)</label><input type="password" name="next"></div><div id="pe"></div><button class="btn acc full" id="pgo">تغيير</button></div>' +
     '<h2>الجلسة</h2><button class="btn red full" id="out">تسجيل الخروج</button>';
   document.getElementById("cp").onclick = function(){ copy(S.data.download); };
+  document.getElementById("dgo").onclick = function(){
+    var v = document.querySelector("#dl input").value.trim();
+    api("settings", "POST", { downloader_code: v }).then(function(){ S.data.downloader_code = v; toast("انحفظ الكود"); })
+      .catch(function(e){ document.getElementById("de").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  };
   document.getElementById("pgo").onclick = function(){
     api("password", "POST", readForm(document.getElementById("pf"))).then(function(){ toast("تغيّرت كلمة السر"); render(); })
       .catch(function(e){ document.getElementById("pe").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });

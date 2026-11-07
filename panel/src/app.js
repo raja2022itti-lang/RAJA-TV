@@ -11,6 +11,8 @@
 import { PAGE } from "./page.js";
 
 export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
+/** The Downloader app's short code for the download link (changeable in the panel's settings). */
+export const DOWNLOADER_CODE = "1150841";
 
 const SESSION_DAYS = 30;
 const LOGIN_LIMIT = 12; // failed app logins per IP per window
@@ -26,6 +28,10 @@ export function migrate(db) {
     expires TEXT NOT NULL DEFAULT '', created INTEGER, last_login INTEGER, logins INTEGER NOT NULL DEFAULT 0,
     UNIQUE(server_id, username))`);
   db.all(`CREATE INDEX IF NOT EXISTS customers_login ON customers(username)`);
+  // Added later: what the IPTV server itself says about the line (expiry date, status).
+  const cols = db.all(`PRAGMA table_info(customers)`).map((c) => c.name);
+  if (!cols.includes("server_exp")) db.all(`ALTER TABLE customers ADD COLUMN server_exp TEXT NOT NULL DEFAULT ''`);
+  if (!cols.includes("server_status")) db.all(`ALTER TABLE customers ADD COLUMN server_status TEXT NOT NULL DEFAULT ''`);
   db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
@@ -241,19 +247,36 @@ export class PanelApp {
     });
   }
 
-  /** Asks the server itself whether it takes these details: true, false, or null (no clear answer). */
-  async checkLine(server, username, password) {
+  /**
+   * Asks the server itself about a line: { auth: true | false | null (no clear answer),
+   * exp: "YYYY-MM-DD" | "never" | "", status }.
+   */
+  async lineInfo(server, username, password) {
     try {
       const u = `${server}/player_api.php?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
-      const r = await this.fetchLine(u);
-      const o = JSON.parse(r);
-      const auth = o && o.user_info && o.user_info.auth;
-      if (auth === 1 || auth === "1") return true;
-      if (auth === 0 || auth === "0" || (o && o.user_info === undefined && o.auth === 0)) return false;
-      return null;
+      const o = JSON.parse(await this.fetchLine(u));
+      const ui = o && o.user_info;
+      const a = ui ? ui.auth : o && o.auth;
+      if (a === 0 || a === "0") return { auth: false, exp: "", status: "" };
+      if (!(a === 1 || a === "1")) return { auth: null, exp: "", status: "" };
+      const secs = Number(ui.exp_date);
+      // Riyadh time (UTC+3), like the reseller panel shows it.
+      const exp = ui.exp_date == null || ui.exp_date === "" || secs === 0 ? "never"
+        : Number.isFinite(secs) ? new Date((secs + 3 * 3600) * 1000).toISOString().slice(0, 10) : "";
+      return { auth: true, exp, status: String(ui.status || "") };
     } catch {
-      return null;
+      return { auth: null, exp: "", status: "" };
     }
+  }
+
+  /** Whether the server takes these details: true, false, or null (no clear answer). */
+  async checkLine(server, username, password) {
+    return (await this.lineInfo(server, username, password)).auth;
+  }
+
+  saveLineInfo(id, info) {
+    if (info.auth !== true) return;
+    this.db.all(`UPDATE customers SET server_exp = ?, server_status = ? WHERE id = ?`, info.exp, info.status, id);
   }
 
   async fetchLine(url) {
@@ -283,7 +306,8 @@ export class PanelApp {
       return fail(400, "bad", "بيانات غير صحيحة.");
     }
     // The server is asked too when it can be reached; an app cannot add made-up customers.
-    if ((await this.checkLine(server.url, username, password)) === false) {
+    const info = await this.lineInfo(server.url, username, password);
+    if (info.auth === false) {
       this.failed("app:" + ip);
       return fail(401, "wrong", "اسم المستخدم أو كلمة المرور غير صحيحة.");
     }
@@ -297,6 +321,7 @@ export class PanelApp {
         `INSERT INTO customers(server_id, username, password, note, created) VALUES(?, ?, ?, ?, ?) RETURNING *`,
         server.id, username, password, "انضاف تلقائياً من التطبيق", Date.now());
     }
+    this.saveLineInfo(c.id, info);
     return this.signedIn(c);
   }
 
@@ -355,6 +380,14 @@ export class PanelApp {
 
     if (route === "data" && method === "GET") return json({ ok: true, ...this.data() });
 
+    if (route === "settings" && method === "POST") {
+      const b = await this.body(request);
+      const code = str(b.downloader_code, 20);
+      if (code && !/^\d{3,12}$/.test(code)) return fail(400, "code", "كود Downloader أرقام فقط.");
+      this.setMeta("downloader_code", code);
+      return json({ ok: true });
+    }
+
     let m;
     if (route === "servers" && method === "POST") return this.saveServer(null, await this.body(request));
     if ((m = route.match(/^servers\/(\d+)$/))) {
@@ -369,6 +402,15 @@ export class PanelApp {
         return json({ ok: true });
       }
     }
+    if ((m = route.match(/^customers\/(\d+)\/check$/)) && method === "POST") {
+      const c = this.db.one(
+        `SELECT c.*, s.url AS server_url FROM customers c JOIN servers s ON s.id = c.server_id WHERE c.id = ?`, +m[1]);
+      if (!c) return fail(404, "not_found", "العميل غير موجود.");
+      const info = await this.lineInfo(c.server_url, c.username, c.password);
+      this.saveLineInfo(c.id, info);
+      const fresh = this.db.one(`SELECT * FROM customers WHERE id = ?`, c.id);
+      return json({ ok: true, reached: info.auth !== null, valid: info.auth, customer: fresh });
+    }
     if (route === "import" && method === "POST") return this.importLines(await this.body(request));
     return fail(404, "not_found", "Not found");
   }
@@ -378,9 +420,10 @@ export class PanelApp {
       `SELECT s.id, s.name, s.url, COUNT(c.id) AS count FROM servers s LEFT JOIN customers c ON c.server_id = s.id
        GROUP BY s.id ORDER BY s.name COLLATE NOCASE`);
     const customers = this.db.all(
-      `SELECT id, server_id, username, password, name, note, enabled, expires, created, last_login, logins
-       FROM customers ORDER BY id DESC`);
-    return { servers, customers, today: today(), download: DOWNLOAD_URL };
+      `SELECT id, server_id, username, password, name, note, enabled, expires, created, last_login, logins,
+       server_exp, server_status FROM customers ORDER BY id DESC`);
+    const code = this.meta("downloader_code");
+    return { servers, customers, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code };
   }
 
   serverByUrl(url) {

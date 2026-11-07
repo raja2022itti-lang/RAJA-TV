@@ -153,6 +153,42 @@ test("new customer found by the app", async () => {
   assert.equal(r.body.error, "disabled");
 });
 
+test("expiry from the server and Downloader code", async () => {
+  cookie = "";
+  const app = newApp();
+  app.fetchLine = async (u) => {
+    const url = new URL(u);
+    if (url.searchParams.get("username") === "gone") return JSON.stringify({ user_info: { auth: 0 } });
+    if (url.searchParams.get("username") === "forever") return JSON.stringify({ user_info: { auth: 1, status: "Active", exp_date: null } });
+    // 02/02/2028 20:08 Riyadh = 17:08 UTC
+    return JSON.stringify({ user_info: { auth: 1, status: "Active", exp_date: String(Date.UTC(2028, 1, 2, 17, 8) / 1000) } });
+  };
+  await call(app, "POST", "/admin/api/setup", { password: "secret-123" });
+  const sv = (await call(app, "POST", "/admin/api/servers", { name: "H", url: "http://rajatv.xyz:80" })).body.server;
+  assert.equal(sv.url, "http://rajatv.xyz");
+  let d = (await call(app, "GET", "/admin/api/data")).body;
+  assert.equal(d.downloader_code, "1150841");
+  const c = (await call(app, "POST", "/admin/api/customers", { server_id: sv.id, username: "u1", password: "p1" })).body.customer;
+  let r = await call(app, "POST", "/admin/api/customers/" + c.id + "/check", {});
+  assert.equal(r.body.reached, true); assert.equal(r.body.customer.server_exp, "2028-02-02");
+  const f = (await call(app, "POST", "/admin/api/customers", { server_id: sv.id, username: "forever", password: "p" })).body.customer;
+  r = await call(app, "POST", "/admin/api/customers/" + f.id + "/check", {});
+  assert.equal(r.body.customer.server_exp, "never");
+  const g = (await call(app, "POST", "/admin/api/customers", { server_id: sv.id, username: "gone", password: "p" })).body.customer;
+  r = await call(app, "POST", "/admin/api/customers/" + g.id + "/check", {});
+  assert.equal(r.body.valid, false); assert.equal(r.body.customer.server_exp, "");
+  assert.equal((await call(app, "POST", "/admin/api/settings", { downloader_code: "12ab" })).status, 400);
+  await call(app, "POST", "/admin/api/settings", { downloader_code: "777" });
+  d = (await call(app, "GET", "/admin/api/data")).body;
+  assert.equal(d.downloader_code, "777");
+  await call(app, "POST", "/admin/api/settings", { downloader_code: "" });
+  assert.equal((await call(app, "GET", "/admin/api/data")).body.downloader_code, "");
+  // found by the app also stores the date
+  cookie = "";
+  r = await call(app, "POST", "/api/found", { username: "new9", password: "x", server: "http://rajatv.xyz" });
+  assert.equal(r.status, 200);
+});
+
 test("rate limit", async () => {
   cookie = "";
   const app = newApp();
