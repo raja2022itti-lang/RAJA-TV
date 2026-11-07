@@ -18,7 +18,7 @@ android {
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         // RAJA Panel (Cloudflare worker): the customer signs in with only a username and password.
-        val panelUrl = System.getenv("RAJA_PANEL_URL") ?: "https://raja-panel.ctcnvzw6kj.workers.dev"
+        val panelUrl = System.getenv("RAJA_PANEL_URL") ?: "https://raja-tv.ctcnvzw6kj.workers.dev"
         buildConfigField("String", "PANEL_URL", "\"$panelUrl\"")
     }
 

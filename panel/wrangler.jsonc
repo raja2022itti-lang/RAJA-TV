@@ -1,6 +1,6 @@
 {
   // RAJA Panel: deployed by Cloudflare from this folder (Workers > Import a repository, root directory "panel").
-  "name": "raja-panel",
+  "name": "raja-tv",
   "main": "src/index.js",
   "compatibility_date": "2025-09-01",
   "workers_dev": true,

@@ -34,4 +34,4 @@
 - **إرسال للعميل:** رسالة جاهزة فيها رابط التحميل وبيانات الدخول.
 
 النشر: Cloudflare ← Workers & Pages ← Create ← Import a repository ← هذا المستودع، و Root directory = `panel`.
-عنوان اللوحة اللي التطبيق مبني عليه: `https://raja-panel.ctcnvzw6kj.workers.dev` (يتغيّر من `app/build.gradle.kts` أو متغير `RAJA_PANEL_URL`).
+عنوان اللوحة اللي التطبيق مبني عليه: `https://raja-tv.ctcnvzw6kj.workers.dev` (يتغيّر من `app/build.gradle.kts` أو متغير `RAJA_PANEL_URL`).
