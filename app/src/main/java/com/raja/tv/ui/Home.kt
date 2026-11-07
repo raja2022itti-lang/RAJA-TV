@@ -79,7 +79,7 @@ fun HomeScreen(state: HomeState) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("RAJA TV", style = txt(26, true, K.Accent), modifier = Modifier.padding(start = 10.dp, bottom = 14.dp))
-            Tab.entries.filter { it != Tab.HOME }.forEach { tab ->
+            Tab.entries.forEach { tab ->
                 val selected = state.tab == tab
                 Row(
                     Modifier
@@ -426,7 +426,7 @@ private fun Toggle(label: String, on: Boolean, onClick: () -> Unit) {
 }
 
 private fun tabIcon(tab: Tab): Int = when (tab) {
-    Tab.HOME -> R.drawable.ic_tv
+    Tab.HOME -> R.drawable.ic_home
     Tab.LIVE -> R.drawable.ic_tv
     Tab.MOVIES -> R.drawable.ic_movie
     Tab.SHOWS -> R.drawable.ic_series
