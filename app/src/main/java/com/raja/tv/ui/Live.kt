@@ -252,8 +252,14 @@ private fun ChannelRow(ch: Channel, sub: String?, playing: Boolean, modifier: Mo
 @Composable
 private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites: Set<String>) {
     val nav = LocalNav.current
-    val start = state.liveIndex.coerceIn(0, channels.lastIndex)
+    // Back from full screen: its player comes back still playing, on the channel it was showing.
+    val context = LocalContext.current
+    val handed = remember { LiveHandoff.take() }
+    val player = remember { handed?.first ?: buildPlayer(context, live = true) }
+    val handedIndex = remember { handed?.second?.let { u -> channels.indexOfFirst { it.url == u } }?.takeIf { it >= 0 } }
+    val start = (handedIndex ?: state.liveIndex).coerceIn(0, channels.lastIndex)
     var previewIndex by remember { mutableIntStateOf(start) }
+    LaunchedEffect(Unit) { if (handedIndex != null) state.liveIndex = handedIndex }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 3).coerceAtLeast(0))
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -269,8 +275,6 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
     }
     val ch = channels.getOrNull(previewIndex)
     // The preview's player: handed to full screen on OK, so the line's single connection carries on.
-    val context = LocalContext.current
-    val player = remember { buildPlayer(context, live = true) }
     val handedOff = remember { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose { if (!handedOff.value) player.release() }
@@ -294,7 +298,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             PreviewVideo(
-                player, ch,
+                player, ch, handed?.second,
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
@@ -343,8 +347,9 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
 
 /** The small live picture (the screen's one player; tries again if the server refuses for a moment). */
 @Composable
-private fun PreviewVideo(player: ExoPlayer, ch: Channel?, modifier: Modifier) {
+private fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, modifier: Modifier) {
     var loading by remember { mutableStateOf(true) }
+    var adopted by remember { mutableStateOf(playingUrl) }
     var failed by remember { mutableStateOf(false) }
     var errors by remember { mutableIntStateOf(0) }
     DisposableEffect(player) {
@@ -372,6 +377,14 @@ private fun PreviewVideo(player: ExoPlayer, ch: Channel?, modifier: Modifier) {
             player.stop()
             return@LaunchedEffect
         }
+        if (adopted != null && adopted == ch.url) {
+            // Already playing this channel (back from full screen): it just carries on.
+            adopted = null
+            loading = player.playbackState != Player.STATE_READY
+            player.playWhenReady = true
+            return@LaunchedEffect
+        }
+        adopted = null
         loading = true
         player.setMediaItem(item(ch.url))
         player.prepare()

@@ -113,8 +113,10 @@ object LiveHandoff {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val drop = Runnable { release() }
 
-    fun give(p: ExoPlayer, u: String?) {
+    /** [pause]: quiet until taken (when nobody takes it, it is let go a few seconds later). */
+    fun give(p: ExoPlayer, u: String?, pause: Boolean = false) {
         main.removeCallbacks(drop)
+        if (pause) p.playWhenReady = false
         if (player !== p) player?.release()
         player = p
         url = u
@@ -207,6 +209,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     val handed = remember { if (live) LiveHandoff.take() else null }
     val player = remember { handed?.first ?: buildPlayer(context, live) }
     var adoptedUrl by remember { mutableStateOf(handed?.second) }
+    val handedBack = remember { mutableStateOf(false) }
     val channels = (play as? LivePlay)?.channels ?: emptyList()
     var items by remember { mutableStateOf((play as? VodPlay)?.items ?: emptyList()) }
     var index by remember {
@@ -473,8 +476,15 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         onDispose {
             saveVod()
             player.removeListener(listener)
-            player.release()
+            if (!handedBack.value) player.release()
         }
+    }
+
+    // Back from a channel: the stream goes on in the channel preview (no reconnect); the viewer just picks another.
+    BackHandler(enabled = live) {
+        handedBack.value = true
+        LiveHandoff.give(player, channels.getOrNull(index)?.url, pause = true)
+        onExit()
     }
 
     BackHandler(enabled = panel != Panel.NONE || digits.isNotEmpty() || nextIn >= 0) {
