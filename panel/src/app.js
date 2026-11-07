@@ -1,6 +1,9 @@
 // RAJA Panel: the reseller's customers on all their IPTV servers, in one place.
 // The app sends only a username and password to /api/login; the panel answers with that
 // customer's server, so the customer never needs a server link.
+// A customer the panel does not know yet: /api/login answers "unknown" with the servers' links, the
+// app tries the details on each, and reports the one that took them to /api/found, which adds the
+// customer by itself (lines made on the reseller panels work at once, with nothing to type here).
 //
 // `db` is a small SQL helper: all(sql, ...args) -> rows, one(sql, ...args) -> row | null.
 // It runs on the panel's Durable Object (SQLite) on Cloudflare, and on node:sqlite in the tests.
@@ -182,6 +185,7 @@ export class PanelApp {
         });
       }
       if (path === "/api/login" && method === "POST") return await this.appLogin(request);
+      if (path === "/api/found" && method === "POST") return await this.appFound(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
       if (path.startsWith("/admin/api/")) return await this.admin(request, path.slice("/admin/api/".length), method);
       return fail(404, "not_found", "Not found");
@@ -215,20 +219,85 @@ export class PanelApp {
       username, password);
     if (!rows.length) {
       this.failed("app:" + ip);
-      return fail(401, "wrong", "اسم المستخدم أو كلمة المرور غير صحيحة.");
+      const servers = this.db.all(`SELECT url FROM servers ORDER BY id`).map((r) => r.url);
+      if (!servers.length) return fail(401, "wrong", "اسم المستخدم أو كلمة المرور غير صحيحة.");
+      return json({ ok: false, error: "unknown", message: "حساب جديد: نبحث عن سيرفره…", servers }, 404);
     }
-    const c = rows[0];
+    return this.signedIn(rows[0]);
+  }
+
+  signedIn(c) {
     if (!c.enabled) return fail(403, "disabled", "اشتراكك موقوف. تواصل مع المزوّد.");
     if (c.expires && c.expires < today()) return fail(403, "expired", "انتهى اشتراكك. تواصل مع المزوّد للتجديد.");
     this.db.all(`UPDATE customers SET last_login = ?, logins = logins + 1 WHERE id = ?`, Date.now(), c.id);
+    const s = this.db.one(`SELECT url FROM servers WHERE id = ?`, c.server_id);
     return json({
       ok: true,
-      server: c.server_url,
+      server: s.url,
       username: c.username,
       password: c.password,
       name: c.name,
       expires: c.expires || null,
     });
+  }
+
+  /** Asks the server itself whether it takes these details: true, false, or null (no clear answer). */
+  async checkLine(server, username, password) {
+    try {
+      const u = `${server}/player_api.php?username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`;
+      const r = await this.fetchLine(u);
+      const o = JSON.parse(r);
+      const auth = o && o.user_info && o.user_info.auth;
+      if (auth === 1 || auth === "1") return true;
+      if (auth === 0 || auth === "0" || (o && o.user_info === undefined && o.auth === 0)) return false;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  async fetchLine(url) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 6000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal, headers: { "user-agent": "RAJA Panel" } });
+      return await r.text();
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  /** The app found which server takes a new customer's details: add (or update) the customer. */
+  async appFound(request) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    if (this.limited("app:" + ip, LOGIN_LIMIT)) {
+      return fail(429, "too_many", "محاولات كثيرة. انتظر 10 دقائق وحاول مرة ثانية.");
+    }
+    const b = await this.body(request);
+    const username = str(b.username, 120);
+    const password = str(b.password, 120);
+    const url = normalizeServer(b.server);
+    const server = url ? this.serverByUrl(url) : null;
+    if (!username || !password || !server || /\s/.test(username) || /\s/.test(password)) {
+      this.failed("app:" + ip);
+      return fail(400, "bad", "بيانات غير صحيحة.");
+    }
+    // The server is asked too when it can be reached; an app cannot add made-up customers.
+    if ((await this.checkLine(server.url, username, password)) === false) {
+      this.failed("app:" + ip);
+      return fail(401, "wrong", "اسم المستخدم أو كلمة المرور غير صحيحة.");
+    }
+    let c = this.db.one(`SELECT * FROM customers WHERE server_id = ? AND username = ?`, server.id, username);
+    if (c) {
+      if (c.password !== password) {
+        c = this.db.one(`UPDATE customers SET password = ? WHERE id = ? RETURNING *`, password, c.id);
+      }
+    } else {
+      c = this.db.one(
+        `INSERT INTO customers(server_id, username, password, note, created) VALUES(?, ?, ?, ?, ?) RETURNING *`,
+        server.id, username, password, "انضاف تلقائياً من التطبيق", Date.now());
+    }
+    return this.signedIn(c);
   }
 
   // ------------------------------------------------------------ admin

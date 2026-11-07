@@ -2,12 +2,16 @@ package com.raja.tv.data
 
 import com.raja.tv.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** The panel refused the customer (wrong details, stopped, expired): the message is for the viewer. */
 class PanelDenied(message: String, val code: String) : IOException(message)
@@ -20,12 +24,47 @@ class PanelDenied(message: String, val code: String) : IOException(message)
 object Panel {
     val url: String get() = BuildConfig.PANEL_URL.trimEnd('/')
 
-    /** The customer's Xtream account from the panel; throws [PanelDenied] or a network error. */
+    /** For trying a new customer's details on each server: a quicker answer than the content loads. */
+    private val quick by lazy {
+        Repo.http.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build()
+    }
+
+    /**
+     * The customer's Xtream account from the panel; throws [PanelDenied] or a network error.
+     * A customer the panel does not know yet: their details are tried on the panel's servers, and the
+     * server that takes them is reported, so the panel adds the customer by itself.
+     */
     suspend fun login(user: String, pass: String): Account = withContext(Dispatchers.IO) {
-        val body = JSONObject().put("username", user.trim()).put("password", pass.trim())
-            .put("app", "RAJA TV ${BuildConfig.VERSION_NAME}")
-            .toString().toRequestBody("application/json".toMediaType())
-        val req = Request.Builder().url("$url/api/login").post(body).build()
+        val u = user.trim()
+        val p = pass.trim()
+        val (code, o) = post("/api/login", JSONObject().put("username", u).put("password", p))
+        if (code == 404 && o.optString("error") == "unknown") {
+            val list = o.optJSONArray("servers")
+            val servers = (0 until (list?.length() ?: 0)).map { list!!.getString(it) }
+            val found = findServer(servers, u, p) ?: throw PanelDenied("اسم المستخدم أو كلمة المرور غير صحيحة.", "wrong")
+            val (code2, o2) = post("/api/found", JSONObject().put("username", u).put("password", p).put("server", found))
+            return@withContext account(code2, o2)
+        }
+        account(code, o)
+    }
+
+    /** The first server (in the panel's order) that takes these details, or null. */
+    private suspend fun findServer(servers: List<String>, user: String, pass: String): String? = coroutineScope {
+        servers.map { s ->
+            async {
+                try {
+                    Xtream(quick, Account(Account.XTREAM, s.trimEnd('/'), user, pass)).info()
+                    s
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        }.awaitAll().firstOrNull { it != null }
+    }
+
+    private fun post(path: String, json: JSONObject): Pair<Int, JSONObject> {
+        val body = json.put("app", "RAJA TV ${BuildConfig.VERSION_NAME}").toString().toRequestBody("application/json".toMediaType())
+        val req = Request.Builder().url("$url$path").post(body).build()
         Repo.http.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
             val o = try {
@@ -33,19 +72,23 @@ object Panel {
             } catch (e: Exception) {
                 throw IOException("اللوحة ما ردّت (HTTP ${r.code})")
             }
-            if (!r.isSuccessful || !o.optBoolean("ok")) {
-                val msg = o.optString("message").ifBlank { "ما قدرنا ندخل (HTTP ${r.code})" }
-                // 429 and server errors are temporary: only a clear refusal signs the customer out.
-                if (r.code == 401 || r.code == 403) throw PanelDenied(msg, o.optString("error"))
-                throw IOException(msg)
-            }
-            Account(
-                kind = Account.XTREAM,
-                server = o.getString("server").trimEnd('/'),
-                user = o.getString("username"),
-                pass = o.getString("password"),
-                panel = true
-            )
+            return r.code to o
         }
+    }
+
+    private fun account(code: Int, o: JSONObject): Account {
+        if (code !in 200..299 || !o.optBoolean("ok")) {
+            val msg = o.optString("message").ifBlank { "ما قدرنا ندخل (HTTP $code)" }
+            // 429 and server errors are temporary: only a clear refusal signs the customer out.
+            if (code == 401 || code == 403) throw PanelDenied(msg, o.optString("error"))
+            throw IOException(msg)
+        }
+        return Account(
+            kind = Account.XTREAM,
+            server = o.getString("server").trimEnd('/'),
+            user = o.getString("username"),
+            pass = o.getString("password"),
+            panel = true
+        )
     }
 }

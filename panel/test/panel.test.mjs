@@ -63,7 +63,9 @@ test("whole flow", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.body.server, "http://x.com:8080"); assert.equal(r.body.username, "ali"); assert.equal(r.body.name, "Ali");
   r = await call(app, "POST", "/api/login", { username: "ali", password: "111" });
-  assert.equal(r.status, 401);
+  assert.equal(r.status, 404);
+  assert.equal(r.body.error, "unknown");
+  assert.deepEqual(r.body.servers.sort(), ["http://hydra.tv", "http://x.com:8080"]);
   r = await call(app, "POST", "/api/login", { username: "sara", password: "222" });
   assert.equal(r.body.server, "http://hydra.tv");
 
@@ -103,6 +105,52 @@ test("whole flow", async () => {
   assert.equal((await call(app, "GET", "/admin/api/data")).status, 200);
   await call(app, "POST", "/admin/api/logout", {});
   assert.equal((await call(app, "GET", "/admin/api/data")).status, 401);
+});
+
+test("new customer found by the app", async () => {
+  cookie = "";
+  const app = newApp();
+  // the IPTV servers as the panel sees them
+  const lines = { "http://x.com:8080": { new1: "pw1" } };
+  app.fetchLine = async (u) => {
+    const url = new URL(u);
+    const origin = url.origin;
+    if (origin === "http://down.tv") throw new Error("unreachable");
+    const ok = lines[origin] && lines[origin][url.searchParams.get("username")] === url.searchParams.get("password");
+    return JSON.stringify({ user_info: { auth: ok ? 1 : 0 } });
+  };
+  await call(app, "POST", "/admin/api/setup", { password: "secret-123" });
+  await call(app, "POST", "/admin/api/servers", { name: "X", url: "x.com:8080" });
+  await call(app, "POST", "/admin/api/servers", { name: "Down", url: "http://down.tv" });
+  cookie = "";
+  let r = await call(app, "POST", "/api/login", { username: "new1", password: "pw1" });
+  assert.equal(r.body.error, "unknown");
+  // made-up details on a server that answers: refused
+  r = await call(app, "POST", "/api/found", { username: "fake", password: "nope", server: "http://x.com:8080" });
+  assert.equal(r.status, 401);
+  // unknown server: refused
+  r = await call(app, "POST", "/api/found", { username: "new1", password: "pw1", server: "http://evil.com" });
+  assert.equal(r.status, 400);
+  // the real line: added, signed in
+  r = await call(app, "POST", "/api/found", { username: "new1", password: "pw1", server: "http://x.com:8080" });
+  assert.equal(r.status, 200); assert.equal(r.body.server, "http://x.com:8080");
+  // a server the panel cannot reach: trusted (the app already got in)
+  r = await call(app, "POST", "/api/found", { username: "d1", password: "p", server: "http://down.tv" });
+  assert.equal(r.status, 200);
+  // next time it is known
+  r = await call(app, "POST", "/api/login", { username: "new1", password: "pw1" });
+  assert.equal(r.status, 200);
+  // admin sees them; stopping one stops /api/found too
+  await call(app, "POST", "/admin/api/login", { password: "secret-123" });
+  const d = (await call(app, "GET", "/admin/api/data")).body;
+  assert.equal(d.customers.length, 2);
+  const n1 = d.customers.find((c) => c.username === "new1");
+  assert.equal(n1.note, "انضاف تلقائياً من التطبيق");
+  await call(app, "PUT", "/admin/api/customers/" + n1.id, { ...n1, enabled: false });
+  cookie = "";
+  lines["http://x.com:8080"].new1 = "pw2"; // password changed on the reseller panel
+  r = await call(app, "POST", "/api/found", { username: "new1", password: "pw2", server: "http://x.com:8080" });
+  assert.equal(r.body.error, "disabled");
 });
 
 test("rate limit", async () => {

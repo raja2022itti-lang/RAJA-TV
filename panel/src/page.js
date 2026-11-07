@@ -185,9 +185,9 @@ function drawList(){
     return true;
   });
   if (!S.data.servers.length){
-    list.innerHTML = '<div class="card muted">ابدأ بإضافة عملائك من تبويب «إضافة». تقدر تلصق روابط get.php وتنضاف السيرفرات تلقائياً.</div>'; return;
+    list.innerHTML = '<div class="card muted">ابدأ بإضافة روابط سيرفراتك من تبويب «السيرفرات». بعدها أي عميل يدخل في التطبيق باليوزر والرمز ينضاف هنا تلقائياً.</div>'; return;
   }
-  if (!rows.length){ list.innerHTML = '<div class="card muted">ما فيه عملاء بهذا البحث.</div>'; return; }
+  if (!rows.length){ list.innerHTML = '<div class="card muted">' + (S.data.customers.length ? 'ما فيه عملاء بهذا البحث.' : 'ما دخل أي عميل بعد. أي خط تسويه في لوحة الريسيلر، يدخل فيه العميل باليوزر والرمز وينضاف هنا تلقائياً.') + '</div>'; return; }
   var shown = rows.slice(0, 300);
   list.innerHTML = shown.map(function(c){
     var st = statusOf(c);
@@ -206,7 +206,7 @@ function drawList(){
       if (a === "edit") customerSheet(c);
       if (a === "msg") sendToCustomer(c);
       if (a === "toggle") api("customers/" + id, "PUT", Object.assign({}, c, { enabled: !c.enabled })).then(function(){ toast(c.enabled ? "تم الإيقاف" : "تم التفعيل"); return load(); }).catch(function(e){ toast(e.message); });
-      if (a === "del" && confirm("حذف " + (c.name || c.username) + "؟")) api("customers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
+      if (a === "del" && confirm("حذف " + (c.name || c.username) + "؟\n\nلو دخل التطبيق مرة ثانية ينضاف من جديد. لمنعه استخدم «إيقاف» بدل الحذف.")) api("customers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
     };
   });
 }
@@ -312,7 +312,7 @@ function viewAdd(main){
 
 // ------------------------------------------------------------ servers
 function viewServers(main){
-  main.innerHTML = '<h2>السيرفرات</h2><div class="small muted">لو المزوّد غيّر رابط السيرفر، عدّله هنا مرة وحدة وينتقل كل عملائه تلقائياً.</div>' +
+  main.innerHTML = '<h2>السيرفرات</h2><div class="small muted">أضف رابط كل سيرفر عندك (مثل http://server.com:8080). العميل الجديد يكتب اليوزر والرمز فقط، والتطبيق يجرّبها على هذه السيرفرات ويضيفه هنا تلقائياً. ولو المزوّد غيّر الرابط، عدّله هنا مرة وحدة.</div>' +
     '<div class="stack" style="margin-top:12px">' + (S.data.servers.length ? S.data.servers.map(function(s){
       return '<div class="card" data-id="' + s.id + '"><div class="top row"><b style="flex:1">' + esc(s.name) + '</b><span class="chip">' + s.count + ' عميل</span></div>' +
         '<div class="kv" style="margin:6px 0 10px"><code>' + esc(s.url) + '</code></div>' +
