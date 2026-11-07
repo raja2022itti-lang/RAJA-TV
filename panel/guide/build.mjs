@@ -7,6 +7,12 @@ import fs from "node:fs";
 export const SOURCES = ["BEIN1", "AE1", "SA2", "SA1", "AR1"].map(
   (n) => `https://epgshare01.online/epgshare01/epg_ripper_${n}.xml.gz`
 );
+/**
+ * Source channels whose programmes are known to be wrong (checked 2026-11-08: SSC showed cartoons,
+ * the UAE file's Alkass channels showed unrelated shows). Better no guide than a wrong one.
+ */
+export const EXCLUDE = [/^KSA\.sports\./i, /^Alkass\..*\.ae$/i];
+
 const WINDOW_MS = 10 * 3600 * 1000; // programmes starting within the next 10 hours
 const PER_CHANNEL = 5;
 
@@ -78,6 +84,7 @@ export function build(parsed) {
   const arabic = new Set();
   for (const { channels, programmes } of parsed) {
     for (const [id, list] of programmes) {
+      if (EXCLUDE.some((r) => r.test(id))) continue;
       list.sort((x, y) => x[0] - y[0]);
       const n = lists.push(list.slice(0, PER_CHANNEL)) - 1;
       ids.push(id);

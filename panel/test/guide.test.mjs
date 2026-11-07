@@ -48,3 +48,10 @@ test("only now and the next few, Arabic preferred", () => {
   const list = g.p[g.keys["beinsports1"]];
   assert.deepEqual(list.map((x) => x[2]), ["مباراة & تحليل", "بعدها"]);
 });
+
+test("channels with known wrong data are left out", () => {
+  const now = Date.UTC(2026, 10, 7, 18, 0, 0);
+  const xml = `<tv><channel id="KSA.sports.1.ae"><display-name>KSA Sports 1</display-name></channel>
+  <programme start="20261107173000 +0000" stop="20261107190000 +0000" channel="KSA.sports.1.ae"><title>Scooby-Doo</title></programme></tv>`;
+  assert.equal(build([parse(xml, now)]).keys["ksasports1"], undefined);
+});
