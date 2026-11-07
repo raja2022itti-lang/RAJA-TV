@@ -1,0 +1,70 @@
+# Builds RAJA TV on every push to main: runs the tests, makes the APK,
+# and publishes it as a release. The newest APK is always at:
+#   https://github.com/raja2022itti-lang/RAJA-TV/releases/latest/download/RAJA-TV.apk
+# The signing key comes from the repo secrets RAJA_KEYSTORE_B64 and RAJA_KEY_PASSWORD
+# (never from the code). Without them the APK is signed with a test key.
+name: Build RAJA TV
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Load signing key
+        env:
+          RAJA_KEYSTORE_B64: ${{ secrets.RAJA_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$RAJA_KEYSTORE_B64" ]; then
+            echo "$RAJA_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/raja.jks"
+            echo "RAJA_KEYSTORE_FILE=$RUNNER_TEMP/raja.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No RAJA_KEYSTORE_B64 secret: APK is signed with a test key."
+          fi
+
+      - name: Test and build
+        env:
+          RAJA_KEY_PASSWORD: ${{ secrets.RAJA_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testReleaseUnitTest :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk RAJA-TV.apk
+          rm -f "$RUNNER_TEMP/raja.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAJA-TV
+          path: RAJA-TV.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" RAJA-TV.apk \
+            --title "RAJA TV 1.0.${GITHUB_RUN_NUMBER}" \
+            --notes "${{ github.event.head_commit.message }}" \
+            --latest

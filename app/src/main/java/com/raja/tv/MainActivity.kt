@@ -1,0 +1,67 @@
+package com.raja.tv
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.raja.tv.data.Repo
+import com.raja.tv.player.PlayerScreen
+import com.raja.tv.ui.HomeScreen
+import com.raja.tv.ui.HomeState
+import com.raja.tv.ui.K
+import com.raja.tv.ui.LocalNav
+import com.raja.tv.ui.LoginScreen
+import com.raja.tv.ui.MovieScreen
+import com.raja.tv.ui.Nav
+import com.raja.tv.ui.Screen
+import com.raja.tv.ui.ShowScreen
+import com.raja.tv.ui.SplashScreen
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Repo.init(this)
+        setContent {
+            val nav = remember { Nav(if (Repo.store.account == null) Screen.Login else Screen.Splash) }
+            val home = remember { HomeState() }
+            BackHandler(enabled = nav.canGoBack) { nav.back() }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalNav provides nav) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(K.Bg)
+                ) {
+                    when (val s = nav.top) {
+                        Screen.Login -> LoginScreen { nav.reset(Screen.Splash) }
+                        Screen.Splash -> SplashScreen { openLast ->
+                            nav.reset(Screen.Home)
+                            if (openLast != null) nav.go(Screen.Player(openLast))
+                        }
+                        Screen.Home -> HomeScreen(home)
+                        is Screen.MovieDetail -> MovieScreen(s.movie)
+                        is Screen.ShowDetail -> ShowScreen(s.show)
+                        is Screen.Player -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            PlayerScreen(s.play) { nav.back() }
+                        }
+                    }
+                }
+            }
+            // Keep the guide fresh while the app runs (every 12 hours).
+            LaunchedEffect(Unit) {
+                while (true) {
+                    kotlinx.coroutines.delay(30L * 60L * 1000L)
+                    if (Repo.store.account != null) runCatching { Repo.refreshGuide() }
+                }
+            }
+        }
+    }
+}

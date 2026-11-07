@@ -1,0 +1,208 @@
+package com.raja.tv.data
+
+import android.content.Context
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/** The subscription's content for the screens: loaded from the server, kept on the TV between runs. */
+object Repo {
+    lateinit var store: Store
+        private set
+    private lateinit var dir: File
+
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(90, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
+        .addInterceptor { chain ->
+            // Some IPTV servers refuse requests that do not look like a player's.
+            chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+        }
+        .build()
+
+    const val USER_AGENT = "RAJA TV/1.0 (Linux; Android)"
+
+    /** Work that outlives a screen (refreshing in the background). */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val catalog = MutableStateFlow(Catalog.EMPTY)
+    val guide = MutableStateFlow<Map<String, List<Programme>>>(emptyMap())
+    val favorites = MutableStateFlow<Set<String>>(emptySet())
+    val resumes = MutableStateFlow<List<Resume>>(emptyList())
+    val refreshing = MutableStateFlow(false)
+
+    @Volatile
+    private var started = false
+
+    fun init(context: Context) {
+        if (started) return
+        started = true
+        store = Store(context)
+        dir = context.filesDir
+        favorites.value = store.favorites
+        resumes.value = store.resumes
+    }
+
+    private val catalogFile get() = File(dir, "catalog.tsv")
+    private val guideFile get() = File(dir, "guide.tsv")
+
+    fun xtream(): Xtream? = store.account?.takeIf { it.isXtream }?.let { Xtream(http, it) }
+
+    /** Checks an account before it is kept (wrong user, wrong link…); throws with the reason. */
+    suspend fun verify(account: Account) = withContext(Dispatchers.IO) {
+        if (account.isXtream) {
+            Xtream(http, account).info()
+        } else {
+            http.newCall(Request.Builder().url(account.m3uUrl).head().build()).execute().use { r ->
+                // Some servers do not answer HEAD: only a clear "not found / refused" stops here.
+                if (r.code == 404 || r.code == 401 || r.code == 403) throw IOException("HTTP ${r.code}")
+            }
+        }
+    }
+
+    /** What was kept from the last run (instant). */
+    suspend fun loadCached(): Boolean = withContext(Dispatchers.IO) {
+        val c = try {
+            catalogFile.takeIf { it.exists() }?.bufferedReader()?.use { Cache.readCatalog(it) }
+        } catch (e: Exception) {
+            null
+        }
+        if (c != null) catalog.value = c
+        val g = try {
+            guideFile.takeIf { it.exists() }?.bufferedReader()?.use { Cache.readGuide(it) }
+        } catch (e: Exception) {
+            null
+        }
+        if (g != null) guide.value = g
+        c != null
+    }
+
+    /** Everything again from the server. */
+    suspend fun refresh() = withContext(Dispatchers.IO) {
+        val account = store.account ?: return@withContext
+        refreshing.value = true
+        try {
+            val c = if (account.isXtream) {
+                val x = Xtream(http, account)
+                Catalog(
+                    x.liveCategories(), x.channels(),
+                    x.movieCategories(), x.movies(),
+                    x.showCategories(), x.shows(),
+                    guideUrl = x.guideUrl
+                )
+            } else {
+                http.newCall(Request.Builder().url(account.m3uUrl).build()).execute().use { r ->
+                    if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+                    val body = r.body ?: throw IOException("Empty playlist")
+                    M3u.parse(Guide.unzipIfNeeded(body.byteStream()).bufferedReader())
+                }
+            }
+            catalog.value = c
+            try {
+                val tmp = File(dir, "catalog.tmp")
+                tmp.bufferedWriter().use { Cache.writeCatalog(c, it) }
+                tmp.renameTo(catalogFile)
+            } catch (e: Exception) {
+                // Not kept: loaded again next time.
+            }
+        } finally {
+            refreshing.value = false
+        }
+    }
+
+    /** The guide again, when it is older than [maxAgeMs] (or always with 0). */
+    suspend fun refreshGuide(maxAgeMs: Long = GUIDE_MAX_AGE) = withContext(Dispatchers.IO) {
+        if (maxAgeMs > 0 && System.currentTimeMillis() - store.guideLoadedAt < maxAgeMs && guide.value.isNotEmpty()) return@withContext
+        val url = catalog.value.guideUrl ?: return@withContext
+        val wanted = catalog.value.channels.mapNotNullTo(HashSet()) { it.epgId }
+        if (wanted.isEmpty()) return@withContext
+        val now = System.currentTimeMillis()
+        val g = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            val body = r.body ?: throw IOException("Empty guide")
+            Guide.parse(body.byteStream(), wanted, now - 6 * HOUR, now + 2 * DAY)
+        }
+        guide.value = g
+        store.guideLoadedAt = now
+        try {
+            guideFile.bufferedWriter().use { Cache.writeGuide(g, it) }
+        } catch (e: Exception) {
+            // Not kept.
+        }
+    }
+
+    fun programmes(channel: Channel): List<Programme>? = channel.epgId?.let { guide.value[it.lowercase()] }
+
+    suspend fun episodes(show: Show): List<Episode> = withContext(Dispatchers.IO) {
+        catalog.value.m3uEpisodes[show.id] ?: xtream()?.episodes(show.id) ?: emptyList()
+    }
+
+    suspend fun movieInfo(movie: Movie): MovieInfo? = withContext(Dispatchers.IO) {
+        try {
+            xtream()?.movieInfo(movie.id)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    suspend fun accountInfo(): AccountInfo? = withContext(Dispatchers.IO) {
+        try {
+            xtream()?.info()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun toggleFavorite(key: String) {
+        favorites.value = store.toggleFavorite(key)
+    }
+
+    fun saveResume(r: Resume) {
+        store.saveResume(r)
+        resumes.value = store.resumes
+    }
+
+    fun clearResume(key: String) {
+        store.clearResume(key)
+        resumes.value = store.resumes
+    }
+
+    fun signIn(account: Account) {
+        store.account = account
+        catalog.value = Catalog.EMPTY
+        guide.value = emptyMap()
+        store.guideLoadedAt = 0L
+        catalogFile.delete()
+        guideFile.delete()
+    }
+
+    fun signOut() {
+        store.account = null
+        store.lastChannel = null
+        catalog.value = Catalog.EMPTY
+        guide.value = emptyMap()
+        catalogFile.delete()
+        guideFile.delete()
+    }
+
+    /** Categories to show: adult ones only when the viewer allows them. */
+    fun visible(cats: List<Category>): List<Category> =
+        if (store.showAdult) cats else cats.filterNot { isAdult(it.name) }
+
+    fun hiddenCategoryIds(cats: List<Category>): Set<String> =
+        if (store.showAdult) emptySet() else cats.filter { isAdult(it.name) }.mapTo(HashSet()) { it.id }
+
+    private const val HOUR = 60L * 60L * 1000L
+    private const val DAY = 24L * HOUR
+    const val GUIDE_MAX_AGE = 12L * HOUR
+    const val CATALOG_MAX_AGE = 12L * HOUR
+}
