@@ -196,6 +196,7 @@ export class PanelApp {
       if (path === "/api/login" && method === "POST") return await this.appLogin(request);
       if (path === "/api/found" && method === "POST") return await this.appFound(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
+      if (path === "/api/version") return await this.version(url);
       if (path.startsWith("/admin/api/")) return await this.admin(request, path.slice("/admin/api/".length), method);
       return fail(404, "not_found", "Not found");
     } catch (e) {
@@ -205,22 +206,35 @@ export class PanelApp {
 
   // ------------------------------------------------------------ the public site
 
-  /** The newest app version's name ("الإصدار 1.0.13"), or "" when GitHub does not answer. */
-  async latestVersion() {
+  /** The newest app version's tag ("v1.0.23"), or "" when GitHub does not answer. */
+  async latestTag() {
     try {
       const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), 3000);
       const r = await fetch("https://api.github.com/repos/raja2022itti-lang/-Download/releases/latest", {
         signal: ctl.signal,
         headers: { "user-agent": "RAJA-TV-site", accept: "application/vnd.github+json" },
-        cf: { cacheTtl: 900, cacheEverything: true },
+        cf: { cacheTtl: 300, cacheEverything: true },
       });
       clearTimeout(t);
-      const tag = (await r.json()).tag_name || "";
-      return tag ? "الإصدار " + tag.replace(/^v/, "") : "";
+      return (await r.json()).tag_name || "";
     } catch {
       return "";
     }
+  }
+
+  /** For the app's own update button: the newest version's number and where to get it. */
+  async version(url) {
+    const tag = await this.latestTag();
+    const m = tag.match(/(\d+)$/);
+    if (!m) return fail(503, "unknown", "No version");
+    return json({ ok: true, code: Number(m[1]), name: tag.replace(/^v/, ""), url: url.origin + "/app.apk" });
+  }
+
+  /** The newest app version's name ("الإصدار 1.0.13"), or "" when GitHub does not answer. */
+  async latestVersion() {
+    const tag = await this.latestTag();
+    return tag ? "الإصدار " + tag.replace(/^v/, "") : "";
   }
 
   async site() {

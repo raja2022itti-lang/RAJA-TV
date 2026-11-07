@@ -64,6 +64,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -142,20 +143,26 @@ object LiveHandoff {
 }
 
 internal fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
-    val data = OkHttpDataSource.Factory(Repo.http).setUserAgent(Repo.USER_AGENT)
-    // Live keeps a bigger store before playing again after a stall, so a shaky line cuts less.
+    // A live stream that stops sending is noticed after 15 s (not 90) and reconnected.
+    val http = if (live) Repo.http.newBuilder().readTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build() else Repo.http
+    val data = OkHttpDataSource.Factory(http).setUserAgent(Repo.USER_AGENT)
+    // Live keeps a bigger store, and after a stall waits for more before playing again, so it cuts less often.
     val load = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            if (live) 20_000 else 30_000,
-            if (live) 60_000 else 120_000,
+            30_000,
+            if (live) 90_000 else 120_000,
             if (live) 2_000 else 2_500,
-            if (live) 6_000 else 5_000
+            if (live) 8_000 else 5_000
         )
+        .setPrioritizeTimeOverSizeThresholds(true)
         .build()
+    // A failed piece is fetched again quietly, several times, before the viewer sees anything.
+    val sources = DefaultMediaSourceFactory(data)
+        .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(if (live) 10 else 6))
     // Starts at a modest quality and climbs as the line allows.
     val meter = DefaultBandwidthMeter.Builder(context).setInitialBitrateEstimate(5_000_000L).build()
     return ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(data))
+        .setMediaSourceFactory(sources)
         .setLoadControl(load)
         .setBandwidthMeter(meter)
         .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -369,6 +376,19 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
     }
 
+    // A live stream stuck loading for 20 s: reconnected by itself.
+    LaunchedEffect(loading, currentKey) {
+        if (!live || !loading) return@LaunchedEffect
+        delay(20_000)
+        if (loading) {
+            val now = player.currentMediaItem ?: return@LaunchedEffect
+            player.stop()
+            player.setMediaItem(now)
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
     // Time and progress on screen; where a film stopped, every ten seconds.
     LaunchedEffect(Unit) {
         var tick = 0
@@ -455,6 +475,12 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                    // Fell behind the live stream: back to live at once.
+                    player.seekToDefaultPosition()
+                    player.prepare()
+                    return
+                }
                 retries++
                 if (!live && retries > 3) {
                     loading = false

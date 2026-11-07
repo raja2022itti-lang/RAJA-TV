@@ -54,6 +54,8 @@ import com.raja.tv.R
 import com.raja.tv.data.Account
 import com.raja.tv.data.AccountInfo
 import com.raja.tv.data.Store
+import com.raja.tv.data.Updater
+import androidx.compose.ui.platform.LocalContext
 import com.raja.tv.data.Channel
 import com.raja.tv.data.Movie
 import com.raja.tv.data.Repo
@@ -109,6 +111,10 @@ fun HomeScreen(state: HomeState) {
         HomeButton(R.drawable.ic_refresh, S.Refresh, S.Refreshing) { refresh() }
     )
     val focus = remember { List(buttons.size) { FocusRequester() } }
+    val update by Updater.available.collectAsState()
+    val downloading by Updater.progress.collectAsState()
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { runCatching { Updater.check() } }
     LaunchedEffect(Unit) {
         repeat(5) {
             delay(120)
@@ -177,6 +183,28 @@ fun HomeScreen(state: HomeState) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
+                )
+            }
+            update?.let { v ->
+                // A newer version: one press downloads and installs it (no Downloader, no code).
+                Text(
+                    downloading?.let { S.UpdateDownloading.f(it) } ?: S.UpdateAvailable.f(v.name),
+                    style = txt(17, true, K.OnAccent),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .tvClick(RoundedCornerShape(14.dp), lift = false) {
+                            if (downloading == null) scope.launch {
+                                note = try {
+                                    if (Updater.install(context, v) == Updater.Result.NEEDS_PERMISSION) S.UpdateAllow.t else null
+                                } catch (e: Exception) {
+                                    S.UpdateFailed.f(e.message ?: S.Error.t)
+                                }
+                            }
+                        }
+                        .background(K.Accent)
+                        .padding(vertical = 10.dp)
                 )
             }
             Row(
@@ -595,7 +623,35 @@ fun SettingsScreen() {
                 }
             }
             Text(S.Disclaimer.t, style = txt(13, color = K.Text3))
-            Text(S.VersionLabel.f(BuildConfig.VERSION_NAME), style = txt(13, color = K.Text3))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(S.VersionLabel.f(BuildConfig.VERSION_NAME), style = txt(14, color = K.Text2))
+                val update by Updater.available.collectAsState()
+                val downloading by Updater.progress.collectAsState()
+                val context = LocalContext.current
+                val v = update
+                Btn(
+                    when {
+                        downloading != null -> S.UpdateDownloading.f(downloading)
+                        v != null -> S.UpdateAvailable.f(v.name)
+                        else -> S.CheckUpdate.t
+                    },
+                    primary = v != null
+                ) {
+                    if (downloading == null) scope.launch {
+                        note = try {
+                            val found = if (v == null) Updater.check(force = true) else v
+                            when {
+                                found == null -> S.UpToDate.t
+                                v == null -> null
+                                Updater.install(context, found) == Updater.Result.NEEDS_PERMISSION -> S.UpdateAllow.t
+                                else -> null
+                            }
+                        } catch (e: Exception) {
+                            S.UpdateFailed.f(e.message ?: S.Error.t)
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -81,6 +81,14 @@ enum class S(val ar: String, val en: String) {
     RefreshDone("تم تحديث المحتوى.", "Content updated."),
     RefreshFailed("ما قدرنا نحدّث: %s", "Couldn't refresh: %s"),
 
+    // the app's own update
+    UpdateAvailable("تحديث جديد متوفر (%s) · اضغط للتحديث", "New update available (%s) · press to update"),
+    UpdateDownloading("جارٍ تنزيل التحديث… %d٪", "Downloading the update… %d%%"),
+    UpdateAllow("فعّل «السماح» لـ RAJA TV في الشاشة اللي انفتحت، ثم ارجع واضغط التحديث مرة ثانية.", "Allow RAJA TV on the screen that opened, then come back and press update again."),
+    UpdateFailed("ما قدرنا ننزّل التحديث: %s", "Couldn't download the update: %s"),
+    UpToDate("التطبيق على آخر إصدار.", "The app is up to date."),
+    CheckUpdate("التحقق من التحديث", "Check for updates"),
+
     // sign-in
     Username("اسم المستخدم", "Username"),
     Password("كلمة المرور", "Password"),
