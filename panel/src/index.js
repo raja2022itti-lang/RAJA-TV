@@ -1,4 +1,4 @@
-// Cloudflare entry: every request goes to the one Durable Object that holds the panel's database.
+// Cloudflare entry (raja-tv worker): every request goes to the one Durable Object that holds the panel database.
 import { DurableObject } from "cloudflare:workers";
 import { PanelApp } from "./app.js";
 
