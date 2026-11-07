@@ -66,6 +66,16 @@ class Store(context: Context) {
         get() = sp.getBoolean("show_adult", false)
         set(v) = sp.edit().putBoolean("show_adult", v).apply()
 
+    /** "ar" or "en"; null until the viewer picks one. */
+    var language: String?
+        get() = sp.getString("language", null)
+        set(v) = sp.edit().putString("language", v).apply()
+
+    /** How much the screen moves when an item is selected: "full", "reduced" or "off". */
+    var motion: String
+        get() = sp.getString("motion", "full") ?: "full"
+        set(v) = sp.edit().putString("motion", v).apply()
+
     var guideLoadedAt: Long
         get() = sp.getLong("guide_at", 0L)
         set(v) = sp.edit().putLong("guide_at", v).apply()

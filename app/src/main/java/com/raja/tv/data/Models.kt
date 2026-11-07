@@ -133,3 +133,12 @@ fun isAdult(name: String): Boolean {
     val n = name.lowercase()
     return listOf("adult", "xxx", "18+", "+18", "porn", "للكبار", "كبار فقط").any { it in n }
 }
+
+/**
+ * The first [n] items newest first, when the source gives dates (true); otherwise the source's own
+ * order (false), so a screen never calls an undated list "the latest".
+ */
+fun <T> newestFirst(list: List<T>, date: (T) -> Long, n: Int): Pair<List<T>, Boolean> {
+    val dated = list.any { date(it) > 0L }
+    return (if (dated) list.sortedByDescending(date) else list).take(n) to dated
+}

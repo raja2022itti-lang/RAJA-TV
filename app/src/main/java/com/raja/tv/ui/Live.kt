@@ -1,35 +1,56 @@
+@file:OptIn(UnstableApi::class)
+
 package com.raja.tv.ui
 
+import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import com.raja.tv.R
 import com.raja.tv.data.Catalog
 import com.raja.tv.data.Category
 import com.raja.tv.data.Channel
@@ -37,9 +58,10 @@ import com.raja.tv.data.Guide
 import com.raja.tv.data.Programme
 import com.raja.tv.data.Repo
 import com.raja.tv.player.LivePlay
+import com.raja.tv.player.buildPlayer
+import com.raja.tv.player.item
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -53,102 +75,379 @@ fun channelsOf(catalog: Catalog, cat: String, favorites: Set<String>): List<Chan
     }
 }
 
-/** The categories column: fixed entries first, then the subscription's. */
+/** One entry of a categories column: the app's own entries have an icon. */
+class CatItem(val id: String, val name: String, val icon: Int? = null)
+
+fun catItems(fixed: List<CatItem>, cats: List<Category>): List<CatItem> = fixed + cats.map { CatItem(it.id, catLabel(it.name)) }
+
+/**
+ * The categories column. Moving onto a category shows its items next to it ([onSelect]);
+ * OK opens it ([onOpen]).
+ */
 @Composable
-fun CategoryColumn(fixed: List<Pair<String, String>>, cats: List<Category>, selected: String, onSelect: (String) -> Unit) {
-    val all = remember(fixed, cats) { fixed + cats.map { it.id to it.name } }
+fun CategoryColumn(
+    items: List<CatItem>,
+    selected: String,
+    modifier: Modifier = Modifier,
+    focusSelected: Boolean = true,
+    onSelect: (String) -> Unit,
+    onOpen: (String) -> Unit
+) {
+    val start = items.indexOfFirst { it.id == selected }.coerceAtLeast(0)
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
+    val focus = remember { FocusRequester() }
+    if (focusSelected) {
+        LaunchedEffect(Unit) {
+            repeat(5) {
+                delay(120)
+                runCatching { focus.requestFocus() }
+            }
+        }
+    }
     LazyColumn(
-        Modifier
+        modifier
             .fillMaxHeight()
-            .width(250.dp)
-            .background(K.Bg),
-        contentPadding = PaddingValues(vertical = 20.dp, horizontal = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .width(250.dp),
+        state = state,
+        contentPadding = PaddingValues(vertical = 14.dp, horizontal = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        items(all, key = { it.first }) { (id, name) ->
-            val on = id == selected
-            Text(
-                name,
-                style = txt(15, on, if (on) K.Accent else K.Text2),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
+        itemsIndexed(items, key = { _, c -> c.id }) { i, c ->
+            val on = c.id == selected
+            Row(
+                Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { if (it.isFocused) onSelect(id) }
-                    .tvClick(RoundedCornerShape(10.dp), lift = false) { onSelect(id) }
-                    .background(if (on) K.Surface2 else K.Bg)
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            )
+                    .then(if (i == start) Modifier.focusRequester(focus) else Modifier)
+                    .onFocusChanged { if (it.isFocused && c.id != HomeState.SEARCH) onSelect(c.id) }
+                    .tvClick(RoundedCornerShape(10.dp), lift = false) { onOpen(c.id) }
+                    .background(if (on) K.Accent else Color(0xFF111112))
+                    .border(1.dp, K.Accent.copy(alpha = if (on) 0f else 0.25f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIcon(c.icon ?: R.drawable.ic_dot, if (on) K.OnAccent else K.Accent, if (c.icon != null) 20.dp else 10.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    c.name,
+                    style = txt(15, true, if (on) K.OnAccent else K.Text),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
 
 private val hm = SimpleDateFormat("HH:mm", Locale.US)
 
+// --------------------------------------------------------------- channels
+
 @Composable
-fun LiveTab(state: HomeState) {
-    val nav = LocalNav.current
+fun ChannelsScreen(state: HomeState) {
     val catalog by Repo.catalog.collectAsState()
     val favorites by Repo.favorites.collectAsState()
-    val guide by Repo.guide.collectAsState()
     val cats = remember(catalog) { Repo.visible(catalog.liveCats) }
+    val items = remember(cats, Lang.code) {
+        catItems(
+            listOf(
+                CatItem(HomeState.FAVORITES, S.Favorites.t, R.drawable.ic_star),
+                CatItem(HomeState.ALL, S.AllChannels.t, R.drawable.ic_grid),
+                CatItem(HomeState.SEARCH, S.Search.t, R.drawable.ic_search)
+            ),
+            cats
+        )
+    }
     val channels = remember(catalog, state.liveCat, favorites) { channelsOf(catalog, state.liveCat, favorites) }
-    val now by produceState(System.currentTimeMillis()) {
-        while (true) {
-            delay(60_000)
-            value = System.currentTimeMillis()
+    val catName = items.firstOrNull { it.id == state.liveCat }?.name.orEmpty()
+
+    BackHandler(enabled = state.liveOpen) { state.liveOpen = false }
+
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(if (state.liveOpen && catName.isNotBlank()) "${S.Channels.t} · $catName" else S.Channels.t)
+        AccentLine()
+        if (!state.liveOpen) {
+            BrowseChannels(state, items, channels)
+        } else if (channels.isEmpty()) {
+            Empty(if (state.liveCat == HomeState.FAVORITES) S.NoFavChannels.t else S.NoChannels.t)
+        } else {
+            PreviewChannels(state, channels, favorites)
         }
     }
+}
+
+/** Step one: the categories, and the channels of the one selected (number, logo, name). */
+@Composable
+private fun BrowseChannels(state: HomeState, items: List<CatItem>, channels: List<Channel>) {
+    val nav = LocalNav.current
+    val guide by Repo.guide.collectAsState()
+    val now = rememberNow()
     Row(Modifier.fillMaxSize()) {
         CategoryColumn(
-            listOf(HomeState.FAVORITES to "★ المفضلة", HomeState.ALL to "كل القنوات"),
-            cats, state.liveCat
-        ) { state.liveCat = it }
+            items, state.liveCat,
+            onSelect = {
+                if (it != state.liveCat) {
+                    state.liveCat = it
+                    state.liveIndex = 0
+                }
+            },
+            onOpen = {
+                if (it == HomeState.SEARCH) nav.go(Screen.Search)
+                else {
+                    state.liveCat = it
+                    state.liveIndex = 0
+                    state.liveOpen = true
+                }
+            }
+        )
+        AccentDivider()
         Box(Modifier.weight(1f)) {
             if (channels.isEmpty()) {
-                Empty(
-                    if (state.liveCat == HomeState.FAVORITES) "ما فيه قنوات مفضلة للحين.\nاضغط ☆ جنب أي قناة عشان تضيفها."
-                    else "ما فيه قنوات هنا."
-                )
+                Empty(if (state.liveCat == HomeState.FAVORITES) S.NoFavChannels.t else S.NoChannels.t)
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(20.dp),
+                    contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    itemsIndexed(channels, key = { _, c -> c.id }) { i, ch ->
-                        val (on, _) = remember(guide, ch, now) { Guide.nowAndNext(Repo.programmes(ch), now) }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Row(
-                                Modifier
-                                    .weight(1f)
-                                    .tvClick(RoundedCornerShape(12.dp), lift = false) {
-                                        nav.go(Screen.Player(LivePlay(channels, i)))
-                                    }
-                                    .background(K.Surface)
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("${ch.num}", style = txt(14, color = K.Text3), modifier = Modifier.width(48.dp))
-                                Logo(ch.logo, 44.dp)
-                                Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(ch.name, style = txt(17, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    if (on != null) {
-                                        Text(
-                                            "${hm.format(Date(on.start))}  ${on.title}",
-                                            style = txt(14, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                                if (on != null) ProgressBar(on, now)
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Star("live:${ch.id}" in favorites) { Repo.toggleFavorite("live:${ch.id}") }
+                    itemsIndexed(channels, key = { i, c -> "$i:${c.id}" }) { i, ch ->
+                        val on = remember(guide, ch, now) { Guide.nowAndNext(Repo.programmes(ch), now).first }
+                        ChannelRow(ch, on?.title, playing = false) {
+                            state.liveIndex = i
+                            state.liveOpen = true
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ChannelRow(ch: Channel, sub: String?, playing: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .tvClick(RoundedCornerShape(12.dp), lift = false, onClick = onClick)
+            .background(if (playing) K.Surface2 else K.Surface)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("${ch.num}", style = txt(15, true, K.Text2), modifier = Modifier.width(52.dp))
+        Logo(ch.logo, 42.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(ch.name, style = txt(16, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (sub != null) Text(sub, style = txt(13, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (playing) Text("●", style = txt(14, true, K.Live))
+    }
+}
+
+/**
+ * Step two: the live preview with the TV guide under it, and the category's channels beside it
+ * (preview on the right in Arabic, on the left in English). OK on the channel playing opens full screen.
+ */
+@Composable
+private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites: Set<String>) {
+    val nav = LocalNav.current
+    val start = state.liveIndex.coerceIn(0, channels.lastIndex)
+    var previewIndex by remember { mutableIntStateOf(start) }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 3).coerceAtLeast(0))
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        repeat(5) {
+            delay(120)
+            runCatching { focus.requestFocus() }
+        }
+    }
+    // Moving through the list: the preview follows once the selection rests (quick scrolling stays smooth).
+    LaunchedEffect(state.liveIndex) {
+        delay(700)
+        previewIndex = state.liveIndex.coerceIn(0, channels.lastIndex)
+    }
+    val ch = channels.getOrNull(previewIndex)
+
+    fun fullScreen(i: Int) {
+        state.liveIndex = i
+        nav.go(Screen.Player(LivePlay(channels, i)))
+    }
+
+    Row(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PreviewVideo(
+                ch,
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+            )
+            if (ch != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Logo(ch.logo, 34.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("${ch.num}  ${ch.name}", style = txt(17, true), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Btn(S.FullScreen.t, primary = true) { fullScreen(previewIndex) }
+                    Spacer(Modifier.width(8.dp))
+                    val key = "live:${ch.id}"
+                    Btn(if (key in favorites) S.InFavorites.t else S.AddFavorite.t) { Repo.toggleFavorite(key) }
+                }
+            }
+            EpgPanel(ch, Modifier.fillMaxWidth())
+        }
+        AccentDivider()
+        LazyColumn(
+            Modifier
+                .width(380.dp)
+                .fillMaxHeight(),
+            state = listState,
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            itemsIndexed(channels, key = { i, c -> "$i:${c.id}" }) { i, c ->
+                ChannelRow(
+                    c, null, playing = i == previewIndex,
+                    modifier = Modifier
+                        .then(if (i == start) Modifier.focusRequester(focus) else Modifier)
+                        .onFocusChanged { if (it.isFocused) state.liveIndex = i }
+                ) {
+                    if (i == previewIndex) fullScreen(i) else {
+                        state.liveIndex = i
+                        previewIndex = i
+                    }
+                }
+            }
+            item(key = "hint") {
+                Text(S.PreviewHint.t, style = txt(12, color = K.Text3), modifier = Modifier.padding(8.dp))
+            }
+        }
+    }
+}
+
+/** The small live picture (one player only; it is let go when the screen closes). */
+@Composable
+private fun PreviewVideo(ch: Channel?, modifier: Modifier) {
+    val context = LocalContext.current
+    val player = remember { buildPlayer(context, live = true) }
+    var loading by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) {
+                loading = state == Player.STATE_BUFFERING
+                if (state == Player.STATE_READY) failed = false
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                loading = false
+                failed = true
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    LaunchedEffect(ch?.url) {
+        failed = false
+        if (ch == null) {
+            player.stop()
+            return@LaunchedEffect
+        }
+        loading = true
+        player.setMediaItem(item(ch.url))
+        player.prepare()
+        player.playWhenReady = true
+    }
+    Box(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black)
+            .border(1.5.dp, K.Accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    useController = false
+                    this.player = player
+                    keepScreenOn = true
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+        if (failed) {
+            Text(S.PreviewFailed.t, style = txt(15, true), modifier = Modifier.align(Alignment.Center))
+        } else if (loading) {
+            CircularProgressIndicator(
+                color = K.Accent,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(40.dp)
+            )
+        }
+    }
+}
+
+/** The TV guide of a channel: what is on now and next. Nothing is made up when the source has no guide. */
+@Composable
+private fun EpgPanel(ch: Channel?, modifier: Modifier) {
+    val guide by Repo.guide.collectAsState()
+    val now = rememberNow()
+    val list = remember(ch, guide, now) { ch?.let { Repo.programmes(it) }.orEmpty().filter { it.end > now }.take(3) }
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(K.Surface)
+            .border(1.dp, K.Accent.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            AppIcon(R.drawable.ic_guide, K.Accent, 18.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(S.Guide.t, style = txt(15, true))
+        }
+        when {
+            guide.isEmpty() -> Text(S.NoGuideAtAll.t, style = txt(14, color = K.Text2))
+            list.isEmpty() -> Text(S.NoGuideChannel.t, style = txt(14, color = K.Text2))
+            else -> list.forEach { p -> EpgLine(p, p.start <= now && now < p.end) }
+        }
+    }
+}
+
+@Composable
+private fun EpgLine(p: Programme, live: Boolean) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (live) K.Accent else K.Surface2)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val c = if (live) K.OnAccent else K.Text
+        Text("${hm.format(Date(p.start))} - ${hm.format(Date(p.end))}", style = txt(13, true, c), modifier = Modifier.width(110.dp))
+        Text(p.title, style = txt(14, live, c), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (live) {
+            Text(
+                S.LiveNow.t,
+                style = txt(11, true, Color.White),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xFFD7263D))
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
         }
     }
 }
@@ -163,144 +462,4 @@ fun Star(on: Boolean, onClick: () -> Unit) {
             .background(K.Surface)
             .padding(horizontal = 14.dp, vertical = 10.dp)
     )
-}
-
-@Composable
-private fun ProgressBar(p: Programme, now: Long) {
-    val done = ((now - p.start).toFloat() / (p.end - p.start).coerceAtLeast(1)).coerceIn(0f, 1f)
-    Box(
-        Modifier
-            .width(90.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(K.Surface2)
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(done)
-                .padding(vertical = 3.dp)
-                .background(K.Accent)
-        )
-    }
-}
-
-// ----------------------------------------------------------------- guide
-
-@Composable
-fun GuideTab(state: HomeState) {
-    val nav = LocalNav.current
-    val catalog by Repo.catalog.collectAsState()
-    val favorites by Repo.favorites.collectAsState()
-    val guide by Repo.guide.collectAsState()
-    val cats = remember(catalog) { Repo.visible(catalog.liveCats) }
-    val channels = remember(catalog, state.guideCat, favorites) {
-        channelsOf(catalog, state.guideCat, favorites).filter { it.epgId != null }
-    }
-    var picked by remember { mutableStateOf<Channel?>(null) }
-    val channel = picked?.takeIf { p -> channels.any { it.id == p.id } } ?: channels.firstOrNull()
-    val now = remember(guide) { System.currentTimeMillis() }
-
-    Row(Modifier.fillMaxSize()) {
-        CategoryColumn(
-            listOf(HomeState.FAVORITES to "★ المفضلة", HomeState.ALL to "كل القنوات"),
-            cats, state.guideCat
-        ) { state.guideCat = it }
-        if (guide.isEmpty()) {
-            Box(Modifier.weight(1f)) {
-                Empty("ما فيه دليل برامج للحين.\nيتحمّل تلقائياً، أو حدّثه من «حسابي».")
-            }
-        } else {
-            GuideBody(channels, channel, now, guide.isNotEmpty()) { picked = it }
-        }
-    }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.GuideBody(
-    channels: List<Channel>,
-    channel: Channel?,
-    now: Long,
-    @Suppress("UNUSED_PARAMETER") hasGuide: Boolean,
-    onPick: (Channel) -> Unit
-) {
-    val nav = LocalNav.current
-    val guide by Repo.guide.collectAsState()
-    run {
-        LazyColumn(
-            Modifier
-                .fillMaxHeight()
-                .width(300.dp),
-            contentPadding = PaddingValues(vertical = 20.dp, horizontal = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            itemsIndexed(channels, key = { _, c -> c.id }) { i, ch ->
-                val on = ch.id == channel?.id
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { if (it.isFocused) onPick(ch) }
-                        .tvClick(RoundedCornerShape(10.dp), lift = false) { nav.go(Screen.Player(LivePlay(channels, i))) }
-                        .background(if (on) K.Surface2 else K.Surface)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Logo(ch.logo, 36.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Text(ch.name, style = txt(15, on), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        val list = remember(channel, guide) { channel?.let { Repo.programmes(it) }.orEmpty().filter { it.end > now } }
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(20.dp)
-        ) {
-            if (channel != null) {
-                Title(channel.name)
-                Text("اضغط OK على القناة عشان تشغّلها", style = txt(13, color = K.Text3), modifier = Modifier.padding(bottom = 10.dp))
-            }
-            if (list.isEmpty()) {
-                Text("ما فيه برامج لهذي القناة.", style = txt(16, color = K.Text2))
-            } else {
-                Schedule(list, now)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Schedule(list: List<Programme>, now: Long) {
-    val dayName = remember { SimpleDateFormat("EEEE d MMMM", Locale("ar")) }
-    // Not focusable: read while the channel stays selected (it scrolls with the channel list).
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        var lastDay = -1
-        list.take(14).forEach { p ->
-            val cal = Calendar.getInstance().apply { timeInMillis = p.start }
-            val day = cal.get(Calendar.DAY_OF_YEAR)
-            if (day != lastDay) {
-                lastDay = day
-                Text(dayName.format(Date(p.start)), style = txt(14, true, K.Text3), modifier = Modifier.padding(top = 6.dp))
-            }
-            val live = p.start <= now && now < p.end
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (live) K.Surface2 else K.Surface)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-            ) {
-                Text(hm.format(Date(p.start)), style = txt(15, true, if (live) K.Accent else K.Text2), modifier = Modifier.width(64.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.title, style = txt(15, live), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
-                        if (live) Text("  الحين", style = txt(13, true, K.Live))
-                    }
-                    if (live && !p.desc.isNullOrBlank()) {
-                        Text(p.desc, style = txt(13, color = K.Text2), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
 }

@@ -1,7 +1,21 @@
 package com.raja.tv.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import com.raja.tv.R
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +52,7 @@ import coil.compose.AsyncImage
 
 /** RAJA TV's colours: black with a yellow accent. */
 object K {
-    val Bg = Color(0xFF0A0A0C)
+    val Bg = Color(0xFF070708)
     val Surface = Color(0xFF171719)
     val Surface2 = Color(0xFF292725)
     val Accent = Color(0xFFFFD000)
@@ -62,7 +76,17 @@ fun txt(size: Int, bold: Boolean = false, color: Color = K.Text) = TextStyle(
 fun Modifier.tvClick(shape: Shape, lift: Boolean = true, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (focused && lift) 1.05f else 1f, animationSpec = tween(160), label = "focusScale")
+    // The viewer can reduce or turn off this movement in the settings (the yellow frame stays).
+    val target = if (!focused || !lift) 1f else when (Ui.motion) {
+        Motion.FULL -> 1.06f
+        Motion.REDUCED -> 1.02f
+        Motion.OFF -> 1f
+    }
+    val scale by animateFloatAsState(
+        target,
+        animationSpec = if (Ui.motion == Motion.FULL) tween(160) else snap(),
+        label = "focusScale"
+    )
     return this
         .graphicsLayer {
             val s = scale
@@ -184,4 +208,97 @@ fun Empty(text: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(text, style = txt(18, color = K.Text2), textAlign = TextAlign.Center)
     }
+}
+
+/** The RAJA TV falcon with the name under it. */
+@Composable
+fun BrandLogo(modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.logo_full), contentDescription = "RAJA TV", contentScale = ContentScale.Fit, modifier = modifier)
+}
+
+/** The falcon alone, for headers. */
+@Composable
+fun BrandMark(modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.logo_mark), contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
+}
+
+/** One of the app's own line icons, in a single colour (pictures from the subscription are never tinted). */
+@Composable
+fun AppIcon(res: Int, color: Color, size: Dp, modifier: Modifier = Modifier) {
+    Image(painterResource(res), contentDescription = null, colorFilter = ColorFilter.tint(color), modifier = modifier.size(size))
+}
+
+/** The clock, ticking every 20 seconds. */
+@Composable
+fun rememberNow(): Long {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            delay(20_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    return now
+}
+
+/** A section's top line: the falcon, the title with a yellow bar, and the day and time at the far end. */
+@Composable
+fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
+    val now = rememberNow()
+    val locale = Lang.locale
+    val day = remember(locale) { SimpleDateFormat("EEEE، d MMMM", locale) }
+    val dayEn = remember(locale) { SimpleDateFormat("EEEE, d MMMM", locale) }
+    val clock = remember { SimpleDateFormat("HH:mm", java.util.Locale.US) }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        BrandMark(Modifier.size(width = 48.dp, height = 32.dp))
+        Spacer(Modifier.width(14.dp))
+        Box(
+            Modifier
+                .width(4.dp)
+                .height(26.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(K.Accent)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(title, style = txt(24, true))
+        Spacer(Modifier.weight(1f))
+        Text(
+            (if (Lang.en) dayEn else day).format(Date(now)) + "   |   " + clock.format(Date(now)),
+            style = txt(15, color = K.Text2)
+        )
+    }
+}
+
+/** A thin yellow line under a header. */
+@Composable
+fun AccentLine(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(Color.Transparent, K.Accent.copy(alpha = 0.7f), Color.Transparent)
+                )
+            )
+    )
+}
+
+/** A vertical yellow line between panes. */
+@Composable
+fun AccentDivider(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxHeight()
+            .width(1.dp)
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.Transparent, K.Accent.copy(alpha = 0.6f), Color.Transparent)
+                )
+            )
+    )
 }

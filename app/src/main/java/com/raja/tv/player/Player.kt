@@ -72,6 +72,7 @@ import com.raja.tv.data.Guide
 import com.raja.tv.data.Repo
 import com.raja.tv.data.Resume
 import com.raja.tv.ui.K
+import com.raja.tv.ui.S
 import com.raja.tv.ui.Logo
 import com.raja.tv.ui.tvClick
 import com.raja.tv.ui.txt
@@ -94,14 +95,14 @@ data class VodPlay(val items: List<VodItem>, val index: Int) : Play
 private enum class Panel { NONE, CONTROLS, LIST, TRACKS }
 
 private val ASPECTS = listOf(
-    AspectRatioFrameLayout.RESIZE_MODE_FIT to "ملاءمة الشاشة",
-    AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "تكبير بدون أطراف سوداء",
-    AspectRatioFrameLayout.RESIZE_MODE_FILL to "تمديد على كامل الشاشة"
+    AspectRatioFrameLayout.RESIZE_MODE_FIT to S.Fit,
+    AspectRatioFrameLayout.RESIZE_MODE_ZOOM to S.Zoom,
+    AspectRatioFrameLayout.RESIZE_MODE_FILL to S.Stretch
 )
 
 private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
-private fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
+internal fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
     val data = OkHttpDataSource.Factory(Repo.http).setUserAgent(Repo.USER_AGENT)
     // Live keeps a bigger store before playing again after a stall, so a shaky line cuts less.
     val load = DefaultLoadControl.Builder()
@@ -122,7 +123,7 @@ private fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
         .build()
 }
 
-private fun item(url: String): MediaItem = MediaItem.Builder()
+internal fun item(url: String): MediaItem = MediaItem.Builder()
     .setUri(url)
     .apply { if (url.contains(".m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8) }
     .build()
@@ -258,14 +259,14 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         t = if (d > 0 && d != C.TIME_UNSET) t.coerceIn(0L, (d - 1_000L).coerceAtLeast(0L)) else t.coerceAtLeast(0L)
         player.seekTo(t)
         position = t
-        show(if (ms > 0) "⏩ +${ms / 1000} ثانية" else "⏪ −${-ms / 1000} ثانية")
+        show(if (ms > 0) S.SeekForward.f(ms / 1000) else S.SeekBack.f(-ms / 1000))
         openPanel(Panel.CONTROLS)
     }
 
     fun jumpToNumber(text: String) {
         val n = text.toIntOrNull() ?: return
         val i = channels.indexOfFirst { it.num == n }
-        if (i >= 0) switchTo(i) else show("ما فيه قناة رقم $n")
+        if (i >= 0) switchTo(i) else show(S.NoChannelNumber.f(n))
     }
 
     // A new channel, film or episode.
@@ -290,7 +291,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             val saved = Repo.store.resumeOf(entry.key)
             if (saved != null && saved.positionMs > 30_000 && saved.positionMs < saved.durationMs * 0.95) {
                 player.seekTo(saved.positionMs)
-                show("كمّلنا من ${time(saved.positionMs)} · اضغط ⏮ للبداية")
+                show(S.ResumedAt.f(time(saved.positionMs)))
             }
             player.prepare()
             player.playWhenReady = true
@@ -307,7 +308,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         val show = Repo.catalog.value.shows.firstOrNull { it.id == showId } ?: return@LaunchedEffect
         val eps = runCatching { Repo.episodes(show) }.getOrNull() ?: return@LaunchedEffect
         val list = eps.map { e ->
-            VodItem("ep:${e.id}", "${show.name} - م${e.season} ح${e.number}", e.url, e.image ?: show.poster, show.id)
+            VodItem("ep:${e.id}", S.EpisodeTitle.f(show.name, e.season, e.number), e.url, e.image ?: show.poster, show.id)
         }
         val at = list.indexOfFirst { it.key == only.key }
         if (at >= 0) {
@@ -405,10 +406,10 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 retries++
                 if (!live && retries > 3) {
                     loading = false
-                    status = "ما قدرنا نشغّل هذا المحتوى. جرّب مرة ثانية بعدين."
+                    status = S.CantPlay.t
                     return
                 }
-                status = if (live && retries > 3) "القناة ما تشتغل حالياً… نعيد المحاولة" else "انقطع الاتصال… نعيد المحاولة"
+                status = if (live && retries > 3) S.ChannelDown.t else S.Reconnecting.t
                 val at = player.currentPosition
                 scope.launch {
                     delay(if (retries <= 3) 1_500L else 5_000L)
@@ -498,12 +499,12 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             KeyEvent.KEYCODE_DPAD_UP -> if (panel == Panel.CONTROLS) openPanel(Panel.TRACKS) else openPanel(Panel.CONTROLS)
             KeyEvent.KEYCODE_DPAD_DOWN -> if (items.size > 1 && panel == Panel.CONTROLS) openPanel(Panel.LIST) else openPanel(Panel.CONTROLS)
             KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_CHANNEL_UP -> {
-                if (index + 1 < items.size) switchTo(index + 1) else show("هذي آخر حلقة")
+                if (index + 1 < items.size) switchTo(index + 1) else show(S.LastEpisode.t)
             }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
                 if (player.currentPosition > 10_000 || index == 0) {
                     player.seekTo(0)
-                    show("⏮ من البداية")
+                    show(S.FromStartNote.t)
                     openPanel(Panel.CONTROLS)
                 } else switchTo(index - 1)
             }
@@ -644,7 +645,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     .width(420.dp),
                 onAspect = {
                     aspect = it
-                    show(ASPECTS[it].second)
+                    show(ASPECTS[it].second.t)
                 }
             ) { closePanel() }
         }
@@ -677,16 +678,16 @@ private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifie
                 val span = (now.end - now.start).coerceAtLeast(1L)
                 val done = ((System.currentTimeMillis() - now.start).toFloat() / span).coerceIn(0f, 1f)
                 Text(
-                    "الحين: ${now.title}  (${clock.format(Date(now.start))} - ${clock.format(Date(now.end))})",
+                    S.NowShowing.f(now.title, clock.format(Date(now.start)), clock.format(Date(now.end))),
                     style = txt(16, color = K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Bar(done, 0f, Modifier.padding(vertical = 4.dp))
             }
             if (next != null) {
-                Text("بعده: ${clock.format(Date(next.start))} ${next.title}", style = txt(15, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(S.NextShowing.f(clock.format(Date(next.start)), next.title), style = txt(15, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
-                "▲▼ القنوات · OK أو ◀ القائمة · الأرقام للانتقال لقناة · Menu الصوت والترجمة والصورة",
+                S.LiveHints.t,
                 style = txt(13, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis
             )
         }
@@ -747,14 +748,13 @@ private fun VodControls(
             Text("${time(position)} / ${if (duration > 0) time(duration) else "--:--"}", style = txt(17, true))
             if (duration > 0) {
                 Spacer(Modifier.width(12.dp))
-                Text("باقي ${time(duration - position)}", style = txt(15, color = K.Text2))
+                Text(S.Remaining.f(time(duration - position)), style = txt(15, color = K.Text2))
             }
             Spacer(Modifier.weight(1f))
-            if (nextTitle != null) Text("التالي: $nextTitle", style = txt(14, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (nextTitle != null) Text(S.NextLabel.f(nextTitle), style = txt(14, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text(
-            "OK إيقاف/تشغيل · ◀▶ ترجيع وتقديم (اضغط مطوّل للأسرع) · ▲ الصوت والترجمة والسرعة" +
-                (if (hasList) " · ▼ الحلقات" else ""),
+            S.VodHints.t + (if (hasList) S.VodHintsEpisodes.t else ""),
             style = txt(13, color = K.Text3)
         )
     }
@@ -771,9 +771,9 @@ private fun NextUp(title: String, seconds: Int, modifier: Modifier) {
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("الحلقة التالية خلال $seconds", style = txt(16, color = K.Accent))
+        Text(S.NextIn.f(seconds), style = txt(16, color = K.Accent))
         Text(title, style = txt(20, true), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text("OK شغّلها الآن · رجوع للإلغاء", style = txt(14, color = K.Text2))
+        Text(S.NextActions.t, style = txt(14, color = K.Text2))
     }
 }
 
@@ -847,7 +847,7 @@ private fun EpisodeList(items: List<VodItem>, current: Int, modifier: Modifier, 
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(entry.title, style = txt(16, i == current), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (i == current) Text("● الحين", style = txt(13, true, K.Live))
+                    if (i == current) Text(S.NowMark.t, style = txt(13, true, K.Live))
                 }
                 if (saved != null && saved.durationMs > 0) {
                     Bar(saved.positionMs.toFloat() / saved.durationMs, 0f, Modifier.padding(top = 6.dp))
@@ -862,10 +862,10 @@ private class Opt(val section: String, val label: String, val selected: Boolean,
 
 private fun trackName(f: Format, i: Int): String {
     val lang = f.language?.takeIf { it.isNotBlank() && it != "und" }
-        ?.let { Locale(it).getDisplayLanguage(Locale("ar")).takeIf { s -> s.isNotBlank() } ?: it }
+        ?.let { Locale(it).getDisplayLanguage(com.raja.tv.ui.Lang.locale).takeIf { s -> s.isNotBlank() } ?: it }
     val parts = listOfNotNull(f.label?.takeIf { it.isNotBlank() }, lang).distinct()
     val channels = if (f.channelCount == 6) " (5.1)" else ""
-    return (parts.joinToString(" · ").ifBlank { "مسار ${i + 1}" }) + channels
+    return (parts.joinToString(" · ").ifBlank { S.TrackN.f(i + 1) }) + channels
 }
 
 @Composable
@@ -885,7 +885,7 @@ private fun TracksPanel(
         groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { g ->
             for (j in 0 until g.length) {
                 if (!g.isTrackSupported(j)) continue
-                out += Opt("الصوت", trackName(g.getTrackFormat(j), n++), g.isTrackSelected(j)) {
+                out += Opt(S.Audio.t, trackName(g.getTrackFormat(j), n++), g.isTrackSelected(j)) {
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                         .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, j))
                         .build()
@@ -895,7 +895,7 @@ private fun TracksPanel(
         val texts = groups.filter { it.type == C.TRACK_TYPE_TEXT }
         if (texts.isNotEmpty()) {
             val anyOn = texts.any { it.isSelected }
-            out += Opt("الترجمة", "بدون ترجمة", !anyOn) {
+            out += Opt(S.Subtitles.t, S.NoSubtitles.t, !anyOn) {
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
                     .build()
@@ -904,7 +904,7 @@ private fun TracksPanel(
             texts.forEach { g ->
                 for (j in 0 until g.length) {
                     if (!g.isTrackSupported(j)) continue
-                    out += Opt("الترجمة", trackName(g.getTrackFormat(j), n++), g.isTrackSelected(j)) {
+                    out += Opt(S.Subtitles.t, trackName(g.getTrackFormat(j), n++), g.isTrackSelected(j)) {
                         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                             .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, j))
@@ -913,12 +913,12 @@ private fun TracksPanel(
                 }
             }
         }
-        ASPECTS.forEachIndexed { i, a -> out += Opt("حجم الصورة", a.second, i == aspect) { onAspect(i) } }
+        ASPECTS.forEachIndexed { i, a -> out += Opt(S.PictureSize.t, a.second.t, i == aspect) { onAspect(i) } }
         if (!live) {
             val speed = player.playbackParameters.speed
             SPEEDS.forEach { s ->
-                val label = if (s == 1f) "عادية" else "×${if (s % 1f == 0f) s.toInt().toString() else s.toString()}"
-                out += Opt("السرعة", label, s == speed) { player.setPlaybackSpeed(s) }
+                val label = if (s == 1f) S.NormalSpeed.t else "×${if (s % 1f == 0f) s.toInt().toString() else s.toString()}"
+                out += Opt(S.Speed.t, label, s == speed) { player.setPlaybackSpeed(s) }
             }
         }
         out
@@ -949,9 +949,9 @@ private fun TracksPanel(
                 if (o.selected) Text("✓", style = txt(16, true, K.Accent))
             }
         }
-        if (opts.none { it.section == "الصوت" }) {
+        if (opts.none { it.section == S.Audio.t }) {
             itemsIndexed(listOf(Unit)) { _, _ ->
-                Text("ما فيه مسارات صوت إضافية لهذا البث.", style = txt(13, color = K.Text3), modifier = Modifier.padding(top = 12.dp))
+                Text(S.NoExtraAudio.t, style = txt(13, color = K.Text3), modifier = Modifier.padding(top = 12.dp))
             }
         }
     }

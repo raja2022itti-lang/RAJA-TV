@@ -1,13 +1,14 @@
 package com.raja.tv.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -37,180 +39,245 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
-import com.raja.tv.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.raja.tv.BuildConfig
+import com.raja.tv.R
 import com.raja.tv.data.AccountInfo
 import com.raja.tv.data.Channel
 import com.raja.tv.data.Movie
 import com.raja.tv.data.Repo
 import com.raja.tv.data.Show
+import com.raja.tv.data.newestFirst
 import com.raja.tv.player.LivePlay
-import com.raja.tv.player.VodItem
-import com.raja.tv.player.VodPlay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
+// ------------------------------------------------------------------ home
+
+private class HomeButton(val icon: Int, val label: S, val busyLabel: S? = null, val onClick: () -> Unit)
+
 @Composable
 fun HomeScreen(state: HomeState) {
+    val nav = LocalNav.current
+    val scope = rememberCoroutineScope()
+    val catalog by Repo.catalog.collectAsState()
     val refreshing by Repo.refreshing.collectAsState()
-    val railFocus = remember { FocusRequester() }
+    var note by remember { mutableStateOf<String?>(null) }
+
+    // The rows follow the subscription's data: newest by date added when the source gives it.
+    val movieRow = remember(catalog) {
+        val hidden = Repo.hiddenCategoryIds(catalog.movieCats)
+        newestFirst(catalog.movies.filter { it.categoryId !in hidden }, { it.added }, 20)
+    }
+    val showRow = remember(catalog) {
+        val hidden = Repo.hiddenCategoryIds(catalog.showCats)
+        newestFirst(catalog.shows.filter { it.categoryId !in hidden }, { it.added }, 20)
+    }
+
+    fun refresh() {
+        if (refreshing) return
+        note = null
+        scope.launch {
+            note = try {
+                Repo.refresh()
+                runCatching { Repo.refreshGuide(0) }
+                S.RefreshDone.t
+            } catch (e: Exception) {
+                S.RefreshFailed.f(e.message ?: S.Error.t)
+            }
+        }
+    }
+
+    val buttons = listOf(
+        HomeButton(R.drawable.ic_tv, S.Channels) { nav.go(Screen.Channels) },
+        HomeButton(R.drawable.ic_movie, S.Movies) { nav.go(Screen.Movies) },
+        HomeButton(R.drawable.ic_series, S.Series) { nav.go(Screen.Series) },
+        HomeButton(R.drawable.ic_settings, S.Settings) { nav.go(Screen.Settings) },
+        HomeButton(R.drawable.ic_refresh, S.Refresh, S.Refreshing) { refresh() }
+    )
+    val focus = remember { List(buttons.size) { FocusRequester() } }
     LaunchedEffect(Unit) {
         repeat(5) {
             delay(120)
-            runCatching { railFocus.requestFocus() }
+            runCatching { focus[state.homeButton.coerceIn(0, buttons.lastIndex)].requestFocus() }
         }
     }
-    Row(Modifier.fillMaxSize()) {
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.09f), Color.Transparent), radius = 1100f))
+    ) {
         Column(
             Modifier
-                .fillMaxHeight()
-                .width(210.dp)
-                .background(K.Surface)
-                .padding(vertical = 24.dp, horizontal = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .fillMaxSize()
+                .padding(horizontal = 28.dp, vertical = 18.dp)
         ) {
-            Text("RAJA TV", style = txt(26, true, K.Accent), modifier = Modifier.padding(start = 10.dp, bottom = 14.dp))
-            Tab.entries.forEach { tab ->
-                val selected = state.tab == tab
-                Row(
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                Column(
                     Modifier
-                        .fillMaxWidth()
-                        .then(if (selected) Modifier.focusRequester(railFocus) else Modifier)
-                        .onFocusChanged { if (it.isFocused) state.tab = tab }
-                        .tvClick(RoundedCornerShape(12.dp), lift = false) { state.tab = tab }
-                        .background(if (selected) K.Surface2 else K.Surface)
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Image(
-                        painter = painterResource(tabIcon(tab)),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(if (selected) K.Accent else K.Text2),
-                        modifier = Modifier.padding(end = 8.dp).size(22.dp)
-                    )
-                    Text(tab.label, style = txt(17, selected, if (selected) K.Text else K.Text2))
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            if (refreshing) Text("يحدّث المحتوى…", style = txt(13, color = K.Text3), modifier = Modifier.padding(start = 10.dp))
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            when (state.tab) {
-                Tab.HOME -> HomeTab()
-                Tab.LIVE -> LiveTab(state)
-                Tab.MOVIES -> MoviesTab(state)
-                Tab.SHOWS -> ShowsTab(state)
-                Tab.GUIDE -> GuideTab(state)
-                Tab.SEARCH -> SearchTab(state)
-                Tab.ACCOUNT -> AccountTab()
-            }
-        }
-    }
-}
-
-// ------------------------------------------------------------------ home
-
-@Composable
-private fun HomeTab() {
-    val nav = LocalNav.current
-    val catalog by Repo.catalog.collectAsState()
-    val favorites by Repo.favorites.collectAsState()
-    val resumes by Repo.resumes.collectAsState()
-    val hiddenMovies = remember(catalog) { Repo.hiddenCategoryIds(catalog.movieCats) }
-    val hiddenShows = remember(catalog) { Repo.hiddenCategoryIds(catalog.showCats) }
-    val favChannels = remember(catalog, favorites) { catalog.channels.filter { "live:${it.id}" in favorites } }
-    val newMovies = remember(catalog) { catalog.movies.filter { it.categoryId !in hiddenMovies }.sortedByDescending { it.added }.take(20) }
-    val newShows = remember(catalog) { catalog.shows.filter { it.categoryId !in hiddenShows }.sortedByDescending { it.added }.take(20) }
-    val favMovies = remember(catalog, favorites) { catalog.movies.filter { "movie:${it.id}" in favorites } }
-    val favShows = remember(catalog, favorites) { catalog.shows.filter { "show:${it.id}" in favorites } }
-
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(28.dp),
-        verticalArrangement = Arrangement.spacedBy(26.dp)
-    ) {
-        if (resumes.isNotEmpty()) {
-            item(key = "resume") {
-                Shelf("تابع المشاهدة") {
-                    items(resumes, key = { it.key }) { r ->
-                        Poster(
-                            r.title, r.poster, null,
-                            Modifier.width(150.dp),
-                            progress = if (r.durationMs > 0) r.positionMs.toFloat() / r.durationMs else null
-                        ) {
-                            nav.go(Screen.Player(VodPlay(listOf(VodItem(r.key, r.title, r.url, r.poster, r.showId)), 0)))
+                    val (movies, moviesDated) = movieRow
+                    TitleRow(
+                        if (moviesDated) S.LatestMovies.t else S.MoviesFromList.t,
+                        if (moviesDated) null else S.SourceOrder.t,
+                        if (catalog.movies.isEmpty()) S.NoMovies.t else null
+                    ) {
+                        items(movies, key = { it.id }) { m ->
+                            TitleCard(m.name, m.poster, 92.dp) { nav.go(Screen.MovieDetail(m)) }
+                        }
+                    }
+                    val (shows, showsDated) = showRow
+                    TitleRow(
+                        if (showsDated) S.LatestSeries.t else S.SeriesFromList.t,
+                        if (showsDated) S.ByUpdateDate.t else S.SourceOrder.t,
+                        if (catalog.shows.isEmpty()) S.NoSeries.t else null
+                    ) {
+                        items(shows, key = { it.id }) { s ->
+                            TitleCard(s.name, s.poster, 92.dp) { nav.go(Screen.ShowDetail(s)) }
                         }
                     }
                 }
+                AccentDivider(Modifier.padding(horizontal = 18.dp))
+                Box(
+                    Modifier
+                        .width(240.dp)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BrandLogo(Modifier.width(220.dp))
+                }
             }
-        }
-        if (favChannels.isNotEmpty()) {
-            item(key = "fav-live") {
-                Shelf("القنوات المفضلة") {
-                    itemsIndexed(favChannels, key = { _, c -> c.id }) { i, ch ->
-                        ChannelCard(ch) { nav.go(Screen.Player(LivePlay(favChannels, i))) }
-                    }
+            val line = note ?: if (catalog.channels.isEmpty() && catalog.movies.isEmpty() && catalog.shows.isEmpty()) S.NoContent.t else null
+            if (line != null) {
+                Text(
+                    line,
+                    style = txt(14, color = K.Text2),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                )
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+            ) {
+                buttons.forEachIndexed { i, b ->
+                    BarButton(
+                        b.icon,
+                        if (refreshing && b.busyLabel != null) b.busyLabel.t else b.label.t,
+                        focus[i],
+                        onFocused = { state.homeButton = i },
+                        onClick = b.onClick
+                    )
                 }
             }
         }
-        if (favMovies.isNotEmpty()) item(key = "fav-movies") { MovieShelf("أفلامي المفضلة", favMovies) }
-        if (favShows.isNotEmpty()) item(key = "fav-shows") { ShowShelf("مسلسلاتي المفضلة", favShows) }
-        if (newMovies.isNotEmpty()) item(key = "new-movies") { MovieShelf("أفلام أُضيفت حديثاً", newMovies) }
-        if (newShows.isNotEmpty()) item(key = "new-shows") { ShowShelf("مسلسلات أُضيفت حديثاً", newShows) }
-        if (resumes.isEmpty() && favChannels.isEmpty() && newMovies.isEmpty() && newShows.isEmpty()) {
-            item(key = "empty") {
-                Text(
-                    if (catalog.channels.isEmpty()) "ما وصل محتوى من الاشتراك للحين. جرّب «تحديث المحتوى» من «حسابي»."
-                    else "افتح «مباشر» واختر قناة. القنوات اللي تضيفها للمفضلة تطلع هنا.",
-                    style = txt(18, color = K.Text2)
-                )
+    }
+}
+
+/** A titled row of posters (or a short note when there is nothing to show). */
+@Composable
+private fun TitleRow(title: String, note: String?, empty: String?, content: LazyListScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .width(4.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(K.Accent)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(title, style = txt(18, true))
+            if (note != null) {
+                Spacer(Modifier.width(10.dp))
+                Text(note, style = txt(12, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (empty != null) {
+            Text(empty, style = txt(15, color = K.Text2), modifier = Modifier.padding(vertical = 40.dp))
+        } else {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(vertical = 6.dp, horizontal = 6.dp),
+                content = content
+            )
+        }
     }
 }
 
+/** A poster with its name over the bottom edge (the picture keeps its own colours). */
 @Composable
-private fun Shelf(title: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Title(title)
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
-            content = content
-        )
-    }
-}
-
-@Composable
-private fun MovieShelf(title: String, movies: List<Movie>) {
-    val nav = LocalNav.current
-    Shelf(title) {
-        items(movies, key = { it.id }) { m ->
-            Poster(m.name, m.poster, m.rating, Modifier.width(150.dp)) { nav.go(Screen.MovieDetail(m)) }
+fun TitleCard(title: String, image: String?, width: Dp, modifier: Modifier = Modifier, onFocus: (() -> Unit)? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .width(width)
+            .aspectRatio(2f / 3f)
+            .then(if (onFocus != null) Modifier.onFocusChanged { if (it.isFocused) onFocus() } else Modifier)
+            .tvClick(shape, onClick = onClick)
+            .background(K.Surface)
+    ) {
+        Picture(image, Modifier.fillMaxSize())
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+        ) {
+            Text(
+                title,
+                style = txt(12, true),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
 
 @Composable
-private fun ShowShelf(title: String, shows: List<Show>) {
-    val nav = LocalNav.current
-    Shelf(title) {
-        items(shows, key = { it.id }) { s ->
-            Poster(s.name, s.poster, s.rating, Modifier.width(150.dp)) { nav.go(Screen.ShowDetail(s)) }
-        }
+private fun BarButton(icon: Int, label: String, focus: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier
+            .width(150.dp)
+            .height(78.dp)
+            .focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .tvClick(shape, onClick = onClick)
+            .background(Color(0xFF111112))
+            .border(1.5.dp, K.Accent.copy(alpha = 0.5f), shape),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        AppIcon(icon, K.Accent, 30.dp)
+        Spacer(Modifier.height(4.dp))
+        Text(label, style = txt(16, true), maxLines = 1)
     }
 }
 
@@ -230,13 +297,52 @@ fun ChannelCard(ch: Channel, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun Shelf(title: String, content: LazyListScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Title(title)
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun MovieShelf(title: String, movies: List<Movie>) {
+    val nav = LocalNav.current
+    Shelf(title) {
+        items(movies, key = { it.id }) { m ->
+            TitleCard(m.name, m.poster, 130.dp) { nav.go(Screen.MovieDetail(m)) }
+        }
+    }
+}
+
+@Composable
+private fun ShowShelf(title: String, shows: List<Show>) {
+    val nav = LocalNav.current
+    Shelf(title) {
+        items(shows, key = { it.id }) { s ->
+            TitleCard(s.name, s.poster, 130.dp) { nav.go(Screen.ShowDetail(s)) }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- search
 
 @Composable
-private fun SearchTab(state: HomeState) {
+fun SearchScreen(state: HomeState) {
     val nav = LocalNav.current
     val catalog by Repo.catalog.collectAsState()
     val q = state.query.trim().lowercase()
+    val box = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        repeat(5) {
+            delay(120)
+            runCatching { box.requestFocus() }
+        }
+    }
     val results = remember(q, catalog) {
         if (q.length < 2) null
         else {
@@ -250,54 +356,64 @@ private fun SearchTab(state: HomeState) {
             )
         }
     }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(28.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
-        item(key = "box") {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = { state.query = it },
-                label = { Text("ابحث في القنوات والأفلام والمسلسلات") },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = K.Text,
-                    unfocusedTextColor = K.Text,
-                    focusedBorderColor = K.Accent,
-                    unfocusedBorderColor = K.Surface2,
-                    focusedLabelColor = K.Accent,
-                    unfocusedLabelColor = K.Text2,
-                    cursorColor = K.Accent
-                ),
-                modifier = Modifier
-                    .widthIn(max = 700.dp)
-                    .fillMaxWidth()
-            )
-        }
-        val r = results
-        when {
-            r == null -> item { Text("اكتب حرفين أو أكثر.", style = txt(16, color = K.Text2)) }
-            r.first.isEmpty() && r.second.isEmpty() && r.third.isEmpty() -> item { Text("ما لقينا شي بهذا الاسم.", style = txt(16, color = K.Text2)) }
-            else -> {
-                if (r.first.isNotEmpty()) item(key = "r-live") {
-                    Shelf("القنوات (${r.first.size})") {
-                        itemsIndexed(r.first, key = { _, c -> c.id }) { i, ch ->
-                            ChannelCard(ch) { nav.go(Screen.Player(LivePlay(r.first, i))) }
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(S.Search.t)
+        AccentLine()
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(28.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            item(key = "box") {
+                OutlinedTextField(
+                    value = state.query,
+                    onValueChange = { state.query = it },
+                    label = { Text(S.SearchHint.t) },
+                    singleLine = true,
+                    colors = fieldColors(),
+                    modifier = Modifier
+                        .widthIn(max = 700.dp)
+                        .fillMaxWidth()
+                        .focusRequester(box)
+                )
+            }
+            val r = results
+            when {
+                r == null -> item { Text(S.TypeTwo.t, style = txt(16, color = K.Text2)) }
+                r.first.isEmpty() && r.second.isEmpty() && r.third.isEmpty() -> item { Text(S.NothingFound.t, style = txt(16, color = K.Text2)) }
+                else -> {
+                    if (r.first.isNotEmpty()) item(key = "r-live") {
+                        Shelf(S.ResultsChannels.f(r.first.size)) {
+                            itemsIndexed(r.first, key = { _, c -> c.id }) { i, ch ->
+                                ChannelCard(ch) { nav.go(Screen.Player(LivePlay(r.first, i))) }
+                            }
                         }
                     }
+                    if (r.second.isNotEmpty()) item(key = "r-movies") { MovieShelf(S.ResultsMovies.f(r.second.size), r.second) }
+                    if (r.third.isNotEmpty()) item(key = "r-shows") { ShowShelf(S.ResultsSeries.f(r.third.size), r.third) }
                 }
-                if (r.second.isNotEmpty()) item(key = "r-movies") { MovieShelf("الأفلام (${r.second.size})", r.second) }
-                if (r.third.isNotEmpty()) item(key = "r-shows") { ShowShelf("المسلسلات (${r.third.size})", r.third) }
             }
         }
     }
 }
 
-// --------------------------------------------------------------- account
+@Composable
+fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = K.Text,
+    unfocusedTextColor = K.Text,
+    focusedBorderColor = K.Accent,
+    unfocusedBorderColor = K.Accent.copy(alpha = 0.35f),
+    focusedLabelColor = K.Accent,
+    unfocusedLabelColor = K.Text2,
+    cursorColor = K.Accent,
+    focusedContainerColor = Color(0xFF111112),
+    unfocusedContainerColor = Color(0xFF111112)
+)
+
+// -------------------------------------------------------------- settings
 
 @Composable
-private fun AccountTab() {
+fun SettingsScreen() {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val catalog by Repo.catalog.collectAsState()
@@ -308,82 +424,103 @@ private fun AccountTab() {
     var openLast by remember { mutableStateOf(Repo.store.openLastChannel) }
     var showAdult by remember { mutableStateOf(Repo.store.showAdult) }
     var note by remember { mutableStateOf<String?>(null) }
-    val dateFormat = remember { DateFormat.getDateInstance(DateFormat.LONG) }
+    val dateFormat = remember(Lang.code) { DateFormat.getDateInstance(DateFormat.LONG, Lang.locale) }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        repeat(5) {
+            delay(120)
+            runCatching { first.requestFocus() }
+        }
+    }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Title("حسابي")
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(S.Settings.t)
+        AccentLine()
         Column(
             Modifier
-                .widthIn(max = 760.dp)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(K.Surface)
-                .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 28.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (account?.isXtream == true) {
-                if (account.panel) InfoLine("الدخول", "حساب RAJA") else InfoLine("الخادم", account.server)
-                InfoLine("المستخدم", account.user)
-                val i = info
-                if (i != null) {
-                    InfoLine("الحالة", if (i.status.equals("Active", true)) "فعّال" else i.status ?: "—")
-                    InfoLine("ينتهي", i.expires?.let { dateFormat.format(Date(it)) } ?: "بدون تاريخ انتهاء")
-                    InfoLine("الاتصالات", "${i.activeCons ?: 0} من ${i.maxCons ?: "—"}")
+            Text(S.LanguageLabel.t, style = txt(17, true, K.Accent))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn("العربية", primary = !Lang.en, modifier = Modifier.focusRequester(first)) { Lang.set("ar") }
+                Btn("English", primary = Lang.en) { Lang.set("en") }
+            }
+            Text(S.MotionLabel.t, style = txt(17, true, K.Accent), modifier = Modifier.padding(top = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn(S.MotionFull.t, primary = Ui.motion == Motion.FULL) { Ui.setMotion(Motion.FULL) }
+                Btn(S.MotionReduced.t, primary = Ui.motion == Motion.REDUCED) { Ui.setMotion(Motion.REDUCED) }
+                Btn(S.MotionOff.t, primary = Ui.motion == Motion.OFF) { Ui.setMotion(Motion.OFF) }
+            }
+            Toggle(S.OpenLast.t, openLast) {
+                openLast = !openLast
+                Repo.store.openLastChannel = openLast
+            }
+            Toggle(S.ShowAdult.t, showAdult) {
+                showAdult = !showAdult
+                Repo.store.showAdult = showAdult
+            }
+
+            Text(S.Account.t, style = txt(17, true, K.Accent), modifier = Modifier.padding(top = 6.dp))
+            Column(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(K.Surface)
+                    .border(1.dp, K.Accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (account?.isXtream == true) {
+                    if (account.panel) InfoLine(S.SignInWith.t, S.RajaAccount.t) else InfoLine(S.Server.t, account.server)
+                    InfoLine(S.User.t, account.user)
+                    val i = info
+                    if (i != null) {
+                        InfoLine(S.Status.t, if (i.status.equals("Active", true)) S.Active.t else i.status ?: "—")
+                        InfoLine(S.Expires.t, i.expires?.let { dateFormat.format(Date(it)) } ?: S.NoExpiry.t)
+                        InfoLine(S.Connections.t, S.ConnectionsOf.f(i.activeCons ?: 0, i.maxCons ?: "—"))
+                    } else {
+                        InfoLine(S.Status.t, "…")
+                    }
                 } else {
-                    InfoLine("الحالة", "…")
+                    InfoLine(S.M3uList.t, account?.m3uUrl ?: "—")
                 }
-            } else {
-                InfoLine("قائمة M3U", account?.m3uUrl ?: "—")
+                InfoLine(S.Content.t, S.ContentCounts.f(catalog.channels.size, catalog.movies.size, catalog.shows.size))
+                InfoLine(S.Guide.t, if (guide.isEmpty()) S.NoGuide.t else S.GuideCount.f(guide.size))
             }
-            InfoLine("المحتوى", "${catalog.channels.size} قناة · ${catalog.movies.size} فيلم · ${catalog.shows.size} مسلسل")
-            InfoLine("دليل البرامج", if (guide.isEmpty()) "ما فيه دليل" else "${guide.size} قناة لها برامج")
-        }
-        note?.let { Text(it, style = txt(15, true, K.Accent)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Btn(if (refreshing) "جارٍ التحديث…" else "تحديث المحتوى", primary = true) {
-                if (!refreshing) scope.launch {
-                    note = try {
-                        Repo.refresh()
-                        "تم تحديث المحتوى."
-                    } catch (e: Exception) {
-                        "ما قدرنا نحدّث: ${e.message ?: "خطأ"}"
+            note?.let { Text(it, style = txt(15, true, K.Accent)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn(if (refreshing) S.Refreshing.t else S.RefreshContent.t, primary = true) {
+                    if (!refreshing) scope.launch {
+                        note = try {
+                            Repo.refresh()
+                            S.RefreshDone.t
+                        } catch (e: Exception) {
+                            S.RefreshFailed.f(e.message ?: S.Error.t)
+                        }
                     }
                 }
-            }
-            Btn("تحديث دليل البرامج") {
-                scope.launch {
-                    note = try {
-                        Repo.refreshGuide(0)
-                        "تم تحديث دليل البرامج."
-                    } catch (e: Exception) {
-                        "ما قدرنا نحدّث الدليل: ${e.message ?: "خطأ"}"
+                Btn(S.RefreshGuide.t) {
+                    scope.launch {
+                        note = try {
+                            Repo.refreshGuide(0)
+                            S.GuideDone.t
+                        } catch (e: Exception) {
+                            S.GuideFailed.f(e.message ?: S.Error.t)
+                        }
                     }
                 }
+                Btn(S.ChangeSubscription.t) {
+                    Repo.signOut()
+                    nav.reset(Screen.Login)
+                }
             }
-            Btn("تغيير الاشتراك") {
-                Repo.signOut()
-                nav.reset(Screen.Login)
-            }
+            Text(S.Disclaimer.t, style = txt(13, color = K.Text3))
+            Text(S.VersionLabel.f(BuildConfig.VERSION_NAME), style = txt(13, color = K.Text3))
         }
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.ic_settings), contentDescription = null, colorFilter = ColorFilter.tint(K.Accent), modifier = Modifier.padding(end = 8.dp).size(24.dp))
-            Title("الإعدادات")
-        }
-        Toggle("افتح آخر قناة لما يشتغل التطبيق", openLast) {
-            openLast = !openLast
-            Repo.store.openLastChannel = openLast
-        }
-        Toggle("أظهر محتوى الكبار", showAdult) {
-            showAdult = !showAdult
-            Repo.store.showAdult = showAdult
-        }
-        Text("RAJA TV مشغّل وسائط فقط، وما يوفّر أي قنوات أو محتوى. استخدمه مع اشتراك من مزوّد مرخّص.", style = txt(13, color = K.Text3))
     }
 }
 
@@ -423,14 +560,4 @@ private fun Toggle(label: String, on: Boolean, onClick: () -> Unit) {
             )
         }
     }
-}
-
-private fun tabIcon(tab: Tab): Int = when (tab) {
-    Tab.HOME -> R.drawable.ic_home
-    Tab.LIVE -> R.drawable.ic_tv
-    Tab.MOVIES -> R.drawable.ic_movie
-    Tab.SHOWS -> R.drawable.ic_series
-    Tab.GUIDE -> R.drawable.ic_guide
-    Tab.SEARCH -> R.drawable.ic_search
-    Tab.ACCOUNT -> R.drawable.ic_account
 }

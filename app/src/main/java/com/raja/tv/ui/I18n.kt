@@ -1,0 +1,240 @@
+package com.raja.tv.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.LayoutDirection
+import com.raja.tv.data.Store
+import java.util.Locale
+
+/** The app's language (Arabic or English), chosen by the viewer and kept on the TV. */
+object Lang {
+    var code by mutableStateOf("ar")
+        private set
+
+    val en: Boolean get() = code == "en"
+    val direction: LayoutDirection get() = if (en) LayoutDirection.Ltr else LayoutDirection.Rtl
+
+    /** Dates and times: Arabic month and day names with Western digits, like the rest of the screen. */
+    val locale: Locale get() = if (en) Locale.ENGLISH else Locale.forLanguageTag("ar-u-nu-latn")
+
+    private var store: Store? = null
+
+    fun init(s: Store) {
+        store = s
+        code = s.language ?: if (Locale.getDefault().language == "en") "en" else "ar"
+    }
+
+    fun set(c: String) {
+        code = if (c == "en") "en" else "ar"
+        store?.language = code
+    }
+}
+
+/** How much a selected item moves (the yellow frame is always there). */
+enum class Motion(val key: String) { FULL("full"), REDUCED("reduced"), OFF("off") }
+
+object Ui {
+    var motion by mutableStateOf(Motion.FULL)
+        private set
+
+    private var store: Store? = null
+
+    fun init(s: Store) {
+        store = s
+        motion = Motion.entries.firstOrNull { it.key == s.motion } ?: Motion.FULL
+    }
+
+    fun setMotion(m: Motion) {
+        motion = m
+        store?.motion = m.key
+    }
+}
+
+/** Every text of the app's screens, in both languages. Content names come from the subscription as they are. */
+enum class S(val ar: String, val en: String) {
+    // general
+    Loading("جارٍ التحميل…", "Loading…"),
+    Retry("حاول مرة ثانية", "Try again"),
+    Error("خطأ", "error"),
+    Channels("القنوات", "Channels"),
+    Movies("أفلام", "Movies"),
+    Series("مسلسلات", "Series"),
+    MoviesTitle("الأفلام", "Movies"),
+    SeriesTitle("المسلسلات", "Series"),
+    Settings("الإعدادات", "Settings"),
+    Refresh("تحديث", "Refresh"),
+    Refreshing("جارٍ التحديث…", "Refreshing…"),
+    Search("بحث", "Search"),
+    OtherLanguage("English", "العربية"),
+
+    // home
+    LatestMovies("أحدث الأفلام المضافة", "Latest movies added"),
+    MoviesFromList("أفلام من اشتراكك", "Movies from your subscription"),
+    LatestSeries("آخر المسلسلات المحدّثة", "Recently updated series"),
+    SeriesFromList("مسلسلات من اشتراكك", "Series from your subscription"),
+    SourceOrder("بترتيب قائمة الاشتراك (لا يوجد تاريخ إضافة)", "In the subscription's order (no date added)"),
+    ByUpdateDate("حسب تاريخ آخر تحديث من المزوّد", "By the provider's last-update date"),
+    NoMovies("ما فيه أفلام في اشتراكك.", "No movies in your subscription."),
+    NoSeries("ما فيه مسلسلات في اشتراكك.", "No series in your subscription."),
+    NoContent("ما وصل محتوى من الاشتراك للحين. اضغط «تحديث».", "No content from the subscription yet. Press Refresh."),
+    RefreshDone("تم تحديث المحتوى.", "Content updated."),
+    RefreshFailed("ما قدرنا نحدّث: %s", "Couldn't refresh: %s"),
+
+    // sign-in
+    Username("اسم المستخدم", "Username"),
+    Password("كلمة المرور", "Password"),
+    ShowPassword("إظهار كلمة المرور", "Show password"),
+    SignIn("تسجيل الدخول", "Sign in"),
+    SigningIn("جارٍ الدخول…", "Signing in…"),
+    LoginHint("ادخل باسم المستخدم وكلمة المرور اللي وصلتك من المزوّد.", "Sign in with the username and password from your provider."),
+    OtherWays("طرق دخول أخرى", "Other ways to sign in"),
+    RajaAccount("حساب RAJA", "RAJA account"),
+    XtreamCodes("Xtream Codes", "Xtream Codes"),
+    M3uLink("رابط M3U", "M3U link"),
+    ServerUrl("رابط الخادم (مثال: http://server.com:8080)", "Server URL (e.g. http://server.com:8080)"),
+    ServerHint("تقدر تلصق رابط get.php كامل في خانة الخادم، وياخذ منه الاسم وكلمة المرور.", "You can paste a full get.php link in the server box; it brings its username and password."),
+    M3uField("رابط قائمة M3U", "M3U playlist link"),
+    NeedServer("اكتب رابط الخادم.", "Enter the server URL."),
+    NeedUserPass("اكتب اسم المستخدم وكلمة المرور.", "Enter the username and password."),
+    NeedM3u("اكتب رابط M3U كامل يبدأ بـ http.", "Enter a full M3U link starting with http."),
+    PlayerOnly("التطبيق مشغّل فقط، وما يوفّر أي قنوات.", "The app is a player only and provides no channels."),
+    ErrWrong("اسم المستخدم أو كلمة المرور غير صحيحة.", "Wrong username or password."),
+    ErrDisabled("اشتراكك موقوف. تواصل مع المزوّد.", "Your subscription is stopped. Contact your provider."),
+    ErrExpired("انتهى اشتراكك. تواصل مع المزوّد للتجديد.", "Your subscription has expired. Contact your provider to renew."),
+    ErrTooMany("محاولات كثيرة. انتظر 10 دقائق وحاول مرة ثانية.", "Too many attempts. Wait 10 minutes and try again."),
+    ErrSignIn("ما قدرنا ندخل: تأكد من اتصال التلفزيون بالنت. (%s)", "Couldn't sign in: check the TV's internet connection. (%s)"),
+    ErrSignInDetails("ما قدرنا ندخل: تأكد من البيانات ومن اتصال التلفزيون بالنت. (%s)", "Couldn't sign in: check the details and the TV's internet connection. (%s)"),
+
+    // first load
+    LoadingContent("جارٍ تحميل القنوات والأفلام…", "Loading channels and movies…"),
+    LoadFailed("ما قدرنا نحمّل الاشتراك: %s. تأكد من اتصال النت.", "Couldn't load the subscription: %s. Check the internet connection."),
+    ChangeSubscription("تغيير الاشتراك", "Change subscription"),
+
+    // categories
+    Favorites("★ المفضلة", "★ Favourites"),
+    AllChannels("كل القنوات", "All channels"),
+    AllMovies("جميع الأفلام", "All movies"),
+    AllSeries("جميع المسلسلات", "All series"),
+    RecentMovies("أحدث الإضافات", "Recently added"),
+    RecentSeries("آخر التحديثات", "Recently updated"),
+    ContinueWatching("تابع المشاهدة", "Continue watching"),
+    NoCategory("بدون فئة", "No category"),
+
+    // channels
+    NoFavChannels("ما فيه قنوات مفضلة للحين.\nاعرض قناة واضغط «أضف للمفضلة».", "No favourite channels yet.\nPreview a channel and press Add to favourites."),
+    NoChannels("ما فيه قنوات هنا.", "No channels here."),
+    Guide("دليل البرامج", "TV guide"),
+    LiveNow("مباشر الآن", "Live now"),
+    NoGuideChannel("لا يتوفر دليل برامج لهذه القناة.", "No TV guide for this channel."),
+    NoGuideAtAll("دليل البرامج غير متوفر حالياً من اشتراكك.", "The TV guide isn't available from your subscription right now."),
+    FullScreen("⛶ عرض كامل", "⛶ Full screen"),
+    AddFavorite("☆ أضف للمفضلة", "☆ Add to favourites"),
+    InFavorites("★ في المفضلة", "★ In favourites"),
+    PreviewFailed("ما قدرنا نشغّل المعاينة.", "Couldn't play the preview."),
+    PreviewHint("OK على القناة المعروضة = عرض كامل", "OK on the playing channel = full screen"),
+    ChannelsCount("%d قناة", "%d channels"),
+
+    // movies and series
+    NoMoviesHere("ما فيه أفلام هنا.", "No movies here."),
+    NoSeriesHere("ما فيه مسلسلات هنا.", "No series here."),
+    Watch("▶ مشاهدة", "▶ Watch"),
+    Details("ⓘ التفاصيل", "ⓘ Details"),
+    Episodes("▶ الحلقات", "▶ Episodes"),
+    SelectItem("اختر عنواناً لعرض تفاصيله.", "Select a title to see its details."),
+    SeasonsCount("%d موسم", "%d seasons"),
+    EpisodesCount("%d حلقة", "%d episodes"),
+    ResumeFrom("▶ كمّل من %s", "▶ Resume from %s"),
+    Play("▶ تشغيل", "▶ Play"),
+    FromStart("من البداية", "From the start"),
+    Trailer("المقطع الدعائي", "Trailer"),
+    Director("الإخراج: %s", "Director: %s"),
+    Cast("التمثيل: %s", "Cast: %s"),
+    Similar("أفلام مشابهة", "Similar movies"),
+    ContinueEpisode("▶ كمّل: م%d ح%d", "▶ Continue: S%d E%d"),
+    FromFirstEpisode("▶ شاهد من أول حلقة", "▶ Watch from episode 1"),
+    SeasonN("الموسم %d", "Season %d"),
+    EpisodeN("الحلقة %d", "Episode %d"),
+    EpisodesFailed("ما قدرنا نحمّل الحلقات. جرّب مرة ثانية.", "Couldn't load the episodes. Try again."),
+    NoEpisodes("ما فيه حلقات.", "No episodes."),
+    StoppedAt("وقفت عند %s من %s", "Stopped at %s of %s"),
+    EpisodeTitle("%s - م%d ح%d", "%s - S%d E%d"),
+
+    // search
+    SearchHint("ابحث في القنوات والأفلام والمسلسلات", "Search channels, movies and series"),
+    TypeTwo("اكتب حرفين أو أكثر.", "Type two letters or more."),
+    NothingFound("ما لقينا شي بهذا الاسم.", "Nothing found by that name."),
+    ResultsChannels("القنوات (%d)", "Channels (%d)"),
+    ResultsMovies("الأفلام (%d)", "Movies (%d)"),
+    ResultsSeries("المسلسلات (%d)", "Series (%d)"),
+
+    // settings
+    Account("حسابي", "My account"),
+    SignInWith("الدخول", "Sign-in"),
+    Server("الخادم", "Server"),
+    User("المستخدم", "User"),
+    Status("الحالة", "Status"),
+    Active("فعّال", "Active"),
+    Expires("ينتهي", "Expires"),
+    NoExpiry("بدون تاريخ انتهاء", "No expiry date"),
+    Connections("الاتصالات", "Connections"),
+    ConnectionsOf("%s من %s", "%s of %s"),
+    M3uList("قائمة M3U", "M3U list"),
+    Content("المحتوى", "Content"),
+    ContentCounts("%d قناة · %d فيلم · %d مسلسل", "%d channels · %d movies · %d series"),
+    NoGuide("ما فيه دليل", "No guide"),
+    GuideCount("%d قناة لها برامج", "%d channels with programmes"),
+    RefreshContent("تحديث المحتوى", "Refresh content"),
+    RefreshGuide("تحديث دليل البرامج", "Refresh TV guide"),
+    GuideDone("تم تحديث دليل البرامج.", "TV guide updated."),
+    GuideFailed("ما قدرنا نحدّث الدليل: %s", "Couldn't refresh the guide: %s"),
+    LanguageLabel("اللغة", "Language"),
+    MotionLabel("حركة التحديد", "Selection motion"),
+    MotionFull("كاملة", "Full"),
+    MotionReduced("مخففة", "Reduced"),
+    MotionOff("بدون حركة", "Off"),
+    OpenLast("افتح آخر قناة لما يشتغل التطبيق", "Open the last channel when the app starts"),
+    ShowAdult("أظهر محتوى الكبار", "Show adult content"),
+    Disclaimer("RAJA TV مشغّل وسائط فقط، وما يوفّر أي قنوات أو محتوى. استخدمه مع اشتراك من مزوّد مرخّص.", "RAJA TV is a media player only and provides no channels or content. Use it with a subscription from a licensed provider."),
+    VersionLabel("الإصدار %s", "Version %s"),
+
+    // player
+    ResumedAt("كمّلنا من %s · اضغط ⏮ للبداية", "Resumed at %s · press ⏮ to start over"),
+    SeekForward("⏩ +%d ثانية", "⏩ +%d s"),
+    SeekBack("⏪ −%d ثانية", "⏪ −%d s"),
+    NoChannelNumber("ما فيه قناة رقم %d", "No channel number %d"),
+    LastEpisode("هذي آخر حلقة", "This is the last episode"),
+    FromStartNote("⏮ من البداية", "⏮ From the start"),
+    CantPlay("ما قدرنا نشغّل هذا المحتوى. جرّب مرة ثانية بعدين.", "Couldn't play this. Try again later."),
+    ChannelDown("القناة ما تشتغل حالياً… نعيد المحاولة", "The channel isn't working right now… retrying"),
+    Reconnecting("انقطع الاتصال… نعيد المحاولة", "Connection lost… retrying"),
+    NowShowing("الحين: %s  (%s - %s)", "Now: %s  (%s - %s)"),
+    NextShowing("بعده: %s %s", "Next: %s %s"),
+    LiveHints("▲▼ القنوات · OK أو ◀ القائمة · الأرقام للانتقال لقناة · Menu الصوت والترجمة والصورة", "▲▼ channels · OK or ◀ list · digits jump to a channel · Menu audio, subtitles, picture"),
+    VodHints("OK إيقاف/تشغيل · ◀▶ ترجيع وتقديم (اضغط مطوّل للأسرع) · ▲ الصوت والترجمة والسرعة", "OK pause/play · ◀▶ rewind/forward (hold for faster) · ▲ audio, subtitles, speed"),
+    VodHintsEpisodes(" · ▼ الحلقات", " · ▼ episodes"),
+    Remaining("باقي %s", "%s left"),
+    NextLabel("التالي: %s", "Next: %s"),
+    NextIn("الحلقة التالية خلال %d", "Next episode in %d"),
+    NextActions("OK شغّلها الآن · رجوع للإلغاء", "OK play now · Back to cancel"),
+    NowMark("● الحين", "● Now"),
+    Audio("الصوت", "Audio"),
+    Subtitles("الترجمة", "Subtitles"),
+    NoSubtitles("بدون ترجمة", "Off"),
+    PictureSize("حجم الصورة", "Picture size"),
+    Speed("السرعة", "Speed"),
+    NormalSpeed("عادية", "Normal"),
+    Fit("ملاءمة الشاشة", "Fit screen"),
+    Zoom("تكبير بدون أطراف سوداء", "Zoom (no black bars)"),
+    Stretch("تمديد على كامل الشاشة", "Stretch to full screen"),
+    NoExtraAudio("ما فيه مسارات صوت إضافية لهذا البث.", "No extra audio tracks for this stream."),
+    TrackN("مسار %d", "Track %d");
+
+    /** In the viewer's language (read inside a screen, it redraws when the language changes). */
+    val t: String get() = if (Lang.en) en else ar
+
+    fun f(vararg args: Any?): String = String.format(Lang.locale, t, *args)
+}
+
+/** A category name from the subscription, with the app's own placeholder name translated. */
+fun catLabel(name: String): String = if (name == "بدون فئة") S.NoCategory.t else name

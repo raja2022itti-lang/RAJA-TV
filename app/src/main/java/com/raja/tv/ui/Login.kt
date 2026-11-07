@@ -1,15 +1,18 @@
 package com.raja.tv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,19 +33,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.raja.tv.R
 import com.raja.tv.data.Account
 import com.raja.tv.data.Panel
 import com.raja.tv.data.PanelDenied
+import com.raja.tv.data.PanelTemporary
 import com.raja.tv.data.Repo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** The panel's refusal, in the viewer's language. */
+fun panelMessage(code: String, fallback: String?): String = when (code) {
+    "wrong" -> S.ErrWrong.t
+    "disabled" -> S.ErrDisabled.t
+    "expired" -> S.ErrExpired.t
+    "too_many" -> S.ErrTooMany.t
+    else -> fallback ?: S.ErrWrong.t
+}
+
 /**
- * Adding the subscription. First choice: RAJA account (username and password only; the panel knows the
- * server). Also: Xtream Codes (server, user, password) or an M3U link.
+ * Signing in. First choice: the RAJA account (username and password only; the panel knows the server,
+ * as before). Also: Xtream Codes with the server's link, or an M3U link.
  */
 @Composable
 fun LoginScreen(onDone: () -> Unit) {
@@ -54,10 +71,11 @@ fun LoginScreen(onDone: () -> Unit) {
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var m3u by remember { mutableStateOf("") }
+    var showPass by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(mode) {
         repeat(5) {
             delay(120)
             runCatching { first.requestFocus() }
@@ -68,7 +86,7 @@ fun LoginScreen(onDone: () -> Unit) {
         if (busy) return
         if (mode == "panel") {
             if (user.isBlank() || pass.isBlank()) {
-                error = "اكتب اسم المستخدم وكلمة المرور."
+                error = S.NeedUserPass.t
                 return
             }
             busy = true
@@ -80,9 +98,11 @@ fun LoginScreen(onDone: () -> Unit) {
                     Repo.signIn(account)
                     onDone()
                 } catch (e: PanelDenied) {
-                    error = e.message
+                    error = panelMessage(e.code, e.message)
+                } catch (e: PanelTemporary) {
+                    error = panelMessage(e.code, e.message)
                 } catch (e: Exception) {
-                    error = "ما قدرنا ندخل: تأكد من اتصال التلفزيون بالنت. (${e.message ?: "خطأ"})"
+                    error = S.ErrSignIn.f(e.message ?: S.Error.t)
                 } finally {
                     busy = false
                 }
@@ -91,19 +111,19 @@ fun LoginScreen(onDone: () -> Unit) {
         }
         val account = if (mode == "xtream") {
             if (server.isBlank()) {
-                error = "اكتب رابط الخادم."
+                error = S.NeedServer.t
                 return
             }
             Account.xtream(server, user, pass).also {
                 if (it.user.isBlank() || it.pass.isBlank()) {
-                    error = "اكتب اسم المستخدم وكلمة المرور."
+                    error = S.NeedUserPass.t
                     return
                 }
             }
         } else {
             val link = m3u.trim()
             if (!link.startsWith("http")) {
-                error = "اكتب رابط M3U كامل يبدأ بـ http."
+                error = S.NeedM3u.t
                 return
             }
             Account(Account.M3U, m3uUrl = link)
@@ -116,63 +136,146 @@ fun LoginScreen(onDone: () -> Unit) {
                 Repo.signIn(account)
                 onDone()
             } catch (e: Exception) {
-                error = "ما قدرنا ندخل: تأكد من البيانات ومن اتصال التلفزيون بالنت. (${e.message ?: "خطأ"})"
+                error = S.ErrSignInDetails.f(e.message ?: S.Error.t)
             } finally {
                 busy = false
             }
         }
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.10f), Color.Transparent), radius = 1100f))
+    ) {
+        Row(
             Modifier
-                .widthIn(max = 640.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(32.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .fillMaxSize()
+                .padding(28.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .border(1.5.dp, K.Accent.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
         ) {
-            Text("RAJA TV", style = txt(40, true, K.Accent))
-            Text(
-                if (mode == "panel") "ادخل باسم المستخدم وكلمة المرور اللي وصلتك من المزوّد."
-                else "أضف اشتراكك عشان تبدأ. التطبيق مشغّل فقط، وما يوفّر أي قنوات.",
-                style = txt(16, color = K.Text2)
-            )
-            if (mode == "panel") {
-                Field("اسم المستخدم", user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
-                Field("كلمة المرور", pass, KeyboardType.Password, secret = true) { pass = it }
-            } else if (mode == "xtream") {
-                Field("رابط الخادم (مثال: http://server.com:8080)", server, KeyboardType.Uri) { server = it }
-                Field("اسم المستخدم", user, KeyboardType.Text) { user = it }
-                Field("كلمة المرور", pass, KeyboardType.Password, secret = true) { pass = it }
-                Text("تقدر تلصق رابط get.php كامل في خانة الخادم، وياخذ منه الاسم وكلمة المرور.", style = txt(13, color = K.Text3))
-            } else {
-                Field("رابط قائمة M3U", m3u, KeyboardType.Uri) { m3u = it }
-            }
-            error?.let {
+            // The form (on the right in Arabic, on the left in English).
+            Column(
+                Modifier
+                    .weight(1.1f)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 40.dp, vertical = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Btn(S.OtherLanguage.t) { Lang.set(if (Lang.en) "ar" else "en") }
+                }
                 Text(
-                    it,
-                    style = txt(15, true),
+                    if (mode == "panel") S.LoginHint.t else S.PlayerOnly.t,
+                    style = txt(15, color = K.Text2)
+                )
+                when (mode) {
+                    "panel" -> {
+                        Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
+                        PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
+                        ShowPasswordBox(showPass) { showPass = !showPass }
+                    }
+                    "xtream" -> {
+                        Field(S.ServerUrl.t, server, KeyboardType.Uri, modifier = Modifier.focusRequester(first)) { server = it }
+                        Field(S.Username.t, user, KeyboardType.Text) { user = it }
+                        PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
+                        ShowPasswordBox(showPass) { showPass = !showPass }
+                        Text(S.ServerHint.t, style = txt(13, color = K.Text3))
+                    }
+                    else -> {
+                        Field(S.M3uField.t, m3u, KeyboardType.Uri, modifier = Modifier.focusRequester(first)) { m3u = it }
+                    }
+                }
+                error?.let {
+                    Text(
+                        it,
+                        style = txt(15, true),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(K.Live.copy(alpha = 0.25f))
+                            .padding(12.dp)
+                    )
+                }
+                Text(
+                    if (busy) S.SigningIn.t else S.SignIn.t,
+                    style = txt(22, true, K.OnAccent),
+                    textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(K.Live.copy(alpha = 0.25f))
-                        .padding(12.dp)
+                        .tvClick(RoundedCornerShape(16.dp), onClick = { submit() })
+                        .background(K.Accent)
+                        .padding(vertical = 14.dp)
                 )
+                Spacer(Modifier.height(4.dp))
+                Text(S.OtherWays.t, style = txt(13, color = K.Text3))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Btn(S.RajaAccount.t, primary = mode == "panel") { mode = "panel"; error = null }
+                    Btn(S.XtreamCodes.t, primary = mode == "xtream") { mode = "xtream"; error = null }
+                    Btn(S.M3uLink.t, primary = mode == "m3u") { mode = "m3u"; error = null }
+                }
             }
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Btn(if (busy) "جارٍ الدخول…" else "دخول", primary = true) { submit() }
-                Spacer(Modifier.width(14.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            Text("طرق دخول أخرى", style = txt(13, color = K.Text3))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Btn("حساب RAJA", primary = mode == "panel") { mode = "panel"; error = null }
-                Btn("Xtream Codes", primary = mode == "xtream") { mode = "xtream"; error = null }
-                Btn("رابط M3U", primary = mode == "m3u") { mode = "m3u"; error = null }
+            AccentDivider(Modifier.padding(vertical = 30.dp))
+            // The falcon.
+            Box(
+                Modifier
+                    .weight(0.9f)
+                    .fillMaxHeight(),
+                contentAlignment = Alignment.Center
+            ) {
+                BrandLogo(Modifier.widthIn(max = 300.dp).fillMaxWidth(0.8f))
             }
         }
+    }
+}
+
+@Composable
+private fun PasswordField(value: String, visible: Boolean, onChange: (String) -> Unit, onToggle: () -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(S.Password.t) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        trailingIcon = {
+            // The eye: shows or hides the password (the check box below does the same).
+            Box(
+                Modifier
+                    .tvClick(RoundedCornerShape(10.dp), lift = false, onClick = onToggle)
+                    .padding(8.dp)
+            ) {
+                AppIcon(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye, K.Accent, 22.dp)
+            }
+        },
+        colors = fieldColors(),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun ShowPasswordBox(on: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .tvClick(RoundedCornerShape(10.dp), lift = false, onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .border(2.dp, K.Accent, RoundedCornerShape(6.dp))
+                .background(if (on) K.Accent else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) {
+            if (on) Text("✓", style = txt(15, true, K.OnAccent))
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(S.ShowPassword.t, style = txt(16))
     }
 }
 
@@ -181,7 +284,6 @@ private fun Field(
     label: String,
     value: String,
     type: KeyboardType,
-    secret: Boolean = false,
     modifier: Modifier = Modifier,
     onChange: (String) -> Unit
 ) {
@@ -191,16 +293,8 @@ private fun Field(
         label = { Text(label) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = type),
-        visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedTextColor = K.Text,
-            unfocusedTextColor = K.Text,
-            focusedBorderColor = K.Accent,
-            unfocusedBorderColor = K.Surface2,
-            focusedLabelColor = K.Accent,
-            unfocusedLabelColor = K.Text2,
-            cursorColor = K.Accent
-        ),
+        colors = fieldColors(),
+        shape = RoundedCornerShape(14.dp),
         modifier = modifier.fillMaxWidth()
     )
 }

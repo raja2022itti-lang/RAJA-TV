@@ -1,6 +1,7 @@
 package com.raja.tv.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,6 +14,11 @@ sealed interface Screen {
     data object Login : Screen
     data object Splash : Screen
     data object Home : Screen
+    data object Channels : Screen
+    data object Movies : Screen
+    data object Series : Screen
+    data object Settings : Screen
+    data object Search : Screen
     data class MovieDetail(val movie: Movie) : Screen
     data class ShowDetail(val show: Show) : Screen
     data class Player(val play: Play) : Screen
@@ -41,28 +47,25 @@ class Nav(first: Screen) {
 
 val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
 
-/** The main screen's choices, kept while a film or channel is open on top of it. */
+/** The choices made on each screen, kept while a film or channel is open on top of it. */
 class HomeState {
-    var tab by mutableStateOf(Tab.HOME)
-    var liveCat by mutableStateOf(FAVORITES)
+    /** Which bottom button had focus on the home screen (focus comes back to it). */
+    var homeButton by mutableIntStateOf(0)
+
+    var liveCat by mutableStateOf(ALL)
+    /** Channels: false = categories with their channels; true = the list with the live preview. */
+    var liveOpen by mutableStateOf(false)
+    var liveIndex by mutableIntStateOf(0)
+
     var movieCat by mutableStateOf(ALL)
     var showCat by mutableStateOf(ALL)
-    var guideCat by mutableStateOf(FAVORITES)
     var query by mutableStateOf("")
 
     companion object {
         const val ALL = "*all"
         const val FAVORITES = "*fav"
         const val RECENT = "*new"
+        const val RESUME = "*resume"
+        const val SEARCH = "*search"
     }
-}
-
-enum class Tab(val label: String, val icon: String) {
-    HOME("الرئيسية", "⌂"),
-    LIVE("مباشر", "◉"),
-    MOVIES("أفلام", "▶"),
-    SHOWS("مسلسلات", "▤"),
-    GUIDE("دليل البرامج", "☰"),
-    SEARCH("بحث", "⌕"),
-    ACCOUNT("حسابي", "⚙")
 }

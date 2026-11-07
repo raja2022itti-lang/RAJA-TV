@@ -16,6 +16,9 @@ import java.util.concurrent.TimeUnit
 /** The panel refused the customer (wrong details, stopped, expired): the message is for the viewer. */
 class PanelDenied(message: String, val code: String) : IOException(message)
 
+/** The panel asked to wait (too many tries): not a refusal, the customer stays signed in. */
+class PanelTemporary(message: String, val code: String) : IOException(message)
+
 /**
  * RAJA Panel: the customer signs in with only a username and password, and the panel answers with
  * the server their line is on. Asked again on every start, so a customer moved to another server
@@ -70,7 +73,7 @@ object Panel {
             val o = try {
                 JSONObject(text)
             } catch (e: Exception) {
-                throw IOException("اللوحة ما ردّت (HTTP ${r.code})")
+                throw IOException("RAJA panel: HTTP ${r.code}")
             }
             return r.code to o
         }
@@ -78,9 +81,10 @@ object Panel {
 
     private fun account(code: Int, o: JSONObject): Account {
         if (code !in 200..299 || !o.optBoolean("ok")) {
-            val msg = o.optString("message").ifBlank { "ما قدرنا ندخل (HTTP $code)" }
+            val msg = o.optString("message").ifBlank { "RAJA panel: HTTP $code" }
             // 429 and server errors are temporary: only a clear refusal signs the customer out.
             if (code == 401 || code == 403) throw PanelDenied(msg, o.optString("error"))
+            if (code == 429) throw PanelTemporary(msg, o.optString("error"))
             throw IOException(msg)
         }
         return Account(

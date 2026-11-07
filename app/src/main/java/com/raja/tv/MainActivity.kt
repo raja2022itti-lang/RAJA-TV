@@ -15,26 +15,36 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import com.raja.tv.data.Repo
 import com.raja.tv.player.PlayerScreen
+import com.raja.tv.ui.ChannelsScreen
 import com.raja.tv.ui.HomeScreen
 import com.raja.tv.ui.HomeState
 import com.raja.tv.ui.K
+import com.raja.tv.ui.Lang
 import com.raja.tv.ui.LocalNav
 import com.raja.tv.ui.LoginScreen
 import com.raja.tv.ui.MovieScreen
+import com.raja.tv.ui.MoviesScreen
 import com.raja.tv.ui.Nav
 import com.raja.tv.ui.Screen
+import com.raja.tv.ui.SearchScreen
+import com.raja.tv.ui.SeriesScreen
+import com.raja.tv.ui.SettingsScreen
 import com.raja.tv.ui.ShowScreen
 import com.raja.tv.ui.SplashScreen
+import com.raja.tv.ui.Ui
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Repo.init(this)
+        Lang.init(Repo.store)
+        Ui.init(Repo.store)
         setContent {
             val nav = remember { Nav(if (Repo.store.account == null) Screen.Login else Screen.Splash) }
             val home = remember { HomeState() }
             BackHandler(enabled = nav.canGoBack) { nav.back() }
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalNav provides nav) {
+            // Arabic right-to-left, English left-to-right, on every screen.
+            CompositionLocalProvider(LocalLayoutDirection provides Lang.direction, LocalNav provides nav) {
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -47,8 +57,14 @@ class MainActivity : ComponentActivity() {
                             if (openLast != null) nav.go(Screen.Player(openLast))
                         }
                         Screen.Home -> HomeScreen(home)
+                        Screen.Channels -> ChannelsScreen(home)
+                        Screen.Movies -> MoviesScreen(home)
+                        Screen.Series -> SeriesScreen(home)
+                        Screen.Settings -> SettingsScreen()
+                        Screen.Search -> SearchScreen(home)
                         is Screen.MovieDetail -> MovieScreen(s.movie)
                         is Screen.ShowDetail -> ShowScreen(s.show)
+                        // The video itself keeps the usual left-to-right timeline in both languages.
                         is Screen.Player -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             PlayerScreen(s.play) { nav.back() }
                         }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,23 +67,23 @@ fun SplashScreen(onDone: (Play?) -> Unit) {
                 onDone(null)
             }
         } catch (e: PanelDenied) {
-            error = e.message
+            error = panelMessage(e.code, e.message)
         } catch (e: Exception) {
-            error = "ما قدرنا نحمّل الاشتراك: ${e.message ?: "خطأ"}. تأكد من اتصال النت."
+            error = S.LoadFailed.f(e.message ?: S.Error.t)
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("RAJA TV", style = txt(46, true, K.Accent))
+            BrandLogo(Modifier.width(260.dp))
             val e = error
             if (e == null) {
                 CircularProgressIndicator(color = K.Accent)
-                Text("جارٍ تحميل القنوات والأفلام…", style = txt(16, color = K.Text2))
+                Text(S.LoadingContent.t, style = txt(16, color = K.Text2))
             } else {
                 Text(e, style = txt(16, color = K.Text2))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Btn("حاول مرة ثانية", primary = true) { attempt++ }
-                    Btn("تغيير الاشتراك") {
+                    Btn(S.Retry.t, primary = true) { attempt++ }
+                    Btn(S.ChangeSubscription.t) {
                         Repo.signOut()
                         nav.reset(Screen.Login)
                     }

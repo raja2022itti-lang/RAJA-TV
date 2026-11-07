@@ -178,7 +178,7 @@ class Xtream(private val http: OkHttpClient, private val account: Account) {
                 out.add(
                     Episode(
                         id = id,
-                        title = ep.optString("title").ifBlank { "الحلقة $number" },
+                        title = ep.optString("title"), // blank: the screen names it by its number
                         season = season,
                         number = number,
                         url = episodeUrl(id, ep.optString("container_extension")),
