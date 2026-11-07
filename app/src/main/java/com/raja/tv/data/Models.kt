@@ -9,7 +9,9 @@ data class Account(
     val server: String = "",
     val user: String = "",
     val pass: String = "",
-    val m3uUrl: String = ""
+    val m3uUrl: String = "",
+    /** Signed in through RAJA Panel (username and password only): the panel is asked again on each start. */
+    val panel: Boolean = false
 ) {
     val isXtream: Boolean get() = kind == XTREAM
 

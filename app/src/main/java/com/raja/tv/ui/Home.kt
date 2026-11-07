@@ -319,7 +319,7 @@ private fun AccountTab() {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (account?.isXtream == true) {
-                InfoLine("الخادم", account.server)
+                if (account.panel) InfoLine("الدخول", "حساب RAJA") else InfoLine("الخادم", account.server)
                 InfoLine("المستخدم", account.user)
                 val i = info
                 if (i != null) {

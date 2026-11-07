@@ -8,6 +8,9 @@ name: Build RAJA TV
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "panel/**"
+      - "**.md"
   workflow_dispatch:
 
 permissions:

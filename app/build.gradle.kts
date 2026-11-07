@@ -17,6 +17,9 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
+        // RAJA Panel (Cloudflare worker): the customer signs in with only a username and password.
+        val panelUrl = System.getenv("RAJA_PANEL_URL") ?: "https://raja-panel.ctcnvzw6kj.workers.dev"
+        buildConfigField("String", "PANEL_URL", "\"$panelUrl\"")
     }
 
     // The release key comes from the CI's secret variables (never kept in the code).
@@ -52,6 +55,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     lint {

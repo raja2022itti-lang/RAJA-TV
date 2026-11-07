@@ -1,0 +1,419 @@
+// RAJA Panel: the reseller's customers on all their IPTV servers, in one place.
+// The app sends only a username and password to /api/login; the panel answers with that
+// customer's server, so the customer never needs a server link.
+//
+// `db` is a small SQL helper: all(sql, ...args) -> rows, one(sql, ...args) -> row | null.
+// It runs on the panel's Durable Object (SQLite) on Cloudflare, and on node:sqlite in the tests.
+
+import { PAGE } from "./page.js";
+
+export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
+
+const SESSION_DAYS = 30;
+const LOGIN_LIMIT = 12; // failed app logins per IP per window
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const ADMIN_LIMIT = 8;
+
+export function migrate(db) {
+  db.all(`CREATE TABLE IF NOT EXISTS servers(
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL UNIQUE, created INTEGER)`);
+  db.all(`CREATE TABLE IF NOT EXISTS customers(
+    id INTEGER PRIMARY KEY, server_id INTEGER NOT NULL, username TEXT NOT NULL, password TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', enabled INTEGER NOT NULL DEFAULT 1,
+    expires TEXT NOT NULL DEFAULT '', created INTEGER, last_login INTEGER, logins INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(server_id, username))`);
+  db.all(`CREATE INDEX IF NOT EXISTS customers_login ON customers(username)`);
+  db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
+  db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
+}
+
+// ------------------------------------------------------------------ helpers
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
+  });
+
+const fail = (status, error, message) => json({ ok: false, error, message }, status);
+
+const str = (v, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : v == null ? "" : String(v).trim().slice(0, max));
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+function validDate(d) {
+  return d === "" || /^\d{4}-\d{2}-\d{2}$/.test(d);
+}
+
+/** scheme://host[:port] of a server link, or null. */
+export function normalizeServer(input) {
+  let s = str(input, 500);
+  if (!s) return null;
+  if (!/^https?:\/\//i.test(s)) s = "http://" + s;
+  try {
+    const u = new URL(s);
+    if (!u.hostname || !u.hostname.includes(".") && u.hostname !== "localhost") return null;
+    return `${u.protocol}//${u.host}`.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** A customer line from a pasted link (get.php / player_api.php / m3u link), or null. */
+export function parseLink(text) {
+  const m = text.match(/https?:\/\/\S+/i);
+  if (!m) return null;
+  try {
+    const u = new URL(m[0]);
+    const user = u.searchParams.get("username");
+    const pass = u.searchParams.get("password");
+    if (!user || !pass) return null;
+    return { server: `${u.protocol}//${u.host}`.toLowerCase(), username: user.trim(), password: pass.trim(),
+      rest: text.replace(m[0], "").trim() };
+  } catch {
+    return null;
+  }
+}
+
+/** A customer line written as "user pass [name]", "user:pass" or "user,pass". */
+export function parsePair(text) {
+  const t = text.trim();
+  let m = t.match(/^([^\s:,;|]+)\s*[:,;|]\s*([^\s,;|]+)\s*[,;|]?\s*(.*)$/);
+  if (!m) m = t.match(/^(\S+)\s+(\S+)\s*(.*)$/);
+  if (!m) return null;
+  return { username: m[1], password: m[2], rest: m[3].trim() };
+}
+
+const enc = new TextEncoder();
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+
+async function pbkdf2(password, saltHex) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 100000 }, key, 256);
+  return hex(bits);
+}
+
+async function hashPassword(password) {
+  const salt = randomHex(16);
+  return `pbkdf2$${salt}$${await pbkdf2(password, salt)}`;
+}
+
+async function checkPassword(password, stored) {
+  const [, salt, hash] = String(stored || "").split("$");
+  if (!salt || !hash) return false;
+  const got = await pbkdf2(password, salt);
+  if (got.length !== hash.length) return false;
+  let diff = 0;
+  for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ hash.charCodeAt(i);
+  return diff === 0;
+}
+
+function cookieToken(request) {
+  const c = request.headers.get("cookie") || "";
+  const m = c.match(/(?:^|;\s*)rp=([a-f0-9]{64})/);
+  return m ? m[1] : null;
+}
+
+const sessionCookie = (token, maxAge) =>
+  `rp=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
+
+// ------------------------------------------------------------------ the panel
+
+export class PanelApp {
+  constructor(db) {
+    this.db = db;
+    this.attempts = new Map();
+    migrate(db);
+  }
+
+  limited(key, limit) {
+    const now = Date.now();
+    const a = this.attempts.get(key);
+    if (!a || now - a.t > LOGIN_WINDOW_MS) return false;
+    return a.n >= limit;
+  }
+
+  failed(key) {
+    const now = Date.now();
+    const a = this.attempts.get(key);
+    if (!a || now - a.t > LOGIN_WINDOW_MS) this.attempts.set(key, { n: 1, t: now });
+    else a.n++;
+    if (this.attempts.size > 5000) this.attempts.clear();
+  }
+
+  meta(k) {
+    return this.db.one(`SELECT v FROM meta WHERE k = ?`, k)?.v ?? null;
+  }
+
+  setMeta(k, v) {
+    this.db.all(`INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v`, k, v);
+  }
+
+  authed(request) {
+    const t = cookieToken(request);
+    if (!t) return false;
+    const s = this.db.one(`SELECT expires FROM sessions WHERE token = ?`, t);
+    return !!s && s.expires > Date.now();
+  }
+
+  async newSession() {
+    const token = randomHex(32);
+    this.db.all(`DELETE FROM sessions WHERE expires < ?`, Date.now());
+    this.db.all(`INSERT INTO sessions(token, expires) VALUES(?, ?)`, token, Date.now() + SESSION_DAYS * 86400000);
+    return token;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const method = request.method;
+    try {
+      if (path === "/" || path === "/admin") {
+        if (path === "/") return Response.redirect(url.origin + "/admin", 302);
+        return new Response(PAGE, {
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "no-store",
+            "x-frame-options": "DENY",
+            "referrer-policy": "no-referrer",
+          },
+        });
+      }
+      if (path === "/api/login" && method === "POST") return await this.appLogin(request);
+      if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
+      if (path.startsWith("/admin/api/")) return await this.admin(request, path.slice("/admin/api/".length), method);
+      return fail(404, "not_found", "Not found");
+    } catch (e) {
+      return fail(500, "server_error", String(e && e.message || e));
+    }
+  }
+
+  async body(request) {
+    try {
+      return await request.json();
+    } catch {
+      return {};
+    }
+  }
+
+  // ------------------------------------------------------------ the app's sign-in
+
+  async appLogin(request) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    if (this.limited("app:" + ip, LOGIN_LIMIT)) {
+      return fail(429, "too_many", "محاولات كثيرة. انتظر 10 دقائق وحاول مرة ثانية.");
+    }
+    const b = await this.body(request);
+    const username = str(b.username, 120);
+    const password = str(b.password, 120);
+    if (!username || !password) return fail(400, "missing", "اكتب اسم المستخدم وكلمة المرور.");
+    const rows = this.db.all(
+      `SELECT c.*, s.url AS server_url, s.name AS server_name FROM customers c JOIN servers s ON s.id = c.server_id
+       WHERE c.username = ? AND c.password = ? ORDER BY c.enabled DESC, c.id DESC`,
+      username, password);
+    if (!rows.length) {
+      this.failed("app:" + ip);
+      return fail(401, "wrong", "اسم المستخدم أو كلمة المرور غير صحيحة.");
+    }
+    const c = rows[0];
+    if (!c.enabled) return fail(403, "disabled", "اشتراكك موقوف. تواصل مع المزوّد.");
+    if (c.expires && c.expires < today()) return fail(403, "expired", "انتهى اشتراكك. تواصل مع المزوّد للتجديد.");
+    this.db.all(`UPDATE customers SET last_login = ?, logins = logins + 1 WHERE id = ?`, Date.now(), c.id);
+    return json({
+      ok: true,
+      server: c.server_url,
+      username: c.username,
+      password: c.password,
+      name: c.name,
+      expires: c.expires || null,
+    });
+  }
+
+  // ------------------------------------------------------------ admin
+
+  async admin(request, route, method) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    const hasAdmin = !!this.meta("admin");
+
+    if (route === "state") return json({ ok: true, setup: !hasAdmin, authed: hasAdmin && this.authed(request), download: DOWNLOAD_URL });
+
+    if (route === "setup" && method === "POST") {
+      if (hasAdmin) return fail(409, "exists", "اللوحة مجهّزة من قبل.");
+      const b = await this.body(request);
+      const pw = str(b.password, 200);
+      if (pw.length < 8) return fail(400, "short", "كلمة السر لازم 8 أحرف أو أكثر.");
+      this.setMeta("admin", await hashPassword(pw));
+      const token = await this.newSession();
+      return json({ ok: true }, 200, { "set-cookie": sessionCookie(token, SESSION_DAYS * 86400) });
+    }
+
+    if (route === "login" && method === "POST") {
+      if (!hasAdmin) return fail(409, "setup", "جهّز اللوحة أولاً.");
+      if (this.limited("admin:" + ip, ADMIN_LIMIT)) return fail(429, "too_many", "محاولات كثيرة. انتظر 10 دقائق.");
+      const b = await this.body(request);
+      if (!(await checkPassword(str(b.password, 200), this.meta("admin")))) {
+        this.failed("admin:" + ip);
+        return fail(401, "wrong", "كلمة السر غير صحيحة.");
+      }
+      const token = await this.newSession();
+      return json({ ok: true }, 200, { "set-cookie": sessionCookie(token, SESSION_DAYS * 86400) });
+    }
+
+    if (!this.authed(request)) return fail(401, "auth", "سجّل الدخول.");
+    // Writes must be JSON (a plain form from another site cannot send this).
+    if (method !== "GET" && !(request.headers.get("content-type") || "").includes("application/json")) {
+      return fail(415, "json", "JSON only");
+    }
+
+    if (route === "logout" && method === "POST") {
+      const t = cookieToken(request);
+      if (t) this.db.all(`DELETE FROM sessions WHERE token = ?`, t);
+      return json({ ok: true }, 200, { "set-cookie": sessionCookie("", 0) });
+    }
+
+    if (route === "password" && method === "POST") {
+      const b = await this.body(request);
+      if (!(await checkPassword(str(b.current, 200), this.meta("admin")))) return fail(401, "wrong", "كلمة السر الحالية غير صحيحة.");
+      const next = str(b.next, 200);
+      if (next.length < 8) return fail(400, "short", "كلمة السر الجديدة لازم 8 أحرف أو أكثر.");
+      this.setMeta("admin", await hashPassword(next));
+      this.db.all(`DELETE FROM sessions`);
+      const token = await this.newSession();
+      return json({ ok: true }, 200, { "set-cookie": sessionCookie(token, SESSION_DAYS * 86400) });
+    }
+
+    if (route === "data" && method === "GET") return json({ ok: true, ...this.data() });
+
+    let m;
+    if (route === "servers" && method === "POST") return this.saveServer(null, await this.body(request));
+    if ((m = route.match(/^servers\/(\d+)$/))) {
+      if (method === "PUT") return this.saveServer(+m[1], await this.body(request));
+      if (method === "DELETE") return this.deleteServer(+m[1]);
+    }
+    if (route === "customers" && method === "POST") return this.saveCustomer(null, await this.body(request));
+    if ((m = route.match(/^customers\/(\d+)$/))) {
+      if (method === "PUT") return this.saveCustomer(+m[1], await this.body(request));
+      if (method === "DELETE") {
+        this.db.all(`DELETE FROM customers WHERE id = ?`, +m[1]);
+        return json({ ok: true });
+      }
+    }
+    if (route === "import" && method === "POST") return this.importLines(await this.body(request));
+    return fail(404, "not_found", "Not found");
+  }
+
+  data() {
+    const servers = this.db.all(
+      `SELECT s.id, s.name, s.url, COUNT(c.id) AS count FROM servers s LEFT JOIN customers c ON c.server_id = s.id
+       GROUP BY s.id ORDER BY s.name COLLATE NOCASE`);
+    const customers = this.db.all(
+      `SELECT id, server_id, username, password, name, note, enabled, expires, created, last_login, logins
+       FROM customers ORDER BY id DESC`);
+    return { servers, customers, today: today(), download: DOWNLOAD_URL };
+  }
+
+  serverByUrl(url) {
+    return this.db.one(`SELECT * FROM servers WHERE url = ?`, url);
+  }
+
+  createServer(url, name) {
+    return this.db.one(`INSERT INTO servers(name, url, created) VALUES(?, ?, ?) RETURNING *`,
+      name || new URL(url).hostname, url, Date.now());
+  }
+
+  saveServer(id, b) {
+    const url = normalizeServer(b.url);
+    const name = str(b.name, 80);
+    if (!url) return fail(400, "url", "رابط السيرفر غير صحيح. مثال: http://server.com:8080");
+    const other = this.serverByUrl(url);
+    if (other && other.id !== id) return fail(409, "exists", `هذا الرابط موجود باسم «${other.name}».`);
+    if (id == null) return json({ ok: true, server: this.createServer(url, name) });
+    const s = this.db.one(`UPDATE servers SET name = ?, url = ? WHERE id = ? RETURNING *`, name || new URL(url).hostname, url, id);
+    return s ? json({ ok: true, server: s }) : fail(404, "not_found", "السيرفر غير موجود.");
+  }
+
+  deleteServer(id) {
+    const n = this.db.one(`SELECT COUNT(*) AS n FROM customers WHERE server_id = ?`, id).n;
+    if (n > 0) return fail(409, "busy", `في السيرفر ${n} عميل. انقلهم أو احذفهم أولاً.`);
+    this.db.all(`DELETE FROM servers WHERE id = ?`, id);
+    return json({ ok: true });
+  }
+
+  saveCustomer(id, b) {
+    const serverId = Number(b.server_id);
+    const username = str(b.username, 120);
+    const password = str(b.password, 120);
+    const name = str(b.name, 80);
+    const note = str(b.note, 300);
+    const expires = str(b.expires, 10);
+    const enabled = b.enabled === false || b.enabled === 0 ? 0 : 1;
+    if (!this.db.one(`SELECT id FROM servers WHERE id = ?`, serverId)) return fail(400, "server", "اختر السيرفر.");
+    if (!username || !password) return fail(400, "missing", "اكتب اسم المستخدم وكلمة المرور.");
+    if (/\s/.test(username) || /\s/.test(password)) return fail(400, "space", "اسم المستخدم وكلمة المرور بدون مسافات.");
+    if (!validDate(expires)) return fail(400, "date", "تاريخ الانتهاء غير صحيح.");
+    const dup = this.db.one(`SELECT id FROM customers WHERE server_id = ? AND username = ?`, serverId, username);
+    if (dup && dup.id !== id) return fail(409, "exists", "هذا المستخدم موجود في نفس السيرفر.");
+    if (id == null) {
+      const c = this.db.one(
+        `INSERT INTO customers(server_id, username, password, name, note, enabled, expires, created)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        serverId, username, password, name, note, enabled, expires, Date.now());
+      return json({ ok: true, customer: c });
+    }
+    const c = this.db.one(
+      `UPDATE customers SET server_id = ?, username = ?, password = ?, name = ?, note = ?, enabled = ?, expires = ?
+       WHERE id = ? RETURNING *`,
+      serverId, username, password, name, note, enabled, expires, id);
+    return c ? json({ ok: true, customer: c }) : fail(404, "not_found", "العميل غير موجود.");
+  }
+
+  /** Many customers at once: one per line, a full link or "user pass [name]" (with a chosen server). */
+  importLines(b) {
+    const text = typeof b.text === "string" ? b.text.slice(0, 500000) : "";
+    const fallback = b.server_id ? this.db.one(`SELECT * FROM servers WHERE id = ?`, Number(b.server_id)) : null;
+    const expires = str(b.expires, 10);
+    if (!validDate(expires)) return fail(400, "date", "تاريخ الانتهاء غير صحيح.");
+    let added = 0, updated = 0, newServers = 0;
+    const errors = [];
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+    if (lines.length > 5000) return fail(400, "too_many", "أكثر من 5000 سطر. قسّمها على دفعات.");
+    for (const line of lines) {
+      let item = parseLink(line), server = null;
+      if (item) {
+        server = this.serverByUrl(item.server);
+        if (!server) {
+          server = this.createServer(item.server, "");
+          newServers++;
+        }
+      } else {
+        item = parsePair(line);
+        if (!item) {
+          errors.push({ line, reason: "ما فهمت السطر" });
+          continue;
+        }
+        if (!fallback) {
+          errors.push({ line, reason: "اختر السيرفر لهذه الأسطر (ما فيها رابط)" });
+          continue;
+        }
+        server = fallback;
+      }
+      const name = item.rest.slice(0, 80);
+      const old = this.db.one(`SELECT id FROM customers WHERE server_id = ? AND username = ?`, server.id, item.username);
+      if (old) {
+        this.db.all(
+          `UPDATE customers SET password = ?, name = CASE WHEN ? <> '' THEN ? ELSE name END,
+           expires = CASE WHEN ? <> '' THEN ? ELSE expires END WHERE id = ?`,
+          item.password, name, name, expires, expires, old.id);
+        updated++;
+      } else {
+        this.db.all(
+          `INSERT INTO customers(server_id, username, password, name, expires, created) VALUES(?, ?, ?, ?, ?, ?)`,
+          server.id, item.username, item.password, name, expires, Date.now());
+        added++;
+      }
+    }
+    return json({ ok: true, added, updated, newServers, errors: errors.slice(0, 50), errorCount: errors.length });
+  }
+}

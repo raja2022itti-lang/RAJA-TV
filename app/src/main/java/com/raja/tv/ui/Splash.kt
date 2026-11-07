@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.raja.tv.data.Panel
+import com.raja.tv.data.PanelDenied
 import com.raja.tv.data.Repo
 import com.raja.tv.player.LivePlay
 import com.raja.tv.player.Play
@@ -31,6 +33,18 @@ fun SplashScreen(onDone: (Play?) -> Unit) {
     LaunchedEffect(attempt) {
         error = null
         try {
+            // A panel customer: ask the panel again (moved to another server, stopped, expired).
+            val acc = Repo.store.account
+            if (acc != null && acc.panel) {
+                try {
+                    val now = Panel.login(acc.user, acc.pass)
+                    if (now.server != acc.server || now.user != acc.user || now.pass != acc.pass) Repo.signIn(now)
+                } catch (e: PanelDenied) {
+                    throw e
+                } catch (e: Exception) {
+                    // No answer from the panel: open with what the TV has.
+                }
+            }
             val cached = Repo.loadCached()
             val c = Repo.catalog.value
             val old = System.currentTimeMillis() - c.loadedAt > Repo.CATALOG_MAX_AGE
@@ -51,6 +65,8 @@ fun SplashScreen(onDone: (Play?) -> Unit) {
             } else {
                 onDone(null)
             }
+        } catch (e: PanelDenied) {
+            error = e.message
         } catch (e: Exception) {
             error = "ما قدرنا نحمّل الاشتراك: ${e.message ?: "خطأ"}. تأكد من اتصال النت."
         }

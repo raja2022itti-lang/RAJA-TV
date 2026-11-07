@@ -1,0 +1,18 @@
+# Tests RAJA Panel (the Cloudflare worker in panel/). Cloudflare deploys it by itself on every push.
+name: Test RAJA Panel
+
+on:
+  push:
+    branches: [main]
+    paths: ["panel/**", ".github/workflows/panel.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node --test panel/test/panel.test.mjs

@@ -22,3 +22,16 @@
 `https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk`
 
 أو من Android Studio: `./gradlew assembleRelease`.
+
+## RAJA Panel (لوحة العملاء)
+
+في مجلد `panel/`: لوحة على Cloudflare Workers (مجانية) فيها كل عملائك على كل سيرفراتك.
+العميل يدخل في التطبيق باسم المستخدم وكلمة المرور فقط، واللوحة تعطي التطبيق سيرفره.
+
+- **إضافة جماعية:** الصق روابط get.php (تنضاف السيرفرات تلقائياً) أو `user pass` مع اختيار السيرفر.
+- **نقل سيرفر:** عدّل رابط السيرفر مرة وحدة، وكل عملائه ينتقلون عند فتح التطبيق.
+- **إيقاف / تاريخ انتهاء:** العميل الموقوف أو المنتهي ما يقدر يدخل.
+- **إرسال للعميل:** رسالة جاهزة فيها رابط التحميل وبيانات الدخول.
+
+النشر: Cloudflare ← Workers & Pages ← Create ← Import a repository ← هذا المستودع، و Root directory = `panel`.
+عنوان اللوحة اللي التطبيق مبني عليه: `https://raja-panel.ctcnvzw6kj.workers.dev` (يتغيّر من `app/build.gradle.kts` أو متغير `RAJA_PANEL_URL`).

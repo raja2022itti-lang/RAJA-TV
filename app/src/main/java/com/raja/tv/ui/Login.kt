@@ -35,15 +35,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.raja.tv.data.Account
+import com.raja.tv.data.Panel
+import com.raja.tv.data.PanelDenied
 import com.raja.tv.data.Repo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Adding the subscription: Xtream Codes (server, user, password) or an M3U link. */
+/**
+ * Adding the subscription. First choice: RAJA account (username and password only; the panel knows the
+ * server). Also: Xtream Codes (server, user, password) or an M3U link.
+ */
 @Composable
 fun LoginScreen(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var xtream by remember { mutableStateOf(true) }
+    // "panel", "xtream" or "m3u"
+    var mode by remember { mutableStateOf("panel") }
     var server by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
@@ -60,7 +66,30 @@ fun LoginScreen(onDone: () -> Unit) {
 
     fun submit() {
         if (busy) return
-        val account = if (xtream) {
+        if (mode == "panel") {
+            if (user.isBlank() || pass.isBlank()) {
+                error = "اكتب اسم المستخدم وكلمة المرور."
+                return
+            }
+            busy = true
+            error = null
+            scope.launch {
+                try {
+                    val account = Panel.login(user, pass)
+                    Repo.verify(account)
+                    Repo.signIn(account)
+                    onDone()
+                } catch (e: PanelDenied) {
+                    error = e.message
+                } catch (e: Exception) {
+                    error = "ما قدرنا ندخل: تأكد من اتصال التلفزيون بالنت. (${e.message ?: "خطأ"})"
+                } finally {
+                    busy = false
+                }
+            }
+            return
+        }
+        val account = if (mode == "xtream") {
             if (server.isBlank()) {
                 error = "اكتب رابط الخادم."
                 return
@@ -104,12 +133,15 @@ fun LoginScreen(onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("RAJA TV", style = txt(40, true, K.Accent))
-            Text("أضف اشتراكك عشان تبدأ. التطبيق مشغّل فقط، وما يوفّر أي قنوات.", style = txt(16, color = K.Text2))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Btn("Xtream Codes", primary = xtream, modifier = Modifier.focusRequester(first)) { xtream = true }
-                Btn("رابط M3U", primary = !xtream) { xtream = false }
-            }
-            if (xtream) {
+            Text(
+                if (mode == "panel") "ادخل باسم المستخدم وكلمة المرور اللي وصلتك من المزوّد."
+                else "أضف اشتراكك عشان تبدأ. التطبيق مشغّل فقط، وما يوفّر أي قنوات.",
+                style = txt(16, color = K.Text2)
+            )
+            if (mode == "panel") {
+                Field("اسم المستخدم", user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
+                Field("كلمة المرور", pass, KeyboardType.Password, secret = true) { pass = it }
+            } else if (mode == "xtream") {
                 Field("رابط الخادم (مثال: http://server.com:8080)", server, KeyboardType.Uri) { server = it }
                 Field("اسم المستخدم", user, KeyboardType.Text) { user = it }
                 Field("كلمة المرور", pass, KeyboardType.Password, secret = true) { pass = it }
@@ -133,12 +165,26 @@ fun LoginScreen(onDone: () -> Unit) {
                 Btn(if (busy) "جارٍ الدخول…" else "دخول", primary = true) { submit() }
                 Spacer(Modifier.width(14.dp))
             }
+            Spacer(Modifier.height(10.dp))
+            Text("طرق دخول أخرى", style = txt(13, color = K.Text3))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Btn("حساب RAJA", primary = mode == "panel") { mode = "panel"; error = null }
+                Btn("Xtream Codes", primary = mode == "xtream") { mode = "xtream"; error = null }
+                Btn("رابط M3U", primary = mode == "m3u") { mode = "m3u"; error = null }
+            }
         }
     }
 }
 
 @Composable
-private fun Field(label: String, value: String, type: KeyboardType, secret: Boolean = false, onChange: (String) -> Unit) {
+private fun Field(
+    label: String,
+    value: String,
+    type: KeyboardType,
+    secret: Boolean = false,
+    modifier: Modifier = Modifier,
+    onChange: (String) -> Unit
+) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -155,6 +201,6 @@ private fun Field(label: String, value: String, type: KeyboardType, secret: Bool
             unfocusedLabelColor = K.Text2,
             cursorColor = K.Accent
         ),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     )
 }

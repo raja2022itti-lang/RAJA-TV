@@ -1,0 +1,8 @@
+{
+  "name": "raja-panel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/panel.test.mjs"
+  }
+}

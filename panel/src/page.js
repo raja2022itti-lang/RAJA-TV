@@ -1,0 +1,364 @@
+// The admin page (one file, no outside scripts). Keep it free of backticks and dollar-brace.
+export const PAGE = String.raw`<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d1f">
+<meta name="robots" content="noindex">
+<title>RAJA Panel</title>
+<style>
+:root{--bg:#0a0d1f;--s1:#141a36;--s2:#1e2548;--line:#2a3260;--acc:#00c8aa;--on-acc:#02201b;--t1:#f2f4fa;--t2:#a9b0c8;--t3:#6e7593;--red:#ff5470;--gold:#ffc94a;--r:14px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--t1);font:16px/1.5 -apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif}
+body{padding:0 0 calc(84px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:16px}
+header{position:sticky;top:0;z-index:5;background:rgba(10,13,31,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:10px;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px}.logo b{color:var(--acc)}
+.sp{flex:1}
+h2{font-size:18px;margin:22px 0 10px}
+.muted{color:var(--t2)}.small{font-size:13px}.dim{color:var(--t3)}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.stack>*+*{margin-top:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label{display:block;font-size:13px;color:var(--t2);margin:0 0 4px}
+input,select,textarea{width:100%;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:12px;outline:none;min-height:46px}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+input[dir=ltr],textarea[dir=ltr]{text-align:left}
+textarea{min-height:150px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+.btn{border:0;border-radius:12px;padding:11px 16px;background:var(--s2);border:1px solid var(--line);cursor:pointer;min-height:44px;font-weight:600}
+.btn.acc{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.btn.red{color:var(--red)}
+.btn.sm{padding:7px 11px;min-height:36px;font-size:14px}
+.btn.full{width:100%}
+.btn:disabled{opacity:.5}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:center}
+.stat b{display:block;font-size:24px}
+.stat.g b{color:var(--acc)}.stat.r b{color:var(--red)}
+.cust{display:flex;flex-direction:column;gap:8px}
+.cust .top{display:flex;align-items:center;gap:8px}
+.cust .nm{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--s2);color:var(--t2);white-space:nowrap}
+.chip.ok{background:rgba(0,200,170,.15);color:var(--acc)}
+.chip.off{background:rgba(255,84,112,.15);color:var(--red)}
+.chip.soon{background:rgba(255,201,74,.15);color:var(--gold)}
+.kv{font-size:14px;color:var(--t2);display:flex;gap:12px;flex-wrap:wrap}
+.kv code{color:var(--t1);font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:embed}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(20,26,54,.97);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{flex:1;background:none;border:0;padding:8px 2px;border-radius:10px;color:var(--t2);font-size:13px;font-weight:600;cursor:pointer}
+nav.tabs button i{display:block;font-style:normal;font-size:20px;line-height:1.2}
+nav.tabs button.on{color:var(--acc);background:rgba(0,200,170,.08)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--s1);border-radius:20px 20px 0 0;width:100%;max-width:760px;max-height:92vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--t1);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:30;max-width:90vw;text-align:center}
+.err{background:rgba(255,84,112,.12);border:1px solid rgba(255,84,112,.4);color:#ffd5dc;border-radius:12px;padding:10px 12px;font-size:14px}
+.ok{background:rgba(0,200,170,.12);border:1px solid rgba(0,200,170,.4);border-radius:12px;padding:10px 12px;font-size:14px}
+.center{min-height:80vh;display:flex;align-items:center;justify-content:center}
+.toggle{display:flex;align-items:center;gap:10px;font-size:15px}
+.toggle input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
+.hidden{display:none!important}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:420px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+var S = { data: null, tab: "customers", q: "", server: "", status: "" };
+var app = document.getElementById("app");
+
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
+function el(html){ var d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; }
+function toast(msg){ var t = el('<div class="toast">' + esc(msg) + '</div>'); document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2600); }
+
+function api(path, method, body){
+  var opt = { method: method || "GET", headers: {}, credentials: "same-origin" };
+  if (body !== undefined){ opt.headers["content-type"] = "application/json"; opt.body = JSON.stringify(body); }
+  return fetch("/admin/api/" + path, opt).then(function(r){
+    return r.json().catch(function(){ return { ok:false, message:"خطأ في الاتصال (" + r.status + ")" }; }).then(function(j){
+      if (r.status === 401 && path !== "login" && path !== "password"){ start(); throw new Error(j.message || "سجّل الدخول"); }
+      if (!j.ok) throw new Error(j.message || "صار خطأ");
+      return j;
+    });
+  });
+}
+
+function start(){
+  api("state").then(function(s){
+    if (s.setup) return showSetup();
+    if (!s.authed) return showLogin();
+    load();
+  }).catch(function(e){ app.innerHTML = '<div class="wrap center"><div class="err">' + esc(e.message) + '</div></div>'; });
+}
+
+function authScreen(title, sub, button, path){
+  app.innerHTML =
+    '<div class="wrap center"><form class="card stack" style="width:100%;max-width:420px" id="f">' +
+    '<div class="logo" style="font-size:28px">RAJA <b>Panel</b></div>' +
+    '<div class="muted">' + sub + '</div>' +
+    '<div><label>' + title + '</label><input type="password" id="pw" autocomplete="current-password" required></div>' +
+    (path === "setup" ? '<div><label>أعد كتابة كلمة السر</label><input type="password" id="pw2" required></div>' : '') +
+    '<div id="e"></div><button class="btn acc full">' + button + '</button></form></div>';
+  var f = document.getElementById("f");
+  f.onsubmit = function(ev){
+    ev.preventDefault();
+    var pw = document.getElementById("pw").value, e = document.getElementById("e");
+    if (path === "setup" && pw !== document.getElementById("pw2").value){ e.innerHTML = '<div class="err">كلمتا السر غير متطابقتين.</div>'; return; }
+    f.querySelector("button").disabled = true;
+    api(path, "POST", { password: pw }).then(load).catch(function(x){
+      e.innerHTML = '<div class="err">' + esc(x.message) + '</div>'; f.querySelector("button").disabled = false;
+    });
+  };
+  document.getElementById("pw").focus();
+}
+function showSetup(){ authScreen("كلمة سر المدير (8 أحرف أو أكثر)", "أول مرة: اختر كلمة سر للوحة. احفظها، ما تقدر تسترجعها.", "تجهيز اللوحة", "setup"); }
+function showLogin(){ authScreen("كلمة سر المدير", "سجّل الدخول لإدارة عملائك.", "دخول", "login"); }
+
+function load(){
+  return api("data").then(function(d){ S.data = d; render(); });
+}
+
+function counts(){ return S.data.customers.length + ' عميل · ' + S.data.servers.length + ' سيرفر'; }
+function serverName(id){ var s = S.data.servers.find(function(x){ return x.id === id; }); return s ? s.name : "—"; }
+function statusOf(c){
+  if (!c.enabled) return { k:"off", t:"موقوف" };
+  if (c.expires && c.expires < S.data.today) return { k:"off", t:"منتهي" };
+  if (c.expires){
+    var days = Math.round((new Date(c.expires) - new Date(S.data.today)) / 86400000);
+    if (days <= 7) return { k:"soon", t:"ينتهي بعد " + days + " يوم" };
+  }
+  return { k:"ok", t:"فعّال" };
+}
+function ago(ms){
+  if (!ms) return "ما دخل بعد";
+  var m = Math.floor((Date.now() - ms) / 60000);
+  if (m < 1) return "الآن"; if (m < 60) return "قبل " + m + " د";
+  var h = Math.floor(m / 60); if (h < 24) return "قبل " + h + " س";
+  return "قبل " + Math.floor(h / 24) + " يوم";
+}
+
+function render(){
+  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  app.innerHTML =
+    '<header><div class="wrap"><div class="logo">RAJA <b>Panel</b></div><div class="sp"></div>' +
+    '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
+    '<main class="wrap" id="main"></main>' +
+    '<nav class="tabs">' + tabs.map(function(t){
+      return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? "on" : "") + '"><i>' + t[1] + '</i>' + t[2] + '</button>';
+    }).join("") + '</nav>';
+  app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
+  var main = document.getElementById("main");
+  ({ customers: viewCustomers, add: viewAdd, servers: viewServers, settings: viewSettings })[S.tab](main);
+}
+
+// ------------------------------------------------------------ customers
+function viewCustomers(main){
+  var cs = S.data.customers, active = 0, off = 0;
+  cs.forEach(function(c){ var s = statusOf(c).k; if (s === "off") off++; else active++; });
+  main.innerHTML =
+    '<div class="stats"><div class="stat"><b>' + cs.length + '</b><span class="small muted">الكل</span></div>' +
+    '<div class="stat g"><b>' + active + '</b><span class="small muted">فعّال</span></div>' +
+    '<div class="stat r"><b>' + off + '</b><span class="small muted">موقوف/منتهي</span></div></div>' +
+    '<div class="stack" style="margin-top:14px"><input id="q" placeholder="ابحث بالاسم أو اسم المستخدم" value="' + esc(S.q) + '">' +
+    '<div class="grid2"><select id="fs"><option value="">كل السيرفرات</option>' + S.data.servers.map(function(s){
+      return '<option value="' + s.id + '"' + (String(s.id) === S.server ? " selected" : "") + '>' + esc(s.name) + ' (' + s.count + ')</option>'; }).join("") +
+    '</select><select id="fst"><option value="">كل الحالات</option><option value="ok"' + (S.status==="ok"?" selected":"") + '>فعّال</option>' +
+    '<option value="soon"' + (S.status==="soon"?" selected":"") + '>ينتهي قريباً</option><option value="off"' + (S.status==="off"?" selected":"") + '>موقوف/منتهي</option></select></div></div>' +
+    '<div id="list" class="stack" style="margin-top:14px"></div>';
+  var q = document.getElementById("q");
+  q.oninput = function(){ S.q = q.value; drawList(); };
+  document.getElementById("fs").onchange = function(e){ S.server = e.target.value; drawList(); };
+  document.getElementById("fst").onchange = function(e){ S.status = e.target.value; drawList(); };
+  drawList();
+}
+
+function drawList(){
+  var list = document.getElementById("list"), q = S.q.trim().toLowerCase();
+  var rows = S.data.customers.filter(function(c){
+    if (S.server && String(c.server_id) !== S.server) return false;
+    if (S.status && statusOf(c).k !== S.status) return false;
+    if (q && (c.username + " " + c.name + " " + c.note).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  if (!S.data.servers.length){
+    list.innerHTML = '<div class="card muted">ابدأ بإضافة عملائك من تبويب «إضافة». تقدر تلصق روابط get.php وتنضاف السيرفرات تلقائياً.</div>'; return;
+  }
+  if (!rows.length){ list.innerHTML = '<div class="card muted">ما فيه عملاء بهذا البحث.</div>'; return; }
+  var shown = rows.slice(0, 300);
+  list.innerHTML = shown.map(function(c){
+    var st = statusOf(c);
+    return '<div class="card cust" data-id="' + c.id + '"><div class="top"><div class="nm">' + esc(c.name || c.username) + '</div>' +
+      '<span class="chip ' + st.k + '">' + st.t + '</span></div>' +
+      '<div class="kv"><span>المستخدم: <code>' + esc(c.username) + '</code></span><span>🖥️ ' + esc(serverName(c.server_id)) + '</span>' +
+      (c.expires ? '<span>ينتهي: ' + esc(c.expires) + '</span>' : '') + '<span class="dim">' + ago(c.last_login) + '</span></div>' +
+      (c.note ? '<div class="small muted">' + esc(c.note) + '</div>' : '') +
+      '<div class="row"><button class="btn sm acc" data-a="msg">إرسال للعميل</button><button class="btn sm" data-a="edit">تعديل</button>' +
+      '<button class="btn sm" data-a="toggle">' + (c.enabled ? "إيقاف" : "تفعيل") + '</button><button class="btn sm red" data-a="del">حذف</button></div></div>';
+  }).join("") + (rows.length > shown.length ? '<div class="small muted">يظهر أول 300 من ' + rows.length + '. استخدم البحث.</div>' : '');
+  list.querySelectorAll(".cust button").forEach(function(b){
+    b.onclick = function(){
+      var id = +b.closest(".cust").dataset.id, c = S.data.customers.find(function(x){ return x.id === id; });
+      var a = b.dataset.a;
+      if (a === "edit") customerSheet(c);
+      if (a === "msg") sendToCustomer(c);
+      if (a === "toggle") api("customers/" + id, "PUT", Object.assign({}, c, { enabled: !c.enabled })).then(function(){ toast(c.enabled ? "تم الإيقاف" : "تم التفعيل"); return load(); }).catch(function(e){ toast(e.message); });
+      if (a === "del" && confirm("حذف " + (c.name || c.username) + "؟")) api("customers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
+    };
+  });
+}
+
+function customerMessage(c){
+  return (c.name ? "أهلاً " + c.name + "\n\n" : "") +
+    "حمّل تطبيق RAJA TV على التلفزيون: افتح تطبيق Downloader واكتب هذا الرابط:\n" + S.data.download +
+    "\n\nبعد التثبيت ادخل بهذه البيانات:\nاسم المستخدم: " + c.username + "\nكلمة المرور: " + c.password;
+}
+function sendToCustomer(c){
+  var text = customerMessage(c);
+  if (navigator.share){ navigator.share({ text: text }).catch(function(){}); return; }
+  copy(text);
+}
+function copy(text){
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function(){ toast("تم النسخ"); }).catch(function(){
+    var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+    try { document.execCommand("copy"); toast("تم النسخ"); } catch (e) { toast("ما قدرت أنسخ"); } t.remove();
+  });
+}
+
+function serverOptions(selected, withEmpty){
+  return (withEmpty ? '<option value="">' + withEmpty + '</option>' : '') + S.data.servers.map(function(s){
+    return '<option value="' + s.id + '"' + (s.id === selected ? " selected" : "") + '>' + esc(s.name) + ' — ' + esc(s.url) + '</option>'; }).join("");
+}
+
+function customerForm(c){
+  c = c || { enabled: 1 };
+  return '<div class="stack">' +
+    '<div><label>السيرفر</label><select name="server_id">' + serverOptions(c.server_id, S.data.servers.length ? "" : "أضف سيرفر أولاً") + '</select></div>' +
+    '<div class="grid2"><div><label>اسم المستخدم (نفس الخط في السيرفر)</label><input name="username" dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(c.username) + '"></div>' +
+    '<div><label>كلمة المرور</label><input name="password" dir="ltr" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(c.password) + '"></div></div>' +
+    '<div class="grid2"><div><label>اسم العميل (اختياري)</label><input name="name" value="' + esc(c.name) + '"></div>' +
+    '<div><label>ينتهي في (اختياري)</label><input name="expires" type="date" dir="ltr" value="' + esc(c.expires) + '"></div></div>' +
+    '<div><label>ملاحظة (اختياري)</label><input name="note" value="' + esc(c.note) + '"></div>' +
+    '<label class="toggle"><input type="checkbox" name="enabled"' + (c.enabled ? " checked" : "") + '> الاشتراك فعّال</label></div>';
+}
+function readForm(root){
+  var o = {};
+  root.querySelectorAll("[name]").forEach(function(i){ o[i.name] = i.type === "checkbox" ? i.checked : i.value; });
+  if (o.server_id) o.server_id = +o.server_id;
+  return o;
+}
+
+function sheet(html, onReady){
+  var bg = el('<div class="sheet-bg"><div class="sheet">' + html + '</div></div>');
+  bg.onclick = function(e){ if (e.target === bg) bg.remove(); };
+  document.body.appendChild(bg);
+  onReady(bg.querySelector(".sheet"), function(){ bg.remove(); });
+}
+
+function customerSheet(c){
+  sheet('<h2 style="margin-top:0">تعديل العميل</h2>' + customerForm(c) + '<div id="e" style="margin-top:10px"></div>' +
+    '<div class="row" style="margin-top:14px"><button class="btn acc" id="save">حفظ</button><button class="btn" id="cancel">إلغاء</button></div>',
+    function(s, close){
+      s.querySelector("#cancel").onclick = close;
+      s.querySelector("#save").onclick = function(){
+        api("customers/" + c.id, "PUT", readForm(s)).then(function(){ close(); toast("تم الحفظ"); return load(); })
+          .catch(function(e){ s.querySelector("#e").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+      };
+    });
+}
+
+// ------------------------------------------------------------ add
+function viewAdd(main){
+  main.innerHTML =
+    '<h2>إضافة جماعية</h2><div class="card stack">' +
+    '<div class="small muted">سطر لكل عميل. الصق رابط الخط كامل (get.php أو m3u فيه username و password) وينضاف السيرفر تلقائياً، ' +
+    'أو اكتب <code dir="ltr">user pass</code> واختر السيرفر تحت. تقدر تكتب اسم العميل بعدها في نفس السطر.</div>' +
+    '<textarea id="bulk" dir="ltr" placeholder="http://server.com:8080/get.php?username=ali&amp;password=123&amp;type=m3u_plus Ali&#10;ahmed 4567 Ahmed"></textarea>' +
+    '<div class="grid2"><div><label>السيرفر للأسطر اللي بدون رابط</label><select id="bs">' + serverOptions(null, "— بدون —") + '</select></div>' +
+    '<div><label>ينتهي في (اختياري، للكل)</label><input id="bx" type="date" dir="ltr"></div></div>' +
+    '<div id="br"></div><button class="btn acc full" id="bgo">إضافة الكل</button></div>' +
+    '<h2>عميل واحد</h2><div class="card" id="one">' + customerForm(null) +
+    '<div id="oe" style="margin-top:10px"></div><button class="btn acc full" id="ogo" style="margin-top:12px">إضافة العميل</button></div>';
+  document.getElementById("bgo").onclick = function(){
+    var b = this, r = document.getElementById("br");
+    b.disabled = true;
+    api("import", "POST", { text: document.getElementById("bulk").value, server_id: +document.getElementById("bs").value || null, expires: document.getElementById("bx").value })
+      .then(function(j){
+        var html = '<div class="ok">انضاف ' + j.added + ' عميل جديد، وتحدّث ' + j.updated + (j.newServers ? '، وانضاف ' + j.newServers + ' سيرفر جديد' : '') + '.</div>';
+        if (j.errorCount) html += '<div class="err" style="margin-top:8px">' + j.errorCount + ' سطر ما انضاف:<br>' + j.errors.map(function(x){ return '<code dir="ltr">' + esc(x.line.slice(0,60)) + '</code> — ' + esc(x.reason); }).join("<br>") + '</div>';
+        r.innerHTML = html;
+        if (!j.errorCount) document.getElementById("bulk").value = "";
+        return api("data").then(function(d){
+          S.data = d;
+          document.getElementById("hc").textContent = counts();
+          var bs = document.getElementById("bs"), keep = +bs.value || null;
+          bs.innerHTML = serverOptions(keep, "— بدون —");
+          var os = document.querySelector("#one select[name=server_id]"), keep2 = +os.value || null;
+          os.innerHTML = serverOptions(keep2, S.data.servers.length ? "" : "أضف سيرفر أولاً");
+        });
+      }).catch(function(e){ r.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }).then(function(){ b.disabled = false; });
+  };
+  document.getElementById("ogo").onclick = function(){
+    var one = document.getElementById("one"), c = readForm(one);
+    api("customers", "POST", c).then(function(j){
+      toast("انضاف العميل");
+      return load().then(function(){ S.tab = "customers"; S.q = j.customer.username; render(); });
+    }).catch(function(e){ document.getElementById("oe").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  };
+}
+
+// ------------------------------------------------------------ servers
+function viewServers(main){
+  main.innerHTML = '<h2>السيرفرات</h2><div class="small muted">لو المزوّد غيّر رابط السيرفر، عدّله هنا مرة وحدة وينتقل كل عملائه تلقائياً.</div>' +
+    '<div class="stack" style="margin-top:12px">' + (S.data.servers.length ? S.data.servers.map(function(s){
+      return '<div class="card" data-id="' + s.id + '"><div class="top row"><b style="flex:1">' + esc(s.name) + '</b><span class="chip">' + s.count + ' عميل</span></div>' +
+        '<div class="kv" style="margin:6px 0 10px"><code>' + esc(s.url) + '</code></div>' +
+        '<div class="row"><button class="btn sm" data-a="edit">تعديل</button><button class="btn sm" data-a="list">عرض العملاء</button>' +
+        '<button class="btn sm red" data-a="del">حذف</button></div></div>'; }).join("") : '<div class="card muted">ما فيه سيرفرات بعد.</div>') +
+    '</div><h2>سيرفر جديد</h2><div class="card stack" id="ns"><div><label>الاسم (مثل: سيرفر اكس)</label><input name="name"></div>' +
+    '<div><label>رابط السيرفر</label><input name="url" dir="ltr" placeholder="http://server.com:8080" autocapitalize="off" autocorrect="off"></div>' +
+    '<div id="se"></div><button class="btn acc full" id="sgo">إضافة السيرفر</button></div>';
+  main.querySelectorAll(".card[data-id] button").forEach(function(b){
+    b.onclick = function(){
+      var id = +b.closest(".card").dataset.id, s = S.data.servers.find(function(x){ return x.id === id; });
+      if (b.dataset.a === "list"){ S.tab = "customers"; S.server = String(id); S.q = ""; render(); }
+      if (b.dataset.a === "del" && confirm("حذف " + s.name + "؟")) api("servers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
+      if (b.dataset.a === "edit") sheet('<h2 style="margin-top:0">تعديل السيرفر</h2><div class="stack"><div><label>الاسم</label><input name="name" value="' + esc(s.name) + '"></div>' +
+        '<div><label>الرابط</label><input name="url" dir="ltr" value="' + esc(s.url) + '"></div><div class="small muted">تغيير الرابط ينقل ' + s.count + ' عميل للرابط الجديد.</div><div id="e"></div>' +
+        '<div class="row"><button class="btn acc" id="save">حفظ</button><button class="btn" id="cancel">إلغاء</button></div></div>', function(sh, close){
+          sh.querySelector("#cancel").onclick = close;
+          sh.querySelector("#save").onclick = function(){
+            api("servers/" + id, "PUT", readForm(sh)).then(function(){ close(); toast("تم الحفظ"); return load(); })
+              .catch(function(e){ sh.querySelector("#e").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+          };
+        });
+    };
+  });
+  document.getElementById("sgo").onclick = function(){
+    api("servers", "POST", readForm(document.getElementById("ns"))).then(function(){ toast("انضاف السيرفر"); return load(); })
+      .catch(function(e){ document.getElementById("se").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  };
+}
+
+// ------------------------------------------------------------ settings
+function viewSettings(main){
+  main.innerHTML = '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
+    '<button class="btn" id="cp">نسخ الرابط</button></div>' +
+    '<h2>تغيير كلمة سر المدير</h2><div class="card stack" id="pf"><div><label>الحالية</label><input type="password" name="current"></div>' +
+    '<div><label>الجديدة (8 أحرف أو أكثر)</label><input type="password" name="next"></div><div id="pe"></div><button class="btn acc full" id="pgo">تغيير</button></div>' +
+    '<h2>الجلسة</h2><button class="btn red full" id="out">تسجيل الخروج</button>';
+  document.getElementById("cp").onclick = function(){ copy(S.data.download); };
+  document.getElementById("pgo").onclick = function(){
+    api("password", "POST", readForm(document.getElementById("pf"))).then(function(){ toast("تغيّرت كلمة السر"); render(); })
+      .catch(function(e){ document.getElementById("pe").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  };
+  document.getElementById("out").onclick = function(){ api("logout", "POST", {}).then(start).catch(start); };
+}
+
+start();
+</script>
+</body>
+</html>`;

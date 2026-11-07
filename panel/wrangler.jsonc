@@ -1,0 +1,12 @@
+{
+  // RAJA Panel: deployed by Cloudflare from this folder (Workers > Import a repository, root directory "panel").
+  "name": "raja-panel",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "PANEL", "class_name": "Panel" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Panel"] }],
+  "observability": { "enabled": true }
+}

@@ -27,7 +27,7 @@ class Store(context: Context) {
             val s = sp.getString("account", null) ?: return null
             return try {
                 val o = JSONObject(s)
-                Account(o.getString("kind"), o.optString("server"), o.optString("user"), o.optString("pass"), o.optString("m3u"))
+                Account(o.getString("kind"), o.optString("server"), o.optString("user"), o.optString("pass"), o.optString("m3u"), o.optBoolean("panel"))
             } catch (e: Exception) {
                 null
             }
@@ -37,7 +37,7 @@ class Store(context: Context) {
             if (a == null) e.remove("account")
             else e.putString(
                 "account",
-                JSONObject().put("kind", a.kind).put("server", a.server).put("user", a.user).put("pass", a.pass).put("m3u", a.m3uUrl).toString()
+                JSONObject().put("kind", a.kind).put("server", a.server).put("user", a.user).put("pass", a.pass).put("m3u", a.m3uUrl).put("panel", a.panel).toString()
             )
             e.apply()
         }
