@@ -45,7 +45,7 @@ object Ui {
         motion = Motion.entries.firstOrNull { it.key == s.motion } ?: Motion.FULL
     }
 
-    fun setMotion(m: Motion) {
+    fun chooseMotion(m: Motion) {
         motion = m
         store?.motion = m.key
     }

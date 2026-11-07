@@ -450,9 +450,9 @@ fun SettingsScreen() {
             }
             Text(S.MotionLabel.t, style = txt(17, true, K.Accent), modifier = Modifier.padding(top = 6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Btn(S.MotionFull.t, primary = Ui.motion == Motion.FULL) { Ui.setMotion(Motion.FULL) }
-                Btn(S.MotionReduced.t, primary = Ui.motion == Motion.REDUCED) { Ui.setMotion(Motion.REDUCED) }
-                Btn(S.MotionOff.t, primary = Ui.motion == Motion.OFF) { Ui.setMotion(Motion.OFF) }
+                Btn(S.MotionFull.t, primary = Ui.motion == Motion.FULL) { Ui.chooseMotion(Motion.FULL) }
+                Btn(S.MotionReduced.t, primary = Ui.motion == Motion.REDUCED) { Ui.chooseMotion(Motion.REDUCED) }
+                Btn(S.MotionOff.t, primary = Ui.motion == Motion.OFF) { Ui.chooseMotion(Motion.OFF) }
             }
             Toggle(S.OpenLast.t, openLast) {
                 openLast = !openLast
