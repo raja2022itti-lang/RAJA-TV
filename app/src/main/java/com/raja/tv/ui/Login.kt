@@ -60,17 +60,16 @@ fun panelMessage(code: String, fallback: String?): String = when (code) {
 
 /**
  * Signing in. First choice: the RAJA account (username and password only; the panel knows the server,
- * as before). Also: Xtream Codes with the server's link, or an M3U link.
+ * as before). Also: Xtream Codes with the server's link.
  */
 @Composable
 fun LoginScreen(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
-    // "panel", "xtream" or "m3u"
+    // "panel" or "xtream"
     var mode by remember { mutableStateOf("panel") }
     var server by remember { mutableStateOf("") }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
-    var m3u by remember { mutableStateOf("") }
     var showPass by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -109,24 +108,14 @@ fun LoginScreen(onDone: () -> Unit) {
             }
             return
         }
-        val account = if (mode == "xtream") {
-            if (server.isBlank()) {
-                error = S.NeedServer.t
-                return
-            }
-            Account.xtream(server, user, pass).also {
-                if (it.user.isBlank() || it.pass.isBlank()) {
-                    error = S.NeedUserPass.t
-                    return
-                }
-            }
-        } else {
-            val link = m3u.trim()
-            if (!link.startsWith("http")) {
-                error = S.NeedM3u.t
-                return
-            }
-            Account(Account.M3U, m3uUrl = link)
+        if (server.isBlank()) {
+            error = S.NeedServer.t
+            return
+        }
+        val account = Account.xtream(server, user, pass)
+        if (account.user.isBlank() || account.pass.isBlank()) {
+            error = S.NeedUserPass.t
+            return
         }
         busy = true
         error = null
@@ -177,15 +166,12 @@ fun LoginScreen(onDone: () -> Unit) {
                         PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
                         ShowPasswordBox(showPass) { showPass = !showPass }
                     }
-                    "xtream" -> {
+                    else -> {
                         Field(S.ServerUrl.t, server, KeyboardType.Uri, modifier = Modifier.focusRequester(first)) { server = it }
                         Field(S.Username.t, user, KeyboardType.Text) { user = it }
                         PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
                         ShowPasswordBox(showPass) { showPass = !showPass }
                         Text(S.ServerHint.t, style = txt(13, color = K.Text3))
-                    }
-                    else -> {
-                        Field(S.M3uField.t, m3u, KeyboardType.Uri, modifier = Modifier.focusRequester(first)) { m3u = it }
                     }
                 }
                 error?.let {
@@ -214,7 +200,6 @@ fun LoginScreen(onDone: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Btn(S.RajaAccount.t, primary = mode == "panel") { mode = "panel"; error = null }
                     Btn(S.XtreamCodes.t, primary = mode == "xtream") { mode = "xtream"; error = null }
-                    Btn(S.M3uLink.t, primary = mode == "m3u") { mode = "m3u"; error = null }
                 }
             }
             AccentDivider(Modifier.padding(vertical = 30.dp))
