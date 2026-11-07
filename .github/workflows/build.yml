@@ -1,8 +1,8 @@
 # Builds RAJA TV on every push to main: runs the tests, makes the APK,
 # and publishes it as a release. The newest APK is always at:
 #   https://github.com/raja2022itti-lang/RAJA-TV/releases/latest/download/RAJA-TV.apk
-# The signing key comes from the repo secrets RAJA_KEYSTORE_B64 and RAJA_KEY_PASSWORD
-# (never from the code). Without them the APK is signed with a test key.
+# The signing key is signing/raja.jks.enc, unlocked by the repo secret RAJA_KEY_PASSWORD
+# (the password is never in the code). Without them the APK is signed with a test key.
 name: Build RAJA TV
 
 on:
@@ -36,16 +36,15 @@ jobs:
 
       - name: Load signing key
         env:
-          RAJA_KEYSTORE_B64: ${{ secrets.RAJA_KEYSTORE_B64 }}
           RAJA_KEY_PASSWORD: ${{ secrets.RAJA_KEY_PASSWORD }}
         run: |
-          if [ -z "$RAJA_KEYSTORE_B64" ]; then
-            echo "::warning::No RAJA_KEYSTORE_B64 secret: APK is signed with a test key."
+          # The release key is kept in the repo encrypted with RAJA_KEY_PASSWORD (signing/raja.jks.enc).
+          if [ -z "$RAJA_KEY_PASSWORD" ]; then
+            echo "::warning::No RAJA_KEY_PASSWORD secret: APK is signed with a test key."
             exit 0
           fi
-          # Pasting from a phone can add spaces or line breaks; drop them before decoding.
-          if ! printf '%s' "$RAJA_KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/raja.jks"; then
-            echo "::error::RAJA_KEYSTORE_B64 is not valid base64 (copy the whole file again)."
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/raja.jks.enc -out "$RUNNER_TEMP/raja.jks" -pass env:RAJA_KEY_PASSWORD 2>/dev/null; then
+            echo "::error::Could not unlock the signing key: RAJA_KEY_PASSWORD is wrong (re-enter it in the repo secrets)."
             exit 1
           fi
           if ! keytool -list -keystore "$RUNNER_TEMP/raja.jks" -storepass "$RAJA_KEY_PASSWORD" -alias raja > "$RUNNER_TEMP/key.txt" 2>&1; then
