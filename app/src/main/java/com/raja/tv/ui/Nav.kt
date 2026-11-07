@@ -43,7 +43,7 @@ val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
 
 /** The main screen's choices, kept while a film or channel is open on top of it. */
 class HomeState {
-    var tab by mutableStateOf(Tab.HOME)
+    var tab by mutableStateOf(Tab.LIVE)
     var liveCat by mutableStateOf(FAVORITES)
     var movieCat by mutableStateOf(ALL)
     var showCat by mutableStateOf(ALL)

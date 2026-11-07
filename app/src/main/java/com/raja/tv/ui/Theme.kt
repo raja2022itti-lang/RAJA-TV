@@ -1,5 +1,7 @@
 package com.raja.tv.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,16 +36,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-/** RAJA TV's colours: deep night blue with a teal accent. */
+/** RAJA TV's colours: black with a yellow accent. */
 object K {
-    val Bg = Color(0xFF0A0D1F)
-    val Surface = Color(0xFF141A36)
-    val Surface2 = Color(0xFF1E2548)
-    val Accent = Color(0xFF00C8AA)
-    val OnAccent = Color(0xFF02201B)
+    val Bg = Color(0xFF0A0A0C)
+    val Surface = Color(0xFF171719)
+    val Surface2 = Color(0xFF292725)
+    val Accent = Color(0xFFFFD000)
+    val OnAccent = Color(0xFF171300)
     val Text = Color(0xFFF2F4FA)
-    val Text2 = Color(0xFFA9B0C8)
-    val Text3 = Color(0xFF6E7593)
+    val Text2 = Color(0xFFCBCBCB)
+    val Text3 = Color(0xFF999999)
     val Live = Color(0xFFFF5470)
     val Gold = Color(0xFFFFC94A)
 }
@@ -60,9 +62,10 @@ fun txt(size: Int, bold: Boolean = false, color: Color = K.Text) = TextStyle(
 fun Modifier.tvClick(shape: Shape, lift: Boolean = true, onClick: () -> Unit): Modifier {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
+    val scale by animateFloatAsState(if (focused && lift) 1.05f else 1f, animationSpec = tween(160), label = "focusScale")
     return this
         .graphicsLayer {
-            val s = if (focused && lift) 1.05f else 1f
+            val s = scale
             scaleX = s
             scaleY = s
         }

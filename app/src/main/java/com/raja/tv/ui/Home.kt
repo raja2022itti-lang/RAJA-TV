@@ -1,6 +1,7 @@
 package com.raja.tv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import com.raja.tv.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -75,7 +79,7 @@ fun HomeScreen(state: HomeState) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text("RAJA TV", style = txt(26, true, K.Accent), modifier = Modifier.padding(start = 10.dp, bottom = 14.dp))
-            Tab.entries.forEach { tab ->
+            Tab.entries.filter { it != Tab.HOME }.forEach { tab ->
                 val selected = state.tab == tab
                 Row(
                     Modifier
@@ -87,7 +91,12 @@ fun HomeScreen(state: HomeState) {
                         .padding(horizontal = 14.dp, vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(tab.icon, style = txt(18, true, if (selected) K.Accent else K.Text3), modifier = Modifier.width(28.dp))
+                    Image(
+                        painter = painterResource(tabIcon(tab)),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(if (selected) K.Accent else K.Text2),
+                        modifier = Modifier.padding(end = 8.dp).size(22.dp)
+                    )
                     Text(tab.label, style = txt(17, selected, if (selected) K.Text else K.Text2))
                 }
             }
@@ -362,7 +371,10 @@ private fun AccountTab() {
                 nav.reset(Screen.Login)
             }
         }
-        Title("الإعدادات", Modifier.padding(top = 10.dp))
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.ic_settings), contentDescription = null, colorFilter = ColorFilter.tint(K.Accent), modifier = Modifier.padding(end = 8.dp).size(24.dp))
+            Title("الإعدادات")
+        }
         Toggle("افتح آخر قناة لما يشتغل التطبيق", openLast) {
             openLast = !openLast
             Repo.store.openLastChannel = openLast
@@ -411,4 +423,14 @@ private fun Toggle(label: String, on: Boolean, onClick: () -> Unit) {
             )
         }
     }
+}
+
+private fun tabIcon(tab: Tab): Int = when (tab) {
+    Tab.HOME -> R.drawable.ic_tv
+    Tab.LIVE -> R.drawable.ic_tv
+    Tab.MOVIES -> R.drawable.ic_movie
+    Tab.SHOWS -> R.drawable.ic_series
+    Tab.GUIDE -> R.drawable.ic_guide
+    Tab.SEARCH -> R.drawable.ic_search
+    Tab.ACCOUNT -> R.drawable.ic_account
 }
