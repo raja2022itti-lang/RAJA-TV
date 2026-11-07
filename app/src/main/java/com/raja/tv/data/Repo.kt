@@ -178,6 +178,12 @@ object Repo {
         resumes.value = store.resumes
     }
 
+    /** «حذف سجل المشاهدة»: every film and episode's place is forgotten. */
+    fun clearHistory() {
+        store.resumes = emptyList()
+        resumes.value = emptyList()
+    }
+
     fun signIn(account: Account) {
         store.account = account
         store.rememberAccount(account)

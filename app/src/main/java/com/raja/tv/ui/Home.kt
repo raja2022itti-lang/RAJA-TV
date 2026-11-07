@@ -457,6 +457,7 @@ fun SettingsScreen() {
     var saved by remember { mutableStateOf(Repo.store.accounts) }
     var deleting by remember { mutableStateOf<Account?>(null) }
     var switching by remember { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
     var userNote by remember { mutableStateOf<String?>(null) }
     val dateFormat = remember(Lang.code) { DateFormat.getDateInstance(DateFormat.LONG, Lang.locale) }
     val first = remember { FocusRequester() }
@@ -495,6 +496,14 @@ fun SettingsScreen() {
             Toggle(S.ShowAdult.t, showAdult) {
                 showAdult = !showAdult
                 Repo.store.showAdult = showAdult
+            }
+            // Two presses, so it is not cleared by mistake.
+            Btn(if (clearing) S.ClearHistoryConfirm.t else S.ClearHistory.t, primary = clearing) {
+                if (clearing) {
+                    Repo.clearHistory()
+                    clearing = false
+                    note = S.HistoryCleared.t
+                } else clearing = true
             }
 
             // The users kept on this TV: switch, delete, or add one.
