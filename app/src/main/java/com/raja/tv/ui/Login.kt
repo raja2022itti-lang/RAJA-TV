@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raja.tv.R
 import com.raja.tv.data.Account
@@ -46,6 +46,7 @@ import com.raja.tv.data.Panel
 import com.raja.tv.data.PanelDenied
 import com.raja.tv.data.PanelTemporary
 import com.raja.tv.data.Repo
+import com.raja.tv.data.Store
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -59,132 +60,125 @@ fun panelMessage(code: String, fallback: String?): String = when (code) {
 }
 
 /**
- * Signing in. First choice: the RAJA account (username and password only; the panel knows the server,
- * as before). Also: Xtream Codes with the server's link.
+ * Signing in with the RAJA account: username and password only (the panel knows the server).
+ * Users signed in before are kept: one press signs in again; each can be deleted; new ones added.
  */
 @Composable
 fun LoginScreen(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
-    // "panel" or "xtream"
-    var mode by remember { mutableStateOf("panel") }
-    var server by remember { mutableStateOf("") }
+    var saved by remember { mutableStateOf(Repo.store.accounts) }
+    var adding by remember { mutableStateOf(saved.isEmpty()) }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var showPass by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var deleting by remember { mutableStateOf<Account?>(null) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(mode) {
+    LaunchedEffect(adding) {
         repeat(5) {
             delay(120)
             runCatching { first.requestFocus() }
         }
     }
 
-    fun submit() {
+    /** Signs in through the panel (an old non-panel user on this TV signs in as before). */
+    fun signIn(a: Account) {
         if (busy) return
-        if (mode == "panel") {
-            if (user.isBlank() || pass.isBlank()) {
-                error = S.NeedUserPass.t
-                return
-            }
-            busy = true
-            error = null
-            scope.launch {
-                try {
-                    val account = Panel.login(user, pass)
-                    Repo.verify(account)
-                    Repo.signIn(account)
-                    onDone()
-                } catch (e: PanelDenied) {
-                    error = panelMessage(e.code, e.message)
-                } catch (e: PanelTemporary) {
-                    error = panelMessage(e.code, e.message)
-                } catch (e: Exception) {
-                    error = S.ErrSignIn.f(e.message ?: S.Error.t)
-                } finally {
-                    busy = false
-                }
-            }
-            return
-        }
-        if (server.isBlank()) {
-            error = S.NeedServer.t
-            return
-        }
-        val account = Account.xtream(server, user, pass)
-        if (account.user.isBlank() || account.pass.isBlank()) {
-            error = S.NeedUserPass.t
-            return
-        }
         busy = true
         error = null
         scope.launch {
             try {
+                val account = if (a.panel || a.kind != Account.M3U && a.server.isBlank()) Panel.login(a.user, a.pass) else a
                 Repo.verify(account)
                 Repo.signIn(account)
                 onDone()
+            } catch (e: PanelDenied) {
+                error = panelMessage(e.code, e.message)
+            } catch (e: PanelTemporary) {
+                error = panelMessage(e.code, e.message)
             } catch (e: Exception) {
-                error = S.ErrSignInDetails.f(e.message ?: S.Error.t)
+                error = S.ErrSignIn.f(e.message ?: S.Error.t)
             } finally {
                 busy = false
             }
         }
     }
 
-    Box(
+    fun submit() {
+        if (user.isBlank() || pass.isBlank()) {
+            error = S.NeedUserPass.t
+            return
+        }
+        signIn(Account(Account.XTREAM, user = user.trim(), pass = pass.trim(), panel = true))
+    }
+
+    Row(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.10f), Color.Transparent), radius = 1100f))
+            .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.10f), Color.Transparent), radius = 1200f))
     ) {
-        Row(
+        // The form (on the right in Arabic, on the left in English).
+        Column(
             Modifier
-                .fillMaxSize()
-                .padding(28.dp)
-                .clip(RoundedCornerShape(26.dp))
-                .border(1.5.dp, K.Accent.copy(alpha = 0.55f), RoundedCornerShape(26.dp))
+                .weight(1.1f)
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 48.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
         ) {
-            // The form (on the right in Arabic, on the left in English).
-            Column(
-                Modifier
-                    .weight(1.1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 40.dp, vertical = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Btn(S.OtherLanguage.t) { Lang.set(if (Lang.en) "ar" else "en") }
-                }
-                Text(
-                    if (mode == "panel") S.LoginHint.t else S.PlayerOnly.t,
-                    style = txt(15, color = K.Text2)
-                )
-                when (mode) {
-                    "panel" -> {
-                        Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
-                        PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
-                        ShowPasswordBox(showPass) { showPass = !showPass }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Btn(S.OtherLanguage.t) { Lang.set(if (Lang.en) "ar" else "en") }
+            }
+            if (!adding) {
+                // The users kept on this TV.
+                Text(S.SavedUsers.t, style = txt(20, true, K.Accent))
+                Text(S.ChooseUser.t, style = txt(15, color = K.Text2))
+                saved.forEachIndexed { i, a ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier
+                                .weight(1f)
+                                .then(if (i == 0) Modifier.focusRequester(first) else Modifier)
+                                .tvClick(RoundedCornerShape(14.dp), lift = false) { signIn(a) }
+                                .background(Color(0xFF111112))
+                                .border(1.5.dp, K.Accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AppIcon(R.drawable.ic_account, K.Accent, 24.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                if (a.kind == Account.M3U) "M3U" else a.user,
+                                style = txt(18, true),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        val confirm = deleting?.let { Store.sameUser(it, a) } == true
+                        Btn(if (confirm) S.ConfirmDelete.t else S.DeleteUser.t, primary = confirm) {
+                            if (confirm) {
+                                Repo.store.forgetAccount(a)
+                                saved = Repo.store.accounts
+                                deleting = null
+                                if (saved.isEmpty()) adding = true
+                            } else deleting = a
+                        }
                     }
-                    else -> {
-                        Field(S.ServerUrl.t, server, KeyboardType.Uri, modifier = Modifier.focusRequester(first)) { server = it }
-                        Field(S.Username.t, user, KeyboardType.Text) { user = it }
-                        PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
-                        ShowPasswordBox(showPass) { showPass = !showPass }
-                        Text(S.ServerHint.t, style = txt(13, color = K.Text3))
-                    }
                 }
-                error?.let {
-                    Text(
-                        it,
-                        style = txt(15, true),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(K.Live.copy(alpha = 0.25f))
-                            .padding(12.dp)
-                    )
+                Btn(S.AddUser.t, primary = true) {
+                    user = ""
+                    pass = ""
+                    error = null
+                    deleting = null
+                    adding = true
                 }
+            } else {
+                Text(S.LoginHint.t, style = txt(16, color = K.Text2))
+                Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
+                PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
+                ShowPasswordBox(showPass) { showPass = !showPass }
                 Text(
                     if (busy) S.SigningIn.t else S.SignIn.t,
                     style = txt(22, true, K.OnAccent),
@@ -195,23 +189,35 @@ fun LoginScreen(onDone: () -> Unit) {
                         .background(K.Accent)
                         .padding(vertical = 14.dp)
                 )
-                Spacer(Modifier.height(4.dp))
-                Text(S.OtherWays.t, style = txt(13, color = K.Text3))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Btn(S.RajaAccount.t, primary = mode == "panel") { mode = "panel"; error = null }
-                    Btn(S.XtreamCodes.t, primary = mode == "xtream") { mode = "xtream"; error = null }
+                if (saved.isNotEmpty()) {
+                    Btn(S.BackToUsers.t) {
+                        error = null
+                        adding = false
+                    }
                 }
             }
-            AccentDivider(Modifier.padding(vertical = 30.dp))
-            // The falcon.
-            Box(
-                Modifier
-                    .weight(0.9f)
-                    .fillMaxHeight(),
-                contentAlignment = Alignment.Center
-            ) {
-                BrandLogo(Modifier.widthIn(max = 300.dp).fillMaxWidth(0.8f))
+            if (busy && !adding) Text(S.SigningIn.t, style = txt(15, true, K.Accent))
+            error?.let {
+                Text(
+                    it,
+                    style = txt(15, true),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(K.Live.copy(alpha = 0.25f))
+                        .padding(12.dp)
+                )
             }
+        }
+        AccentDivider(Modifier.padding(vertical = 40.dp))
+        // The falcon.
+        Box(
+            Modifier
+                .weight(0.9f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            BrandLogo(Modifier.widthIn(max = 320.dp).fillMaxWidth(0.8f))
         }
     }
 }

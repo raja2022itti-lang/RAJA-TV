@@ -47,6 +47,8 @@ object Repo {
         if (started) return
         started = true
         store = Store(context)
+        // A TV signed in before saved users existed: keep its user in the list.
+        store.account?.let { if (store.accounts.isEmpty()) store.rememberAccount(it) }
         dir = context.filesDir
         favorites.value = store.favorites
         resumes.value = store.resumes
@@ -178,6 +180,7 @@ object Repo {
 
     fun signIn(account: Account) {
         store.account = account
+        store.rememberAccount(account)
         catalog.value = Catalog.EMPTY
         guide.value = emptyMap()
         store.guideLoadedAt = 0L

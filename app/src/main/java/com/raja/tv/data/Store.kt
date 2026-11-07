@@ -23,24 +23,48 @@ class Store(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("raja", Context.MODE_PRIVATE)
 
     var account: Account?
-        get() {
-            val s = sp.getString("account", null) ?: return null
-            return try {
-                val o = JSONObject(s)
-                Account(o.getString("kind"), o.optString("server"), o.optString("user"), o.optString("pass"), o.optString("m3u"), o.optBoolean("panel"))
-            } catch (e: Exception) {
-                null
-            }
-        }
+        get() = sp.getString("account", null)?.let { accountFrom(it) }
         set(a) {
             val e = sp.edit()
-            if (a == null) e.remove("account")
-            else e.putString(
-                "account",
-                JSONObject().put("kind", a.kind).put("server", a.server).put("user", a.user).put("pass", a.pass).put("m3u", a.m3uUrl).put("panel", a.panel).toString()
-            )
+            if (a == null) e.remove("account") else e.putString("account", accountJson(a).toString())
             e.apply()
         }
+
+    /** Every user signed in on this TV (newest first), to sign in again with one press. */
+    var accounts: List<Account>
+        get() {
+            val s = sp.getString("accounts", null) ?: return emptyList()
+            return try {
+                val a = JSONArray(s)
+                (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { accountFrom(it.toString()) } }
+            } catch (e: Exception) {
+                emptyList()
+            }
+        }
+        set(list) {
+            val a = JSONArray()
+            list.take(MAX_ACCOUNTS).forEach { a.put(accountJson(it)) }
+            sp.edit().putString("accounts", a.toString()).apply()
+        }
+
+    /** Keeps [a] at the top of the saved users (a panel user moved to another server stays one entry). */
+    fun rememberAccount(a: Account) {
+        accounts = listOf(a) + accounts.filterNot { sameUser(it, a) }
+    }
+
+    fun forgetAccount(a: Account) {
+        accounts = accounts.filterNot { sameUser(it, a) }
+    }
+
+    private fun accountJson(a: Account) = JSONObject().put("kind", a.kind).put("server", a.server).put("user", a.user)
+        .put("pass", a.pass).put("m3u", a.m3uUrl).put("panel", a.panel)
+
+    private fun accountFrom(s: String): Account? = try {
+        val o = JSONObject(s)
+        Account(o.getString("kind"), o.optString("server"), o.optString("user"), o.optString("pass"), o.optString("m3u"), o.optBoolean("panel"))
+    } catch (e: Exception) {
+        null
+    }
 
     /** "live:<id>", "movie:<id>", "show:<id>". */
     var favorites: Set<String>
@@ -122,5 +146,11 @@ class Store(context: Context) {
 
     companion object {
         private const val MAX_RESUMES = 40
+        private const val MAX_ACCOUNTS = 20
+
+        /** The same user: by name for panel users (the panel picks the server), else by server and name. */
+        fun sameUser(a: Account, b: Account): Boolean =
+            if (a.panel && b.panel) a.user == b.user
+            else a.kind == b.kind && a.server == b.server && a.user == b.user && a.m3uUrl == b.m3uUrl
     }
 }

@@ -14,7 +14,7 @@ class I18nTest {
     private val slot = Regex("%[sd]")
 
     /** Texts that are the same word in both languages, or name the other language on purpose. */
-    private val sameInBoth = setOf(S.XtreamCodes, S.OtherLanguage)
+    private val sameInBoth = setOf(S.OtherLanguage)
 
     @After
     fun backToArabic() = Lang.set("ar")
