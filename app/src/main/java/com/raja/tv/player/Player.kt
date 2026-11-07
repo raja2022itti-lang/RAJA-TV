@@ -102,6 +102,43 @@ private val ASPECTS = listOf(
 
 private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
+/**
+ * One live player passed from the channel preview to full screen. Subscriptions often allow a single
+ * connection: going full screen keeps the same stream instead of opening a second one (which the
+ * server would cut). Not taken within a few seconds, it is let go.
+ */
+object LiveHandoff {
+    private var player: ExoPlayer? = null
+    private var url: String? = null
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val drop = Runnable { release() }
+
+    fun give(p: ExoPlayer, u: String?) {
+        main.removeCallbacks(drop)
+        if (player !== p) player?.release()
+        player = p
+        url = u
+        main.postDelayed(drop, 4_000)
+    }
+
+    /** The player and the link it is playing, or null. */
+    fun take(): Pair<ExoPlayer, String?>? {
+        main.removeCallbacks(drop)
+        val p = player ?: return null
+        val u = url
+        player = null
+        url = null
+        return p to u
+    }
+
+    fun release() {
+        main.removeCallbacks(drop)
+        player?.release()
+        player = null
+        url = null
+    }
+}
+
 internal fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
     val data = OkHttpDataSource.Factory(Repo.http).setUserAgent(Repo.USER_AGENT)
     // Live keeps a bigger store before playing again after a stall, so a shaky line cuts less.
@@ -166,7 +203,10 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val live = play is LivePlay
-    val player = remember { buildPlayer(context, live) }
+    // From the channel preview: the same stream goes on (no second connection to the server).
+    val handed = remember { if (live) LiveHandoff.take() else null }
+    val player = remember { handed?.first ?: buildPlayer(context, live) }
+    var adoptedUrl by remember { mutableStateOf(handed?.second) }
     val channels = (play as? LivePlay)?.channels ?: emptyList()
     var items by remember { mutableStateOf((play as? VodPlay)?.items ?: emptyList()) }
     var index by remember {
@@ -277,9 +317,18 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         nextIn = -1
         loading = true
         if (live) {
+            val ch = channels[index]
+            if (adoptedUrl != null && adoptedUrl == ch.url) {
+                // Already playing (handed over from the preview).
+                adoptedUrl = null
+                Repo.store.lastChannel = ch.id
+                loading = player.playbackState != Player.STATE_READY
+                player.playWhenReady = true
+                return@LaunchedEffect
+            }
+            adoptedUrl = null
             // Quick zapping: only the channel the viewer stops on is opened.
             delay(250)
-            val ch = channels[index]
             Repo.store.lastChannel = ch.id
             player.setMediaItem(item(ch.url))
             player.prepare()
@@ -412,7 +461,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 status = if (live && retries > 3) S.ChannelDown.t else S.Reconnecting.t
                 val at = player.currentPosition
                 scope.launch {
-                    delay(if (retries <= 3) 1_500L else 5_000L)
+                    // Live: a little longer each time, so a line with one connection is free again before the retry.
+                    delay(if (live) minOf(2_000L * retries, 8_000L) else if (retries <= 3) 1_500L else 5_000L)
                     if (!live && at > 0) player.seekTo(at)
                     player.prepare()
                     player.playWhenReady = true

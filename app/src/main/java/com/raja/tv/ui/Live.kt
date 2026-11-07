@@ -57,6 +57,8 @@ import com.raja.tv.data.Channel
 import com.raja.tv.data.Guide
 import com.raja.tv.data.Programme
 import com.raja.tv.data.Repo
+import androidx.media3.exoplayer.ExoPlayer
+import com.raja.tv.player.LiveHandoff
 import com.raja.tv.player.LivePlay
 import com.raja.tv.player.buildPlayer
 import com.raja.tv.player.item
@@ -266,9 +268,20 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
         previewIndex = state.liveIndex.coerceIn(0, channels.lastIndex)
     }
     val ch = channels.getOrNull(previewIndex)
+    // The preview's player: handed to full screen on OK, so the line's single connection carries on.
+    val context = LocalContext.current
+    val player = remember { buildPlayer(context, live = true) }
+    val handedOff = remember { mutableStateOf(false) }
+    DisposableEffect(Unit) {
+        onDispose { if (!handedOff.value) player.release() }
+    }
 
     fun fullScreen(i: Int) {
         state.liveIndex = i
+        if (i == previewIndex && ch != null) {
+            handedOff.value = true
+            LiveHandoff.give(player, ch.url)
+        }
         nav.go(Screen.Player(LivePlay(channels, i)))
     }
 
@@ -281,7 +294,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             PreviewVideo(
-                ch,
+                player, ch,
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
@@ -328,39 +341,51 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
     }
 }
 
-/** The small live picture (one player only; it is let go when the screen closes). */
+/** The small live picture (the screen's one player; tries again if the server refuses for a moment). */
 @Composable
-private fun PreviewVideo(ch: Channel?, modifier: Modifier) {
-    val context = LocalContext.current
-    val player = remember { buildPlayer(context, live = true) }
+private fun PreviewVideo(player: ExoPlayer, ch: Channel?, modifier: Modifier) {
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) {
+    var errors by remember { mutableIntStateOf(0) }
+    DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 loading = state == Player.STATE_BUFFERING
-                if (state == Player.STATE_READY) failed = false
+                if (state == Player.STATE_READY) {
+                    failed = false
+                    errors = 0
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
                 loading = false
-                failed = true
+                errors++
             }
         }
         player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-            player.release()
-        }
+        onDispose { player.removeListener(listener) }
     }
     LaunchedEffect(ch?.url) {
         failed = false
+        errors = 0
         if (ch == null) {
             player.stop()
             return@LaunchedEffect
         }
         loading = true
         player.setMediaItem(item(ch.url))
+        player.prepare()
+        player.playWhenReady = true
+    }
+    // A stream refused (the line's connection still counted for the one before): again, a few times.
+    LaunchedEffect(errors) {
+        if (errors == 0) return@LaunchedEffect
+        if (errors > 3) {
+            failed = true
+            return@LaunchedEffect
+        }
+        delay(2_000L * errors)
+        loading = true
         player.prepare()
         player.playWhenReady = true
     }
