@@ -18,7 +18,7 @@
 
 ## البناء
 
-يبنيه GitHub Actions تلقائياً مع كل تحديث (`.github/workflows/build.yml`) وينشر ملف التطبيق في المستودع العام RAJA-TV-Download (الكود يبقى خاصاً). رابط أحدث نسخة (ثابت دائماً):
-`https://github.com/raja2022itti-lang/RAJA-TV-Download/releases/latest/download/RAJA-TV.apk`
+يبنيه GitHub Actions تلقائياً مع كل تحديث (`.github/workflows/build.yml`) وينشر ملف التطبيق في المستودع العام -Download (الكود يبقى خاصاً). رابط أحدث نسخة (ثابت دائماً):
+`https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk`
 
 أو من Android Studio: `./gradlew assembleRelease`.

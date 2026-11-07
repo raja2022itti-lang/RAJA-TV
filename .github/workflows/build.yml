@@ -1,6 +1,6 @@
 # Builds RAJA TV on every push to main: runs the tests, makes the APK,
 # and publishes it to the public download repo (code stays private). The newest APK is always at:
-#   https://github.com/raja2022itti-lang/RAJA-TV-Download/releases/latest/download/RAJA-TV.apk
+#   https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk
 # The signing key is signing/raja.jks.enc, unlocked by the repo secret RAJA_KEY_PASSWORD
 # (the password is never in the code). Without them the APK is signed with a test key.
 name: Build RAJA TV
@@ -82,7 +82,7 @@ jobs:
           # (needs the RELEASE_TOKEN secret). Without it, the release stays in this repo.
           if [ -n "$RELEASE_TOKEN" ]; then
             export GH_TOKEN="$RELEASE_TOKEN"
-            REPO="raja2022itti-lang/RAJA-TV-Download"
+            REPO="raja2022itti-lang/-Download"
           else
             export GH_TOKEN="${{ github.token }}"
             REPO="$GITHUB_REPOSITORY"
