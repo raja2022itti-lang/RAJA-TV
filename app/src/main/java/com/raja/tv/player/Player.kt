@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +17,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,22 +43,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.raja.tv.data.Channel
 import com.raja.tv.data.Guide
@@ -78,15 +90,16 @@ data class VodItem(val key: String, val title: String, val url: String, val post
 
 data class VodPlay(val items: List<VodItem>, val index: Int) : Play
 
-/** The player's view, letting the screen take the remote's keys first. */
-class RajaPlayerView(context: Context) : PlayerView(context) {
-    var onKey: ((KeyEvent) -> Boolean)? = null
+/** What is shown over the picture. CONTROLS is only a display; LIST and TRACKS take the remote. */
+private enum class Panel { NONE, CONTROLS, LIST, TRACKS }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (onKey?.invoke(event) == true) return true
-        return super.dispatchKeyEvent(event)
-    }
-}
+private val ASPECTS = listOf(
+    AspectRatioFrameLayout.RESIZE_MODE_FIT to "ملاءمة الشاشة",
+    AspectRatioFrameLayout.RESIZE_MODE_ZOOM to "تكبير بدون أطراف سوداء",
+    AspectRatioFrameLayout.RESIZE_MODE_FILL to "تمديد على كامل الشاشة"
+)
+
+private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
 private fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
     val data = OkHttpDataSource.Factory(Repo.http).setUserAgent(Repo.USER_AGENT)
@@ -95,8 +108,8 @@ private fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
         .setBufferDurationsMs(
             if (live) 20_000 else 30_000,
             if (live) 60_000 else 120_000,
-            if (live) 3_000 else 2_500,
-            if (live) 8_000 else 5_000
+            if (live) 2_000 else 2_500,
+            if (live) 6_000 else 5_000
         )
         .build()
     // Starts at a modest quality and climbs as the line allows.
@@ -114,16 +127,47 @@ private fun item(url: String): MediaItem = MediaItem.Builder()
     .apply { if (url.contains(".m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8) }
     .build()
 
+private fun time(ms: Long): String {
+    if (ms < 0 || ms == C.TIME_UNSET) return "--:--"
+    val s = ms / 1000
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, sec) else String.format(Locale.US, "%02d:%02d", m, sec)
+}
+
+/** How far ◀ ▶ jump: further the longer the button is held. */
+private fun seekStep(repeat: Int): Long = when {
+    repeat < 4 -> 10_000L
+    repeat < 12 -> 30_000L
+    else -> 60_000L
+}
+
+private fun digitOf(code: Int): Int? = when (code) {
+    in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> code - KeyEvent.KEYCODE_0
+    in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> code - KeyEvent.KEYCODE_NUMPAD_0
+    else -> null
+}
+
+/** Keys the player answers; their key-up is swallowed too, so nothing else reacts to it. */
+private val PLAYER_KEYS = setOf(
+    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+    KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_LAST_CHANNEL,
+    KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_MENU,
+    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE,
+    KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+    KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_PREVIOUS
+)
+
 @Composable
 fun PlayerScreen(play: Play, onExit: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val live = play is LivePlay
     val player = remember { buildPlayer(context, live) }
-    val count = when (play) {
-        is LivePlay -> play.channels.size
-        is VodPlay -> play.items.size
-    }
+    val channels = (play as? LivePlay)?.channels ?: emptyList()
+    var items by remember { mutableStateOf((play as? VodPlay)?.items ?: emptyList()) }
     var index by remember {
         mutableIntStateOf(
             when (play) {
@@ -132,16 +176,54 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
         )
     }
+    val count = if (live) channels.size else items.size
+    var previous by remember { mutableIntStateOf(-1) }
+    var panel by remember { mutableStateOf(if (live) Panel.NONE else Panel.CONTROLS) }
+    var panelTick by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf<String?>(null) }
-    var showList by remember { mutableStateOf(false) }
-    var banner by remember { mutableIntStateOf(1) } // changes to show the live banner again
+    var loading by remember { mutableStateOf(true) }
+    var banner by remember { mutableIntStateOf(1) }
     var bannerOn by remember { mutableStateOf(true) }
-    var view by remember { mutableStateOf<RajaPlayerView?>(null) }
+    var digits by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf<String?>(null) }
+    var noteTick by remember { mutableIntStateOf(0) }
+    var aspect by remember { mutableIntStateOf(0) }
     var retries by remember { mutableIntStateOf(0) }
+    var nextIn by remember { mutableIntStateOf(-1) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var buffered by remember { mutableLongStateOf(0L) }
+    var playing by remember { mutableStateOf(true) }
+    val rootFocus = remember { FocusRequester() }
+
+    // What is on screen: a new value loads a new stream (the episode list growing around it does not).
+    val currentKey = if (live) "$index:${channels.getOrNull(index)?.id}" else items.getOrNull(index)?.key ?: ""
+
+    fun show(msg: String) {
+        note = msg
+        noteTick++
+    }
+
+    fun refocus() {
+        scope.launch {
+            delay(60)
+            runCatching { rootFocus.requestFocus() }
+        }
+    }
+
+    fun openPanel(p: Panel) {
+        panel = p
+        panelTick++
+    }
+
+    fun closePanel() {
+        panel = Panel.NONE
+        refocus()
+    }
 
     fun saveVod() {
-        val p = play as? VodPlay ?: return
-        val entry = p.items.getOrNull(index) ?: return
+        if (live) return
+        val entry = items.getOrNull(index) ?: return
         val dur = player.duration
         val pos = player.currentPosition
         if (dur <= 0 || dur == C.TIME_UNSET) return
@@ -154,41 +236,110 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     fun switchTo(i: Int) {
         if (count == 0) return
         saveVod()
-        index = ((i % count) + count) % count
+        val n = ((i % count) + count) % count
+        if (live && n != index) previous = index
+        index = n
+        nextIn = -1
         bannerOn = true
         banner++
     }
 
+    fun togglePlay() {
+        if (player.isPlaying) player.pause() else {
+            if (player.playbackState == Player.STATE_IDLE) player.prepare()
+            player.play()
+        }
+        playing = player.isPlaying || player.playWhenReady
+    }
+
+    fun seekBy(ms: Long) {
+        val d = player.duration
+        var t = player.currentPosition + ms
+        t = if (d > 0 && d != C.TIME_UNSET) t.coerceIn(0L, (d - 1_000L).coerceAtLeast(0L)) else t.coerceAtLeast(0L)
+        player.seekTo(t)
+        position = t
+        show(if (ms > 0) "⏩ +${ms / 1000} ثانية" else "⏪ −${-ms / 1000} ثانية")
+        openPanel(Panel.CONTROLS)
+    }
+
+    fun jumpToNumber(text: String) {
+        val n = text.toIntOrNull() ?: return
+        val i = channels.indexOfFirst { it.num == n }
+        if (i >= 0) switchTo(i) else show("ما فيه قناة رقم $n")
+    }
+
     // A new channel, film or episode.
-    LaunchedEffect(index) {
+    LaunchedEffect(currentKey) {
+        if (currentKey.isEmpty()) return@LaunchedEffect
         retries = 0
         status = null
-        when (play) {
-            is LivePlay -> {
-                val ch = play.channels[index]
-                Repo.store.lastChannel = ch.id
-                player.setMediaItem(item(ch.url))
-                player.prepare()
-                player.playWhenReady = true
+        nextIn = -1
+        loading = true
+        if (live) {
+            // Quick zapping: only the channel the viewer stops on is opened.
+            delay(250)
+            val ch = channels[index]
+            Repo.store.lastChannel = ch.id
+            player.setMediaItem(item(ch.url))
+            player.prepare()
+            player.playWhenReady = true
+        } else {
+            val entry = items[index]
+            if (player.currentMediaItem?.localConfiguration?.uri?.toString() == entry.url) return@LaunchedEffect
+            player.setMediaItem(item(entry.url))
+            val saved = Repo.store.resumeOf(entry.key)
+            if (saved != null && saved.positionMs > 30_000 && saved.positionMs < saved.durationMs * 0.95) {
+                player.seekTo(saved.positionMs)
+                show("كمّلنا من ${time(saved.positionMs)} · اضغط ⏮ للبداية")
             }
-            is VodPlay -> {
-                val entry = play.items[index]
-                player.setMediaItem(item(entry.url))
-                val saved = Repo.store.resumeOf(entry.key)
-                if (saved != null && saved.positionMs > 30_000 && saved.positionMs < saved.durationMs * 0.95) {
-                    player.seekTo(saved.positionMs)
-                }
-                player.prepare()
-                player.playWhenReady = true
-            }
+            player.prepare()
+            player.playWhenReady = true
+            openPanel(Panel.CONTROLS)
         }
     }
 
-    // Where a film stopped, every ten seconds.
+    // An episode opened alone (from «تابع المشاهدة»): the rest of its series, for the list and what comes next.
     LaunchedEffect(Unit) {
+        val p = play as? VodPlay ?: return@LaunchedEffect
+        val only = p.items.singleOrNull() ?: return@LaunchedEffect
+        val showId = only.showId ?: return@LaunchedEffect
+        if (!only.key.startsWith("ep:")) return@LaunchedEffect
+        val show = Repo.catalog.value.shows.firstOrNull { it.id == showId } ?: return@LaunchedEffect
+        val eps = runCatching { Repo.episodes(show) }.getOrNull() ?: return@LaunchedEffect
+        val list = eps.map { e ->
+            VodItem("ep:${e.id}", "${show.name} - م${e.season} ح${e.number}", e.url, e.image ?: show.poster, show.id)
+        }
+        val at = list.indexOfFirst { it.key == only.key }
+        if (at >= 0) {
+            items = list
+            index = at
+        }
+    }
+
+    // Time and progress on screen; where a film stopped, every ten seconds.
+    LaunchedEffect(Unit) {
+        var tick = 0
         while (true) {
-            delay(10_000)
-            if (player.isPlaying) saveVod()
+            delay(500)
+            position = player.currentPosition
+            duration = player.duration.takeIf { it > 0 && it != C.TIME_UNSET } ?: 0L
+            buffered = player.bufferedPosition
+            playing = player.playWhenReady
+            if (++tick % 20 == 0 && player.isPlaying) saveVod()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        repeat(6) {
+            delay(100)
+            if (panel != Panel.LIST && panel != Panel.TRACKS) runCatching { rootFocus.requestFocus() }
+        }
+    }
+
+    LaunchedEffect(panel, panelTick, playing) {
+        if (panel == Panel.CONTROLS && playing) {
+            delay(5_000)
+            panel = Panel.NONE
         }
     }
 
@@ -199,23 +350,51 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
     }
 
+    LaunchedEffect(noteTick) {
+        if (note != null) {
+            delay(2_000)
+            note = null
+        }
+    }
+
+    // Channel number typed with the remote's digits.
+    LaunchedEffect(digits) {
+        if (digits.isNotEmpty()) {
+            delay(1_500)
+            val typed = digits
+            digits = ""
+            jumpToNumber(typed)
+        }
+    }
+
+    // The next episode after a countdown.
+    LaunchedEffect(nextIn) {
+        if (nextIn > 0) {
+            delay(1_000)
+            nextIn--
+        } else if (nextIn == 0) {
+            switchTo(index + 1)
+        }
+    }
+
     DisposableEffect(Unit) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
-                    Player.STATE_BUFFERING -> if (status == null) status = "جارٍ التحميل…"
+                    Player.STATE_BUFFERING -> loading = true
                     Player.STATE_READY -> {
+                        loading = false
                         status = null
                         retries = 0
                     }
                     Player.STATE_ENDED -> {
-                        val p = play as? VodPlay
-                        if (p != null) {
-                            p.items.getOrNull(index)?.let { Repo.clearResume(it.key) }
-                            if (index + 1 < p.items.size) switchTo(index + 1) else onExit()
-                        } else {
+                        loading = false
+                        if (live) {
                             // A live stream that ended: open it again.
                             player.prepare()
+                        } else {
+                            items.getOrNull(index)?.let { Repo.clearResume(it.key) }
+                            if (index + 1 < items.size) nextIn = 10 else onExit()
                         }
                     }
                     else -> {}
@@ -225,10 +404,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             override fun onPlayerError(error: PlaybackException) {
                 retries++
                 if (!live && retries > 3) {
+                    loading = false
                     status = "ما قدرنا نشغّل هذا المحتوى. جرّب مرة ثانية بعدين."
                     return
                 }
-                status = "انقطع الاتصال… يعيد المحاولة"
+                status = if (live && retries > 3) "القناة ما تشتغل حالياً… نعيد المحاولة" else "انقطع الاتصال… نعيد المحاولة"
                 val at = player.currentPosition
                 scope.launch {
                     delay(if (retries <= 3) 1_500L else 5_000L)
@@ -246,71 +426,130 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = showList) {
-        showList = false
-        view?.requestFocus()
+    BackHandler(enabled = panel != Panel.NONE || digits.isNotEmpty() || nextIn >= 0) {
+        when {
+            digits.isNotEmpty() -> digits = ""
+            nextIn >= 0 -> {
+                nextIn = -1
+                openPanel(Panel.CONTROLS)
+            }
+            else -> closePanel()
+        }
+    }
+
+    fun liveKey(code: Int, repeat: Int): Boolean {
+        digitOf(code)?.let { d ->
+            digits = (digits + d).take(4)
+            return true
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> switchTo(index - 1)
+            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> switchTo(index + 1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                if (repeat > 0) return true
+                if (digits.isNotEmpty()) {
+                    val typed = digits
+                    digits = ""
+                    jumpToNumber(typed)
+                } else openPanel(Panel.LIST)
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (repeat == 0) openPanel(Panel.LIST)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_INFO, KeyEvent.KEYCODE_GUIDE -> {
+                bannerOn = true
+                banner++
+            }
+            KeyEvent.KEYCODE_LAST_CHANNEL -> if (previous in 0 until count) switchTo(previous)
+            KeyEvent.KEYCODE_MENU -> openPanel(Panel.TRACKS)
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> togglePlay()
+            else -> return false
+        }
+        return true
+    }
+
+    fun vodKey(code: Int, repeat: Int): Boolean {
+        if (nextIn >= 0) {
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+                KeyEvent.KEYCODE_MEDIA_NEXT -> switchTo(index + 1)
+                else -> {
+                    nextIn = -1
+                    openPanel(Panel.CONTROLS)
+                }
+            }
+            return true
+        }
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                if (repeat > 0) return true
+                if (panel == Panel.CONTROLS || !player.isPlaying) togglePlay()
+                openPanel(Panel.CONTROLS)
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                player.play()
+                openPanel(Panel.CONTROLS)
+            }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                player.pause()
+                openPanel(Panel.CONTROLS)
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MEDIA_REWIND -> seekBy(-seekStep(repeat))
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> seekBy(seekStep(repeat))
+            KeyEvent.KEYCODE_DPAD_UP -> if (panel == Panel.CONTROLS) openPanel(Panel.TRACKS) else openPanel(Panel.CONTROLS)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (items.size > 1 && panel == Panel.CONTROLS) openPanel(Panel.LIST) else openPanel(Panel.CONTROLS)
+            KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_CHANNEL_UP -> {
+                if (index + 1 < items.size) switchTo(index + 1) else show("هذي آخر حلقة")
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                if (player.currentPosition > 10_000 || index == 0) {
+                    player.seekTo(0)
+                    show("⏮ من البداية")
+                    openPanel(Panel.CONTROLS)
+                } else switchTo(index - 1)
+            }
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_INFO -> openPanel(Panel.TRACKS)
+            else -> return false
+        }
+        return true
     }
 
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .focusRequester(rootFocus)
+            .onPreviewKeyEvent { e ->
+                // The lists and the settings take the remote themselves.
+                if (panel == Panel.LIST || panel == Panel.TRACKS) return@onPreviewKeyEvent false
+                val n = e.nativeKeyEvent
+                if (n.keyCode == KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent n.keyCode in PLAYER_KEYS || digitOf(n.keyCode) != null
+                if (live) liveKey(n.keyCode, n.repeatCount) else vodKey(n.keyCode, n.repeatCount)
+            }
+            .focusable()
     ) {
         AndroidView(
             factory = { ctx ->
-                RajaPlayerView(ctx).apply {
+                PlayerView(ctx).apply {
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    useController = false
                     this.player = player
                     keepScreenOn = true
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    setShowSubtitleButton(true)
-                    setShowNextButton(false)
-                    setShowPreviousButton(false)
-                    controllerAutoShow = !live
-                    controllerShowTimeoutMs = 4_000
-                    isFocusable = true
-                    isFocusableInTouchMode = true
-                    view = this
-                    requestFocus()
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                    isFocusable = false
+                    isFocusableInTouchMode = false
+                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 }
             },
-            update = { v ->
-                v.onKey = keys@{ e ->
-                    if (e.action != KeyEvent.ACTION_DOWN) return@keys false
-                    if (e.keyCode == KeyEvent.KEYCODE_BACK && v.isControllerFullyVisible) {
-                        v.hideController()
-                        return@keys true
-                    }
-                    if (!live || v.isControllerFullyVisible) return@keys false
-                    when (e.keyCode) {
-                        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> {
-                            switchTo(index - 1)
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
-                            switchTo(index + 1)
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                            showList = true
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_INFO -> {
-                            bannerOn = true
-                            banner++
-                            true
-                        }
-                        KeyEvent.KEYCODE_MENU -> {
-                            // The player's own controls: sound and subtitle tracks.
-                            v.showController()
-                            true
-                        }
-                        else -> false
-                    }
-                }
-            },
+            update = { v -> v.resizeMode = ASPECTS[aspect].first },
             modifier = Modifier.fillMaxSize()
         )
+
+        if (loading && status == null) {
+            CircularProgressIndicator(color = K.Accent, modifier = Modifier
+                .align(Alignment.Center)
+                .size(56.dp))
+        }
 
         status?.let { s ->
             Text(
@@ -325,22 +564,89 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             )
         }
 
-        if (play is LivePlay) {
-            val ch = play.channels[index]
-            if (bannerOn && !showList) LiveBanner(ch, Modifier.align(Alignment.BottomCenter))
-            if (showList) {
+        note?.let { s ->
+            Text(
+                s,
+                style = txt(20, true),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = if (status != null) 90.dp else 30.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xCC000000))
+                    .padding(horizontal = 22.dp, vertical = 10.dp)
+            )
+        }
+
+        if (live) {
+            val ch = channels.getOrNull(index)
+            if (ch != null && bannerOn && panel == Panel.NONE) {
+                LiveBanner(ch, index + 1, count, Modifier.align(Alignment.BottomCenter))
+            }
+            if (digits.isNotEmpty()) {
+                Text(
+                    digits,
+                    style = txt(48, true, K.Accent),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(32.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xE60A0D1F))
+                        .padding(horizontal = 26.dp, vertical = 8.dp)
+                )
+            }
+            if (panel == Panel.LIST) {
                 ChannelList(
-                    play.channels, index,
+                    channels, index,
                     Modifier
                         .align(Alignment.CenterStart)
                         .fillMaxHeight()
-                        .width(460.dp)
+                        .width(480.dp)
                 ) { i ->
-                    showList = false
+                    closePanel()
                     if (i != index) switchTo(i)
-                    view?.requestFocus()
                 }
             }
+        } else {
+            val entry = items.getOrNull(index)
+            if (entry != null && (panel == Panel.CONTROLS || !playing) && nextIn < 0 && panel != Panel.LIST && panel != Panel.TRACKS) {
+                VodControls(
+                    entry.title, position, duration, buffered, playing,
+                    hasList = items.size > 1,
+                    nextTitle = items.getOrNull(index + 1)?.title,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+            if (nextIn >= 0) {
+                items.getOrNull(index + 1)?.let { next ->
+                    NextUp(next.title, nextIn, Modifier.align(Alignment.BottomEnd))
+                }
+            }
+            if (panel == Panel.LIST) {
+                EpisodeList(
+                    items, index,
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .fillMaxHeight()
+                        .width(480.dp)
+                ) { i ->
+                    closePanel()
+                    if (i != index) switchTo(i)
+                }
+            }
+        }
+
+        if (panel == Panel.TRACKS) {
+            TracksPanel(
+                player, live, aspect,
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(420.dp),
+                onAspect = {
+                    aspect = it
+                    show(ASPECTS[it].second)
+                }
+            ) { closePanel() }
         }
     }
 }
@@ -348,7 +654,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
 private val clock = SimpleDateFormat("HH:mm", Locale.US)
 
 @Composable
-private fun LiveBanner(ch: Channel, modifier: Modifier) {
+private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifier) {
     val guide by Repo.guide.collectAsState()
     val (now, next) = remember(guide, ch) { Guide.nowAndNext(Repo.programmes(ch), System.currentTimeMillis()) }
     Row(
@@ -360,42 +666,142 @@ private fun LiveBanner(ch: Channel, modifier: Modifier) {
             .padding(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Logo(ch.logo, 64.dp)
+        Logo(ch.logo, 72.dp)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            Text("${ch.num}  ${ch.name}", style = txt(22, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${ch.num}  ${ch.name}", style = txt(22, true), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("$position / $total   ${clock.format(Date())}", style = txt(15, color = K.Text2))
+            }
             if (now != null) {
+                val span = (now.end - now.start).coerceAtLeast(1L)
+                val done = ((System.currentTimeMillis() - now.start).toFloat() / span).coerceIn(0f, 1f)
                 Text(
                     "الحين: ${now.title}  (${clock.format(Date(now.start))} - ${clock.format(Date(now.end))})",
                     style = txt(16, color = K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
+                Bar(done, 0f, Modifier.padding(vertical = 4.dp))
             }
             if (next != null) {
                 Text("بعده: ${clock.format(Date(next.start))} ${next.title}", style = txt(15, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text("▲▼ تغيير القناة · OK قائمة القنوات · Menu الصوت والترجمة", style = txt(13, color = K.Text3))
+            Text(
+                "▲▼ القنوات · OK أو ◀ القائمة · الأرقام للانتقال لقناة · Menu الصوت والترجمة والصورة",
+                style = txt(13, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
         }
     }
+}
+
+/** A thin progress bar (watched part, and what is loaded ahead). */
+@Composable
+private fun Bar(done: Float, ahead: Float, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0x44FFFFFF))
+    ) {
+        if (ahead > 0f) Box(
+            Modifier
+                .fillMaxWidth(ahead.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(Color(0x66FFFFFF))
+        )
+        Box(
+            Modifier
+                .fillMaxWidth(done.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(K.Accent)
+        )
+    }
+}
+
+@Composable
+private fun VodControls(
+    title: String,
+    position: Long,
+    duration: Long,
+    buffered: Long,
+    playing: Boolean,
+    hasList: Boolean,
+    nextTitle: String?,
+    modifier: Modifier
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+            .padding(horizontal = 40.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(title, style = txt(24, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Bar(
+            if (duration > 0) position.toFloat() / duration else 0f,
+            if (duration > 0) buffered.toFloat() / duration else 0f
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (playing) "▶" else "⏸", style = txt(22, true, K.Accent))
+            Spacer(Modifier.width(12.dp))
+            Text("${time(position)} / ${if (duration > 0) time(duration) else "--:--"}", style = txt(17, true))
+            if (duration > 0) {
+                Spacer(Modifier.width(12.dp))
+                Text("باقي ${time(duration - position)}", style = txt(15, color = K.Text2))
+            }
+            Spacer(Modifier.weight(1f))
+            if (nextTitle != null) Text("التالي: $nextTitle", style = txt(14, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(
+            "OK إيقاف/تشغيل · ◀▶ ترجيع وتقديم (اضغط مطوّل للأسرع) · ▲ الصوت والترجمة والسرعة" +
+                (if (hasList) " · ▼ الحلقات" else ""),
+            style = txt(13, color = K.Text3)
+        )
+    }
+}
+
+@Composable
+private fun NextUp(title: String, seconds: Int, modifier: Modifier) {
+    Column(
+        modifier
+            .padding(36.dp)
+            .width(420.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xF00A0D1F))
+            .padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text("الحلقة التالية خلال $seconds", style = txt(16, color = K.Accent))
+        Text(title, style = txt(20, true), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text("OK شغّلها الآن · رجوع للإلغاء", style = txt(14, color = K.Text2))
+    }
+}
+
+/** Starts focus on the current row of a list shown over the picture. */
+@Composable
+private fun rememberListFocus(): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        repeat(6) {
+            delay(80)
+            runCatching { focus.requestFocus() }
+        }
+    }
+    return focus
 }
 
 @Composable
 private fun ChannelList(channels: List<Channel>, current: Int, modifier: Modifier, onPick: (Int) -> Unit) {
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
-    val focus = remember { FocusRequester() }
+    val focus = rememberListFocus()
     val guide by Repo.guide.collectAsState()
-    LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(80)
-            runCatching { focus.requestFocus() }
-        }
-    }
     LazyColumn(
         modifier.background(Color(0xF00A0D1F)),
         state = state,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        itemsIndexed(channels, key = { _, c -> c.id }) { i, ch ->
+        itemsIndexed(channels, key = { i, c -> "$i:${c.id}" }) { i, ch ->
             val now = remember(guide, ch) { Guide.nowAndNext(Repo.programmes(ch), System.currentTimeMillis()).first }
             Row(
                 Modifier
@@ -406,7 +812,7 @@ private fun ChannelList(channels: List<Channel>, current: Int, modifier: Modifie
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${ch.num}", style = txt(14, color = K.Text3), modifier = Modifier.width(44.dp))
+                Text("${ch.num}", style = txt(14, color = K.Text3), modifier = Modifier.width(48.dp))
                 Logo(ch.logo, 40.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -414,6 +820,138 @@ private fun ChannelList(channels: List<Channel>, current: Int, modifier: Modifie
                     if (now != null) Text(now.title, style = txt(13, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (i == current) Text("●", style = txt(14, true, K.Live))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeList(items: List<VodItem>, current: Int, modifier: Modifier, onPick: (Int) -> Unit) {
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+    val focus = rememberListFocus()
+    LazyColumn(
+        modifier.background(Color(0xF00A0D1F)),
+        state = state,
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        itemsIndexed(items, key = { i, it -> "$i:${it.key}" }) { i, entry ->
+            val saved = remember(entry.key) { Repo.store.resumeOf(entry.key) }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (i == current) Modifier.focusRequester(focus) else Modifier)
+                    .tvClick(RoundedCornerShape(12.dp), lift = false) { onPick(i) }
+                    .background(if (i == current) K.Surface2 else K.Surface)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(entry.title, style = txt(16, i == current), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (i == current) Text("● الحين", style = txt(13, true, K.Live))
+                }
+                if (saved != null && saved.durationMs > 0) {
+                    Bar(saved.positionMs.toFloat() / saved.durationMs, 0f, Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+    }
+}
+
+/** One choice in the settings over the picture. */
+private class Opt(val section: String, val label: String, val selected: Boolean, val action: () -> Unit)
+
+private fun trackName(f: Format, i: Int): String {
+    val lang = f.language?.takeIf { it.isNotBlank() && it != "und" }
+        ?.let { Locale(it).getDisplayLanguage(Locale("ar")).takeIf { s -> s.isNotBlank() } ?: it }
+    val parts = listOfNotNull(f.label?.takeIf { it.isNotBlank() }, lang).distinct()
+    val channels = if (f.channelCount == 6) " (5.1)" else ""
+    return (parts.joinToString(" · ").ifBlank { "مسار ${i + 1}" }) + channels
+}
+
+@Composable
+private fun TracksPanel(
+    player: ExoPlayer,
+    live: Boolean,
+    aspect: Int,
+    modifier: Modifier,
+    onAspect: (Int) -> Unit,
+    onDone: () -> Unit
+) {
+    val focus = rememberListFocus()
+    val opts = remember {
+        val out = ArrayList<Opt>()
+        val groups = player.currentTracks.groups
+        var n = 0
+        groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { g ->
+            for (j in 0 until g.length) {
+                if (!g.isTrackSupported(j)) continue
+                out += Opt("الصوت", trackName(g.getTrackFormat(j), n++), g.isTrackSelected(j)) {
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, j))
+                        .build()
+                }
+            }
+        }
+        val texts = groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        if (texts.isNotEmpty()) {
+            val anyOn = texts.any { it.isSelected }
+            out += Opt("الترجمة", "بدون ترجمة", !anyOn) {
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            }
+            n = 0
+            texts.forEach { g ->
+                for (j in 0 until g.length) {
+                    if (!g.isTrackSupported(j)) continue
+                    out += Opt("الترجمة", trackName(g.getTrackFormat(j), n++), g.isTrackSelected(j)) {
+                        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, j))
+                            .build()
+                    }
+                }
+            }
+        }
+        ASPECTS.forEachIndexed { i, a -> out += Opt("حجم الصورة", a.second, i == aspect) { onAspect(i) } }
+        if (!live) {
+            val speed = player.playbackParameters.speed
+            SPEEDS.forEach { s ->
+                val label = if (s == 1f) "عادية" else "×${if (s % 1f == 0f) s.toInt().toString() else s.toString()}"
+                out += Opt("السرعة", label, s == speed) { player.setPlaybackSpeed(s) }
+            }
+        }
+        out
+    }
+    val first = opts.indexOfFirst { it.selected }.coerceAtLeast(0)
+    LazyColumn(
+        modifier.background(Color(0xF00A0D1F)),
+        contentPadding = PaddingValues(18.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        itemsIndexed(opts) { i, o ->
+            if (i == 0 || opts[i - 1].section != o.section) {
+                Text(o.section, style = txt(15, true, K.Accent), modifier = Modifier.padding(top = if (i == 0) 0.dp else 12.dp, bottom = 4.dp))
+            }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .then(if (i == first) Modifier.focusRequester(focus) else Modifier)
+                    .tvClick(RoundedCornerShape(12.dp), lift = false) {
+                        o.action()
+                        onDone()
+                    }
+                    .background(if (o.selected) K.Surface2 else K.Surface)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(o.label, style = txt(16, o.selected), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (o.selected) Text("✓", style = txt(16, true, K.Accent))
+            }
+        }
+        if (opts.none { it.section == "الصوت" }) {
+            itemsIndexed(listOf(Unit)) { _, _ ->
+                Text("ما فيه مسارات صوت إضافية لهذا البث.", style = txt(13, color = K.Text3), modifier = Modifier.padding(top = 12.dp))
             }
         }
     }
