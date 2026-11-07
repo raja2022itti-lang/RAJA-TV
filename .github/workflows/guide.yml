@@ -1,0 +1,38 @@
+# RAJA TV's light TV guide: every 2 hours, the programme on now and the next few for every channel in
+# the free XMLTV sources (epgshare01: beIN, UAE/MBC, Saudi, Arabic), published as one small file.
+# RAJA Panel serves it to the app at /api/guide.
+name: TV guide
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["panel/guide/**", ".github/workflows/guide.yml"]
+
+concurrency:
+  group: guide
+  cancel-in-progress: true
+
+jobs:
+  guide:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node --test panel/test/guide.test.mjs
+      - run: mkdir -p out && node panel/guide/build.mjs out/guide.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          R=raja2022itti-lang/-Download
+          # Its own pre-release, so the app's download link (latest release) is never this one.
+          if ! gh release view guide -R "$R" > /dev/null 2>&1; then
+            gh release create guide -R "$R" --prerelease --latest=false --title "TV guide (RAJA TV)" --notes "Updated every 2 hours."
+          fi
+          gh release upload guide out/guide.json -R "$R" --clobber
+          echo "::notice::Guide published"

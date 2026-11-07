@@ -15,4 +15,4 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - run: node --test panel/test/panel.test.mjs
+      - run: node --test panel/test/panel.test.mjs panel/test/guide.test.mjs

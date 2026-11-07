@@ -124,15 +124,13 @@ object Repo {
     /** The guide again, when it is older than [maxAgeMs] (or always with 0). */
     suspend fun refreshGuide(maxAgeMs: Long = GUIDE_MAX_AGE) = withContext(Dispatchers.IO) {
         if (maxAgeMs > 0 && System.currentTimeMillis() - store.guideLoadedAt < maxAgeMs && guide.value.isNotEmpty()) return@withContext
-        val url = catalog.value.guideUrl ?: return@withContext
-        val wanted = catalog.value.channels.mapNotNullTo(HashSet()) { it.epgId }
-        if (wanted.isEmpty()) return@withContext
+        val channels = catalog.value.channels
+        if (channels.isEmpty()) return@withContext
         val now = System.currentTimeMillis()
-        val g = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-            val body = r.body ?: throw IOException("Empty guide")
-            Guide.parse(body.byteStream(), wanted, now, now + 8 * HOUR, perChannel = 4)
-        }
+        // First RAJA Panel's light guide (beIN, MBC, Saudi… matched by channel name); else the subscription's own.
+        val g = runCatching { panelGuide(channels, now) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: subscriptionGuide(channels, now)
+            ?: return@withContext
         guide.value = g
         store.guideLoadedAt = now
         try {
@@ -142,7 +140,53 @@ object Repo {
         }
     }
 
-    fun programmes(channel: Channel): List<Programme>? = channel.epgId?.let { guide.value[it.lowercase()] }
+    /** The panel's guide (a few programmes per channel), for this subscription's channels, by [guideKey]. */
+    private fun panelGuide(channels: List<Channel>, now: Long): Map<String, List<Programme>> {
+        val o = http.newCall(Request.Builder().url("${Panel.url}/api/guide").build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            org.json.JSONObject(r.body?.string().orEmpty())
+        }
+        val keys = o.getJSONObject("keys")
+        val lists = o.getJSONArray("p")
+        val out = HashMap<String, List<Programme>>()
+        for (ch in channels) {
+            val k = guideKey(ch)
+            if (k in out) continue
+            val n = keys.optInt(GuideKey.of(ch.name), -1).takeIf { it >= 0 }
+                ?: ch.epgId?.let { keys.optInt(GuideKey.of(it), -1) }?.takeIf { it >= 0 }
+                ?: continue
+            val a = lists.optJSONArray(n) ?: continue
+            val list = (0 until a.length()).mapNotNull { i ->
+                val p = a.optJSONArray(i) ?: return@mapNotNull null
+                Programme(k, p.optLong(0), p.optLong(1), p.optString(2), null)
+            }.filter { it.end > now }
+            if (list.isNotEmpty()) out[k] = list
+        }
+        return out
+    }
+
+    /** The subscription's own XMLTV guide (when it gives one), for channels with a guide id. */
+    private fun subscriptionGuide(channels: List<Channel>, now: Long): Map<String, List<Programme>>? {
+        val url = catalog.value.guideUrl ?: return null
+        val wanted = channels.mapNotNullTo(HashSet()) { it.epgId }
+        if (wanted.isEmpty()) return null
+        val byId = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            val body = r.body ?: throw IOException("Empty guide")
+            Guide.parse(body.byteStream(), wanted, now, now + 8 * HOUR, perChannel = 4)
+        }
+        val out = HashMap<String, List<Programme>>()
+        for (ch in channels) {
+            val list = ch.epgId?.let { byId[it.lowercase()] } ?: continue
+            out[guideKey(ch)] = list
+        }
+        return out
+    }
+
+    /** Where a channel's programmes are kept: its guide id, or its name when it has none. */
+    private fun guideKey(ch: Channel): String = ch.epgId?.lowercase()?.takeIf { it.isNotBlank() } ?: "n:" + GuideKey.of(ch.name)
+
+    fun programmes(channel: Channel): List<Programme>? = guide.value[guideKey(channel)]
 
     suspend fun episodes(show: Show): List<Episode> = withContext(Dispatchers.IO) {
         catalog.value.m3uEpisodes[show.id] ?: xtream()?.episodes(show.id) ?: emptyList()
@@ -212,7 +256,7 @@ object Repo {
 
     private const val HOUR = 60L * 60L * 1000L
     private const val DAY = 24L * HOUR
-    // Only the next few hours are kept, so the guide is fetched again every 3 hours.
-    const val GUIDE_MAX_AGE = 3L * HOUR
+    // Only the next few hours are kept, so the guide is fetched again every 2 hours (it is small).
+    const val GUIDE_MAX_AGE = 2L * HOUR
     const val CATALOG_MAX_AGE = 12L * HOUR
 }

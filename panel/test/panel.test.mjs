@@ -213,6 +213,11 @@ test("public site and short download link", async () => {
   assert.deepEqual(v.body.notes, { ar: ["أ"], en: ["a"] });
   app.latestRelease = async () => ({ tag: "", notes: { ar: [], en: [] } });
   assert.equal((await call(app, "GET", "/api/version")).status, 503);
+  app.fetchGuide = async () => new Response('{"at":1,"keys":{"mbc1":0},"p":[[[1,2,"x"]]]}');
+  const g = await app.fetch(new Request("https://p.example/api/guide"));
+  assert.equal(g.status, 200); assert.equal((await g.json()).keys.mbc1, 0);
+  app.fetchGuide = async () => new Response("no", { status: 404 });
+  assert.equal((await app.fetch(new Request("https://p.example/api/guide"))).status, 503);
   app.fetchApk = async () => new Response("no", { status: 404 });
   assert.equal((await app.fetch(new Request("https://p.example/app.apk"))).status, 502);
   assert.equal((await call(app, "GET", "/admin")).status, 200);

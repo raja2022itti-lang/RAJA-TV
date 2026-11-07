@@ -197,6 +197,7 @@ export class PanelApp {
       if (path === "/api/found" && method === "POST") return await this.appFound(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
       if (path === "/api/version") return await this.version(url);
+      if (path === "/api/guide") return await this.guide();
       if (path.startsWith("/admin/api/")) return await this.admin(request, path.slice("/admin/api/".length), method);
       return fail(404, "not_found", "Not found");
     } catch (e) {
@@ -243,6 +244,22 @@ export class PanelApp {
     const m = tag.match(/(\d+)$/);
     if (!m) return fail(503, "unknown", "No version");
     return json({ ok: true, code: Number(m[1]), name: tag.replace(/^v/, ""), url: url.origin + "/app.apk", notes });
+  }
+
+  /** The light TV guide (now and next for every channel), built every 2 hours by GitHub Actions. */
+  async guide() {
+    const r = await this.fetchGuide();
+    if (!r.ok) return fail(503, "guide", "No guide yet");
+    return new Response(r.body, {
+      headers: { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=600" },
+    });
+  }
+
+  fetchGuide() {
+    return fetch("https://github.com/raja2022itti-lang/-Download/releases/download/guide/guide.json", {
+      redirect: "follow",
+      cf: { cacheTtl: 600, cacheEverything: true },
+    });
   }
 
   /** The newest app version's name ("الإصدار 1.0.13"), or "" when GitHub does not answer. */
