@@ -189,6 +189,29 @@ test("expiry from the server and Downloader code", async () => {
   assert.equal(r.status, 200);
 });
 
+test("public site and short download link", async () => {
+  cookie = "";
+  const app = newApp();
+  app.latestVersion = async () => "الإصدار 1.0.13";
+  app.fetchApk = async () => new Response(new Uint8Array([80, 75, 3, 4]), { headers: { "content-length": "4" } });
+  let r = await call(app, "GET", "/");
+  assert.equal(r.status, 200);
+  assert.ok(r.body.includes("1150841")); assert.ok(r.body.includes("الإصدار 1.0.13"));
+  assert.ok(!r.body.includes("{{")); assert.ok(!r.body.includes("raja2022itti"));
+  const apk = await app.fetch(new Request("https://p.example/app.apk"));
+  assert.equal(apk.status, 200);
+  assert.equal(apk.headers.get("content-type"), "application/vnd.android.package-archive");
+  assert.match(apk.headers.get("content-disposition"), /RAJA-TV\.apk/);
+  assert.equal((await apk.arrayBuffer()).byteLength, 4);
+  const ic = await app.fetch(new Request("https://p.example/icon.png"));
+  assert.equal(ic.headers.get("content-type"), "image/png");
+  const b = new Uint8Array(await ic.arrayBuffer());
+  assert.deepEqual([...b.slice(1, 4)], [80, 78, 71]); // PNG
+  app.fetchApk = async () => new Response("no", { status: 404 });
+  assert.equal((await app.fetch(new Request("https://p.example/app.apk"))).status, 502);
+  assert.equal((await call(app, "GET", "/admin")).status, 200);
+});
+
 test("rate limit", async () => {
   cookie = "";
   const app = newApp();

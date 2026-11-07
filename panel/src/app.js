@@ -9,6 +9,7 @@
 // It runs on the panel's Durable Object (SQLite) on Cloudflare, and on node:sqlite in the tests.
 
 import { PAGE } from "./page.js";
+import { SITE, ICON_PNG_B64 } from "./site.js";
 
 export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
 /** The Downloader app's short code for the download link (changeable in the panel's settings). */
@@ -179,8 +180,10 @@ export class PanelApp {
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const method = request.method;
     try {
-      if (path === "/" || path === "/admin") {
-        if (path === "/") return Response.redirect(url.origin + "/admin", 302);
+      if (path === "/") return await this.site();
+      if (path === "/app.apk" || path === "/apk" || path === "/download" || path === "/d") return await this.apk(url, method);
+      if (path === "/icon.png" || path === "/favicon.ico") return this.icon();
+      if (path === "/admin") {
         return new Response(PAGE, {
           headers: {
             "content-type": "text/html; charset=utf-8",
@@ -198,6 +201,59 @@ export class PanelApp {
     } catch (e) {
       return fail(500, "server_error", String(e && e.message || e));
     }
+  }
+
+  // ------------------------------------------------------------ the public site
+
+  /** The newest app version's name ("الإصدار 1.0.13"), or "" when GitHub does not answer. */
+  async latestVersion() {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 3000);
+      const r = await fetch("https://api.github.com/repos/raja2022itti-lang/-Download/releases/latest", {
+        signal: ctl.signal,
+        headers: { "user-agent": "RAJA-TV-site", accept: "application/vnd.github+json" },
+        cf: { cacheTtl: 900, cacheEverything: true },
+      });
+      clearTimeout(t);
+      const tag = (await r.json()).tag_name || "";
+      return tag ? "الإصدار " + tag.replace(/^v/, "") : "";
+    } catch {
+      return "";
+    }
+  }
+
+  async site() {
+    const code = this.meta("downloader_code");
+    const version = await this.latestVersion();
+    const html = SITE.replaceAll("{{CODE}}", code == null ? DOWNLOADER_CODE : code)
+      .replaceAll("{{VERSION}}", version || "أحدث إصدار");
+    return new Response(html, {
+      headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" },
+    });
+  }
+
+  icon() {
+    const bytes = Uint8Array.from(atob(ICON_PNG_B64), (c) => c.charCodeAt(0));
+    return new Response(bytes, { headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" } });
+  }
+
+  /** The app itself, served from this address (the GitHub link and account stay out of sight). */
+  async apk(url, method) {
+    const r = await this.fetchApk();
+    if (!r.ok) return fail(502, "apk", "ما قدرنا نجيب التطبيق الحين. جرّب بعد شوي.");
+    const headers = {
+      "content-type": "application/vnd.android.package-archive",
+      "content-disposition": 'attachment; filename="RAJA-TV.apk"',
+      "cache-control": "public, max-age=300",
+    };
+    const len = r.headers.get("content-length");
+    if (len) headers["content-length"] = len;
+    return new Response(method === "HEAD" ? null : r.body, { headers });
+  }
+
+  fetchApk() {
+    return fetch(DOWNLOAD_URL, { redirect: "follow", cf: { cacheTtl: 300, cacheEverything: true } });
   }
 
   async body(request) {
