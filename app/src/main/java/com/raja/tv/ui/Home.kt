@@ -51,7 +51,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.raja.tv.BuildConfig
 import com.raja.tv.R
+import com.raja.tv.data.Account
 import com.raja.tv.data.AccountInfo
+import com.raja.tv.data.Store
 import com.raja.tv.data.Channel
 import com.raja.tv.data.Movie
 import com.raja.tv.data.Repo
@@ -424,6 +426,10 @@ fun SettingsScreen() {
     var openLast by remember { mutableStateOf(Repo.store.openLastChannel) }
     var showAdult by remember { mutableStateOf(Repo.store.showAdult) }
     var note by remember { mutableStateOf<String?>(null) }
+    var saved by remember { mutableStateOf(Repo.store.accounts) }
+    var deleting by remember { mutableStateOf<Account?>(null) }
+    var switching by remember { mutableStateOf(false) }
+    var userNote by remember { mutableStateOf<String?>(null) }
     val dateFormat = remember(Lang.code) { DateFormat.getDateInstance(DateFormat.LONG, Lang.locale) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -462,6 +468,80 @@ fun SettingsScreen() {
                 showAdult = !showAdult
                 Repo.store.showAdult = showAdult
             }
+
+            // The users kept on this TV: switch, delete, or add one.
+            Text(S.Users.t, style = txt(17, true, K.Accent), modifier = Modifier.padding(top = 6.dp))
+            Text(S.UsersHint.t, style = txt(13, color = K.Text3))
+            saved.forEach { a ->
+                val current = account != null && Store.sameUser(a, account)
+                val confirm = deleting?.let { Store.sameUser(it, a) } == true
+                Row(
+                    Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .tvClick(RoundedCornerShape(14.dp), lift = false) {
+                                if (!current && !switching) {
+                                    switching = true
+                                    userNote = null
+                                    scope.launch {
+                                        try {
+                                            signInWith(a)
+                                            nav.reset(Screen.Splash)
+                                        } catch (e: Exception) {
+                                            userNote = signInError(e)
+                                        } finally {
+                                            switching = false
+                                        }
+                                    }
+                                }
+                            }
+                            .background(if (current) K.Surface2 else K.Surface)
+                            .border(1.5.dp, K.Accent.copy(alpha = if (current) 0.9f else 0.3f), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppIcon(R.drawable.ic_account, K.Accent, 22.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            if (a.kind == Account.M3U) "M3U" else a.user,
+                            style = txt(17, true),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (current) {
+                            Text(
+                                S.CurrentUser.t,
+                                style = txt(13, true, K.OnAccent),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(K.Accent)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Btn(if (confirm) S.ConfirmDelete.t else S.DeleteUser.t, primary = confirm) {
+                        if (confirm) {
+                            Repo.store.forgetAccount(a)
+                            saved = Repo.store.accounts
+                            deleting = null
+                            if (current) {
+                                Repo.signOut()
+                                nav.reset(Screen.Login)
+                            }
+                        } else deleting = a
+                    }
+                }
+            }
+            if (switching) Text(S.SigningIn.t, style = txt(15, true, K.Accent))
+            userNote?.let { Text(it, style = txt(15, true, K.Live)) }
+            Btn(S.AddUser.t, primary = true) { nav.go(Screen.AddUser) }
 
             Text(S.Account.t, style = txt(17, true, K.Accent), modifier = Modifier.padding(top = 6.dp))
             Column(
@@ -512,10 +592,6 @@ fun SettingsScreen() {
                             S.GuideFailed.f(e.message ?: S.Error.t)
                         }
                     }
-                }
-                Btn(S.ChangeSubscription.t) {
-                    Repo.signOut()
-                    nav.reset(Screen.Login)
                 }
             }
             Text(S.Disclaimer.t, style = txt(13, color = K.Text3))

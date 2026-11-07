@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Series -> SeriesScreen(home)
                         Screen.Settings -> SettingsScreen()
                         Screen.Search -> SearchScreen(home)
+                        Screen.AddUser -> LoginScreen(adding = true) { nav.reset(Screen.Splash) }
                         is Screen.MovieDetail -> MovieScreen(s.movie)
                         is Screen.ShowDetail -> ShowScreen(s.show)
                         // The video itself keeps the usual left-to-right timeline in both languages.

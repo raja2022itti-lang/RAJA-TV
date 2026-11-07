@@ -38,7 +38,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raja.tv.R
 import com.raja.tv.data.Account
@@ -46,7 +45,6 @@ import com.raja.tv.data.Panel
 import com.raja.tv.data.PanelDenied
 import com.raja.tv.data.PanelTemporary
 import com.raja.tv.data.Repo
-import com.raja.tv.data.Store
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -60,57 +58,60 @@ fun panelMessage(code: String, fallback: String?): String = when (code) {
 }
 
 /**
+ * Signs in a user: through the panel for RAJA accounts (it gives the current server); an older user
+ * kept on this TV with its own server signs in as before. Throws [PanelDenied] and others.
+ */
+suspend fun signInWith(a: Account) {
+    val account = if (a.panel || a.kind != Account.M3U && a.server.isBlank()) Panel.login(a.user, a.pass) else a
+    Repo.verify(account)
+    Repo.signIn(account)
+}
+
+/** The reason a sign-in failed, in the viewer's language. */
+fun signInError(e: Exception): String = when (e) {
+    is PanelDenied -> panelMessage(e.code, e.message)
+    is PanelTemporary -> panelMessage(e.code, e.message)
+    else -> S.ErrSignIn.f(e.message ?: S.Error.t)
+}
+
+/**
  * Signing in with the RAJA account: username and password only (the panel knows the server).
- * Users signed in before are kept: one press signs in again; each can be deleted; new ones added.
+ * [adding]: a further user, opened from the settings (the users already kept stay).
  */
 @Composable
-fun LoginScreen(onDone: () -> Unit) {
+fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
-    var saved by remember { mutableStateOf(Repo.store.accounts) }
-    var adding by remember { mutableStateOf(saved.isEmpty()) }
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var showPass by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var deleting by remember { mutableStateOf<Account?>(null) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(adding) {
+    LaunchedEffect(Unit) {
         repeat(5) {
             delay(120)
             runCatching { first.requestFocus() }
         }
     }
 
-    /** Signs in through the panel (an old non-panel user on this TV signs in as before). */
-    fun signIn(a: Account) {
-        if (busy) return
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                val account = if (a.panel || a.kind != Account.M3U && a.server.isBlank()) Panel.login(a.user, a.pass) else a
-                Repo.verify(account)
-                Repo.signIn(account)
-                onDone()
-            } catch (e: PanelDenied) {
-                error = panelMessage(e.code, e.message)
-            } catch (e: PanelTemporary) {
-                error = panelMessage(e.code, e.message)
-            } catch (e: Exception) {
-                error = S.ErrSignIn.f(e.message ?: S.Error.t)
-            } finally {
-                busy = false
-            }
-        }
-    }
-
     fun submit() {
+        if (busy) return
         if (user.isBlank() || pass.isBlank()) {
             error = S.NeedUserPass.t
             return
         }
-        signIn(Account(Account.XTREAM, user = user.trim(), pass = pass.trim(), panel = true))
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                signInWith(Account(Account.XTREAM, user = user.trim(), pass = pass.trim(), panel = true))
+                onDone()
+            } catch (e: Exception) {
+                error = signInError(e)
+            } finally {
+                busy = false
+            }
+        }
     }
 
     Row(
@@ -127,76 +128,27 @@ fun LoginScreen(onDone: () -> Unit) {
                 .padding(horizontal = 48.dp, vertical = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Btn(S.OtherLanguage.t) { Lang.set(if (Lang.en) "ar" else "en") }
-            }
             if (!adding) {
-                // The users kept on this TV.
-                Text(S.SavedUsers.t, style = txt(20, true, K.Accent))
-                Text(S.ChooseUser.t, style = txt(15, color = K.Text2))
-                saved.forEachIndexed { i, a ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(
-                            Modifier
-                                .weight(1f)
-                                .then(if (i == 0) Modifier.focusRequester(first) else Modifier)
-                                .tvClick(RoundedCornerShape(14.dp), lift = false) { signIn(a) }
-                                .background(Color(0xFF111112))
-                                .border(1.5.dp, K.Accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            AppIcon(R.drawable.ic_account, K.Accent, 24.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                if (a.kind == Account.M3U) "M3U" else a.user,
-                                style = txt(18, true),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        val confirm = deleting?.let { Store.sameUser(it, a) } == true
-                        Btn(if (confirm) S.ConfirmDelete.t else S.DeleteUser.t, primary = confirm) {
-                            if (confirm) {
-                                Repo.store.forgetAccount(a)
-                                saved = Repo.store.accounts
-                                deleting = null
-                                if (saved.isEmpty()) adding = true
-                            } else deleting = a
-                        }
-                    }
-                }
-                Btn(S.AddUser.t, primary = true) {
-                    user = ""
-                    pass = ""
-                    error = null
-                    deleting = null
-                    adding = true
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Btn(S.OtherLanguage.t) { Lang.set(if (Lang.en) "ar" else "en") }
                 }
             } else {
-                Text(S.LoginHint.t, style = txt(16, color = K.Text2))
-                Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
-                PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
-                ShowPasswordBox(showPass) { showPass = !showPass }
-                Text(
-                    if (busy) S.SigningIn.t else S.SignIn.t,
-                    style = txt(22, true, K.OnAccent),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .tvClick(RoundedCornerShape(16.dp), onClick = { submit() })
-                        .background(K.Accent)
-                        .padding(vertical = 14.dp)
-                )
-                if (saved.isNotEmpty()) {
-                    Btn(S.BackToUsers.t) {
-                        error = null
-                        adding = false
-                    }
-                }
+                Text(S.AddUserTitle.t, style = txt(22, true, K.Accent))
             }
-            if (busy && !adding) Text(S.SigningIn.t, style = txt(15, true, K.Accent))
+            Text(S.LoginHint.t, style = txt(16, color = K.Text2))
+            Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
+            PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
+            ShowPasswordBox(showPass) { showPass = !showPass }
+            Text(
+                if (busy) S.SigningIn.t else S.SignIn.t,
+                style = txt(22, true, K.OnAccent),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvClick(RoundedCornerShape(16.dp), onClick = { submit() })
+                    .background(K.Accent)
+                    .padding(vertical = 14.dp)
+            )
             error?.let {
                 Text(
                     it,
