@@ -21,8 +21,11 @@ object Guide {
         return if (first == 0x1f && second == 0x8b) GZIPInputStream(b, 65536) else b
     }
 
-    /** Programmes per channel id (tvg-id / epg_channel_id), between [from] and [to] (ms), sorted. */
-    fun parse(input: InputStream, wanted: Set<String>, from: Long, to: Long): Map<String, List<Programme>> {
+    /**
+     * Programmes per channel id (tvg-id / epg_channel_id), between [from] and [to] (ms), sorted, at most
+     * [perChannel] each (the screens show what is on now and what comes next: little is kept).
+     */
+    fun parse(input: InputStream, wanted: Set<String>, from: Long, to: Long, perChannel: Int = Int.MAX_VALUE): Map<String, List<Programme>> {
         val out = HashMap<String, MutableList<Programme>>()
         val wantedLower = wanted.mapTo(HashSet()) { it.lowercase() }
         val parser = Xml.newPullParser()
@@ -48,7 +51,6 @@ object Guide {
                         desc = null
                     }
                     "title" -> if (inProgramme && title == null) title = parser.nextText()
-                    "desc" -> if (inProgramme && desc == null) desc = parser.nextText()
                 }
                 XmlPullParser.END_TAG -> if (parser.name == "programme") {
                     val ch = channel
@@ -61,7 +63,7 @@ object Guide {
             }
             event = parser.next()
         }
-        return out.mapValues { (_, list) -> list.sortedBy { it.start } }
+        return out.mapValues { (_, list) -> list.sortedBy { it.start }.take(perChannel) }
     }
 
     /** "20241107180000 +0300" → ms since 1970; 0 when it cannot be read. */

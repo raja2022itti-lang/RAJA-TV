@@ -208,6 +208,11 @@ export class PanelApp {
 
   /** The newest app version's tag ("v1.0.23"), or "" when GitHub does not answer. */
   async latestTag() {
+    return (await this.latestRelease()).tag;
+  }
+
+  /** The newest release: its tag and what it fixes ({ ar: [...], en: [...] }), from GitHub. */
+  async latestRelease() {
     try {
       const ctl = new AbortController();
       const t = setTimeout(() => ctl.abort(), 3000);
@@ -217,18 +222,27 @@ export class PanelApp {
         cf: { cacheTtl: 300, cacheEverything: true },
       });
       clearTimeout(t);
-      return (await r.json()).tag_name || "";
+      const rel = await r.json();
+      let notes = { ar: [], en: [] };
+      const m = String(rel.body || "").match(/<!--notes:([\s\S]*?)-->/);
+      if (m) {
+        try {
+          const n = JSON.parse(m[1]);
+          notes = { ar: Array.isArray(n.ar) ? n.ar.map(String) : [], en: Array.isArray(n.en) ? n.en.map(String) : [] };
+        } catch {}
+      }
+      return { tag: rel.tag_name || "", notes };
     } catch {
-      return "";
+      return { tag: "", notes: { ar: [], en: [] } };
     }
   }
 
   /** For the app's own update button: the newest version's number and where to get it. */
   async version(url) {
-    const tag = await this.latestTag();
+    const { tag, notes } = await this.latestRelease();
     const m = tag.match(/(\d+)$/);
     if (!m) return fail(503, "unknown", "No version");
-    return json({ ok: true, code: Number(m[1]), name: tag.replace(/^v/, ""), url: url.origin + "/app.apk" });
+    return json({ ok: true, code: Number(m[1]), name: tag.replace(/^v/, ""), url: url.origin + "/app.apk", notes });
   }
 
   /** The newest app version's name ("الإصدار 1.0.13"), or "" when GitHub does not answer. */

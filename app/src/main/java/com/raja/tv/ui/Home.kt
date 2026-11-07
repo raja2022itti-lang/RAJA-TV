@@ -206,6 +206,20 @@ fun HomeScreen(state: HomeState) {
                         .background(K.Accent)
                         .padding(vertical = 10.dp)
                 )
+                val notes = notesOf(v)
+                if (notes.isNotEmpty()) {
+                    // What the update fixes, so the customer knows why to press it.
+                    Text(
+                        S.WhatsNew.t + "  " + notes.take(3).joinToString("  ·  "),
+                        style = txt(13, color = K.Text2),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    )
+                }
             }
             Row(
                 Modifier
@@ -632,6 +646,13 @@ fun SettingsScreen() {
                 }
             }
             Text(S.Disclaimer.t, style = txt(13, color = K.Text3))
+            Updater.available.collectAsState().value?.let { v ->
+                val notes = notesOf(v)
+                if (notes.isNotEmpty()) {
+                    Text(S.WhatsNew.t, style = txt(15, true, K.Accent))
+                    notes.forEach { Text("•  $it", style = txt(14, color = K.Text2)) }
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(S.VersionLabel.f(BuildConfig.VERSION_NAME), style = txt(14, color = K.Text2))
                 val update by Updater.available.collectAsState()

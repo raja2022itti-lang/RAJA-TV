@@ -86,6 +86,7 @@ enum class S(val ar: String, val en: String) {
     UpdateDownloading("جارٍ تنزيل التحديث… %d٪", "Downloading the update… %d%%"),
     UpdateAllow("فعّل «السماح» لـ RAJA TV في الشاشة اللي انفتحت، ثم ارجع واضغط التحديث مرة ثانية.", "Allow RAJA TV on the screen that opened, then come back and press update again."),
     UpdateFailed("ما قدرنا ننزّل التحديث: %s", "Couldn't download the update: %s"),
+    WhatsNew("وش الجديد في التحديث:", "What's new in this update:"),
     UpToDate("التطبيق على آخر إصدار.", "The app is up to date."),
     CheckUpdate("التحقق من التحديث", "Check for updates"),
 
@@ -131,6 +132,9 @@ enum class S(val ar: String, val en: String) {
     NoChannels("ما فيه قنوات هنا.", "No channels here."),
     Guide("دليل البرامج", "TV guide"),
     LiveNow("مباشر الآن", "Live now"),
+    LeftMin("باقي %d د", "%d min left"),
+    LeftHourMin("باقي %d س %d د", "%d h %d min left"),
+    NextUp("التالي", "Next"),
     NoGuideChannel("لا يتوفر دليل برامج لهذه القناة.", "No TV guide for this channel."),
     NoGuideAtAll("دليل البرامج غير متوفر حالياً من اشتراكك.", "The TV guide isn't available from your subscription right now."),
     FullScreen("⛶ عرض كامل", "⛶ Full screen"),
@@ -216,7 +220,7 @@ enum class S(val ar: String, val en: String) {
     CantPlay("ما قدرنا نشغّل هذا المحتوى. جرّب مرة ثانية بعدين.", "Couldn't play this. Try again later."),
     ChannelDown("القناة ما تشتغل حالياً… نعيد المحاولة", "The channel isn't working right now… retrying"),
     Reconnecting("انقطع الاتصال… نعيد المحاولة", "Connection lost… retrying"),
-    NowShowing("الحين: %s  (%s - %s)", "Now: %s  (%s - %s)"),
+    NowShowing("الحين: %s  ·  %s", "Now: %s  ·  %s"),
     NextShowing("بعده: %s %s", "Next: %s %s"),
     LiveHints("▲▼ القنوات · OK أو ◀ القائمة · الأرقام للانتقال لقناة · Menu الصوت والترجمة والصورة", "▲▼ channels · OK or ◀ list · digits jump to a channel · Menu audio, subtitles, picture"),
     VodHints("OK إيقاف/تشغيل · ◀▶ ترجيع وتقديم (اضغط مطوّل للأسرع) · ▲ الصوت والترجمة والسرعة", "OK pause/play · ◀▶ rewind/forward (hold for faster) · ▲ audio, subtitles, speed"),
@@ -242,6 +246,15 @@ enum class S(val ar: String, val en: String) {
     val t: String get() = if (Lang.en) en else ar
 
     fun f(vararg args: Any?): String = String.format(Lang.locale, t, *args)
+}
+
+/** What an update fixes, in the viewer's language (Arabic when there is no English). */
+fun notesOf(v: com.raja.tv.data.Updater.Version): List<String> = if (Lang.en && v.notesEn.isNotEmpty()) v.notesEn else v.notesAr
+
+/** «باقي 25 د» / «باقي 1 س 10 د» until [end]. */
+fun leftText(end: Long, now: Long): String {
+    val min = ((end - now + 59_999L) / 60_000L).coerceAtLeast(1L).toInt()
+    return if (min >= 60) S.LeftHourMin.f(min / 60, min % 60) else S.LeftMin.f(min)
 }
 
 /** A category name from the subscription, with the app's own placeholder name translated. */

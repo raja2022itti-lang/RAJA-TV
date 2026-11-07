@@ -213,7 +213,7 @@ private fun BrowseChannels(state: HomeState, items: List<CatItem>, channels: Lis
                 ) {
                     itemsIndexed(channels, key = { i, c -> "$i:${c.id}" }) { i, ch ->
                         val on = remember(guide, ch, now) { Guide.nowAndNext(Repo.programmes(ch), now).first }
-                        ChannelRow(ch, on?.title, playing = false) {
+                        ChannelRow(ch, on?.let { "${it.title}  ·  ${leftText(it.end, now)}" }, playing = false) {
                             state.liveIndex = i
                             state.liveOpen = true
                         }
@@ -442,7 +442,8 @@ private fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, m
 private fun EpgPanel(ch: Channel?, modifier: Modifier) {
     val guide by Repo.guide.collectAsState()
     val now = rememberNow()
-    val list = remember(ch, guide, now) { ch?.let { Repo.programmes(it) }.orEmpty().filter { it.end > now }.take(3) }
+    // Only what is on now (with the time left) and what comes next.
+    val (current, next) = remember(ch, guide, now) { Guide.nowAndNext(ch?.let { Repo.programmes(it) }, now) }
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
@@ -458,26 +459,27 @@ private fun EpgPanel(ch: Channel?, modifier: Modifier) {
         }
         when {
             guide.isEmpty() -> Text(S.NoGuideAtAll.t, style = txt(14, color = K.Text2))
-            list.isEmpty() -> Text(S.NoGuideChannel.t, style = txt(14, color = K.Text2))
-            else -> list.forEach { p -> EpgLine(p, p.start <= now && now < p.end) }
+            current == null && next == null -> Text(S.NoGuideChannel.t, style = txt(14, color = K.Text2))
+            else -> {
+                current?.let { EpgNow(it, now) }
+                next?.let { EpgNext(it) }
+            }
         }
     }
 }
 
+/** What is on now: its title, the time left, and how far it has gone. */
 @Composable
-private fun EpgLine(p: Programme, live: Boolean) {
-    Row(
+private fun EpgNow(p: Programme, now: Long) {
+    val done = ((now - p.start).toFloat() / (p.end - p.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+    Column(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(if (live) K.Accent else K.Surface2)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(K.Accent)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
     ) {
-        val c = if (live) K.OnAccent else K.Text
-        Text("${hm.format(Date(p.start))} - ${hm.format(Date(p.end))}", style = txt(13, true, c), modifier = Modifier.width(110.dp))
-        Text(p.title, style = txt(14, live, c), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (live) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 S.LiveNow.t,
                 style = txt(11, true, Color.White),
@@ -486,7 +488,43 @@ private fun EpgLine(p: Programme, live: Boolean) {
                     .background(Color(0xFFD7263D))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             )
+            Spacer(Modifier.width(8.dp))
+            Text(p.title, style = txt(15, true, K.OnAccent), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(leftText(p.end, now), style = txt(13, true, K.OnAccent))
         }
+        Box(
+            Modifier
+                .padding(top = 5.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(2.dp))
+                .background(K.OnAccent.copy(alpha = 0.2f))
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(done)
+                    .padding(vertical = 2.dp)
+                    .background(K.OnAccent)
+            )
+        }
+    }
+}
+
+/** What comes next: its time and title. */
+@Composable
+private fun EpgNext(p: Programme) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(K.Surface2)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(S.NextUp.t, style = txt(12, true, K.Accent))
+        Spacer(Modifier.width(8.dp))
+        Text(hm.format(Date(p.start)), style = txt(13, true, K.Text2))
+        Spacer(Modifier.width(8.dp))
+        Text(p.title, style = txt(14), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 

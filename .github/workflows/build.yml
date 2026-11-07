@@ -106,7 +106,13 @@ jobs:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
           TAG="v1.0.${GITHUB_RUN_NUMBER}"
-          NOTES="$(git log -1 --pretty=%s)"
+          # What the update fixes, for the customers (release-notes.json, Arabic and English):
+          # readable on the release page, and read by the app through RAJA Panel.
+          if [ -f release-notes.json ]; then
+            NOTES="$(jq -r '.ar[] | "- " + .' release-notes.json)"$'\n\n'"<!--notes:$(jq -c . release-notes.json)-->"
+          else
+            NOTES="$(git log -1 --pretty=%s)"
+          fi
           # Private code stays here; the APK is published to the public download repo
           # (needs the RELEASE_TOKEN secret). Without it, the release stays in this repo.
           if [ -n "$RELEASE_TOKEN" ]; then

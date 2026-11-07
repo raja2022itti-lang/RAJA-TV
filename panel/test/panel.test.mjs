@@ -207,10 +207,11 @@ test("public site and short download link", async () => {
   assert.equal(ic.headers.get("content-type"), "image/png");
   const b = new Uint8Array(await ic.arrayBuffer());
   assert.deepEqual([...b.slice(1, 4)], [80, 78, 71]); // PNG
-  app.latestTag = async () => "v1.0.23";
+  app.latestRelease = async () => ({ tag: "v1.0.23", notes: { ar: ["أ"], en: ["a"] } });
   const v = await call(app, "GET", "/api/version");
   assert.deepEqual([v.body.code, v.body.name, v.body.url], [23, "1.0.23", "https://p.example/app.apk"]);
-  app.latestTag = async () => "";
+  assert.deepEqual(v.body.notes, { ar: ["أ"], en: ["a"] });
+  app.latestRelease = async () => ({ tag: "", notes: { ar: [], en: [] } });
   assert.equal((await call(app, "GET", "/api/version")).status, 503);
   app.fetchApk = async () => new Response("no", { status: 404 });
   assert.equal((await app.fetch(new Request("https://p.example/app.apk"))).status, 502);

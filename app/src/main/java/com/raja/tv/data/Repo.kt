@@ -131,7 +131,7 @@ object Repo {
         val g = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val body = r.body ?: throw IOException("Empty guide")
-            Guide.parse(body.byteStream(), wanted, now - 6 * HOUR, now + 2 * DAY)
+            Guide.parse(body.byteStream(), wanted, now, now + 8 * HOUR, perChannel = 4)
         }
         guide.value = g
         store.guideLoadedAt = now
@@ -212,6 +212,7 @@ object Repo {
 
     private const val HOUR = 60L * 60L * 1000L
     private const val DAY = 24L * HOUR
-    const val GUIDE_MAX_AGE = 12L * HOUR
+    // Only the next few hours are kept, so the guide is fetched again every 3 hours.
+    const val GUIDE_MAX_AGE = 3L * HOUR
     const val CATALOG_MAX_AGE = 12L * HOUR
 }

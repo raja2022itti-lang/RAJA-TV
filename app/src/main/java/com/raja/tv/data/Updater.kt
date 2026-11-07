@@ -21,7 +21,8 @@ import java.io.IOException
  * (signed with the same key, it installs over this one and keeps everything).
  */
 object Updater {
-    class Version(val code: Int, val name: String, val url: String)
+    /** [notesAr] / [notesEn]: what the update fixes, for the customer. */
+    class Version(val code: Int, val name: String, val url: String, val notesAr: List<String> = emptyList(), val notesEn: List<String> = emptyList())
 
     /** A newer version than this one, once found. */
     val available = MutableStateFlow<Version?>(null)
@@ -40,7 +41,12 @@ object Updater {
         Repo.http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val o = JSONObject(r.body?.string().orEmpty())
-            val v = Version(o.getInt("code"), o.optString("name"), o.optString("url").ifBlank { "${Panel.url}/app.apk" })
+            val notes = o.optJSONObject("notes")
+            fun list(key: String) = notes?.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }.orEmpty()
+            val v = Version(
+                o.getInt("code"), o.optString("name"), o.optString("url").ifBlank { "${Panel.url}/app.apk" },
+                list("ar"), list("en")
+            )
             available.value = if (v.code > BuildConfig.VERSION_CODE) v else null
             available.value
         }

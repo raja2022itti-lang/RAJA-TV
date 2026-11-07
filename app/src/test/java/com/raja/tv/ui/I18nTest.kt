@@ -87,6 +87,17 @@ class I18nTest {
     }
 
     @Test
+    fun timeLeftOfTheProgrammeOnNow() {
+        Lang.set("ar")
+        val now = 1_000_000L
+        assertEquals("باقي 25 د", leftText(now + 25 * 60_000L, now))
+        assertEquals("باقي 1 س 25 د", leftText(now + 85 * 60_000L, now))
+        assertEquals("باقي 1 د", leftText(now + 10_000L, now))
+        Lang.set("en")
+        assertEquals("25 min left", leftText(now + 25 * 60_000L - 30_000L, now))
+    }
+
+    @Test
     fun localeIsKnown() {
         Lang.set("en")
         assertEquals(Locale.ENGLISH, Lang.locale)

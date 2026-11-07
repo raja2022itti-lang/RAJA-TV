@@ -764,7 +764,7 @@ private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifie
                 val span = (now.end - now.start).coerceAtLeast(1L)
                 val done = ((System.currentTimeMillis() - now.start).toFloat() / span).coerceIn(0f, 1f)
                 Text(
-                    S.NowShowing.f(now.title, clock.format(Date(now.start)), clock.format(Date(now.end))),
+                    S.NowShowing.f(now.title, com.raja.tv.ui.leftText(now.end, System.currentTimeMillis())),
                     style = txt(16, color = K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
                 Bar(done, 0f, Modifier.padding(vertical = 4.dp))
