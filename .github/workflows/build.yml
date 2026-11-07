@@ -88,6 +88,10 @@ jobs:
             REPO="$GITHUB_REPOSITORY"
             echo "::warning::No RELEASE_TOKEN secret: APK published to this private repo only."
           fi
-          gh release create "$TAG" RAJA-TV.apk --repo "$REPO" \
-            --title "RAJA TV 1.0.${GITHUB_RUN_NUMBER}" --notes "$NOTES" --latest
+          if ! gh release create "$TAG" RAJA-TV.apk --repo "$REPO" \
+            --title "RAJA TV 1.0.${GITHUB_RUN_NUMBER}" --notes "$NOTES" --latest > rel.log 2>&1; then
+            cat rel.log
+            while IFS= read -r l; do echo "::error::release: $l"; done < rel.log
+            exit 1
+          fi
           echo "::notice::Published $TAG to $REPO"
