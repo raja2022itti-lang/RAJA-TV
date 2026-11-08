@@ -97,7 +97,7 @@ fun ListTools(sort: Sort, onSort: (Sort) -> Unit, query: String, onQuery: (Strin
             Chip(S.SortOld.t, sort == Sort.OLD) { onSort(if (sort == Sort.OLD) Sort.SOURCE else Sort.OLD) }
         }
         Chip("A → Z", sort == Sort.AZ) { onSort(if (sort == Sort.AZ) Sort.SOURCE else Sort.AZ) }
-        Chip("أ → ي", sort == Sort.ARABIC) { onSort(if (sort == Sort.ARABIC) Sort.SOURCE else Sort.ARABIC) }
+        Chip("أ ← ي", sort == Sort.ARABIC) { onSort(if (sort == Sort.ARABIC) Sort.SOURCE else Sort.ARABIC) }
     }
 }
 
