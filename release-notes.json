@@ -1,10 +1,4 @@
 {
-  "ar": [
-    "حركة أنعم في المباريات: الشاشة تضبط نفسها على سرعة القناة تلقائيًا (قد تغمق ثانية عند أول تشغيل).",
-    "الصورة تبدأ بأعلى جودة متاحة بدل ما تبدأ ضعيفة وتتحسن."
-  ],
-  "en": [
-    "Smoother motion in matches: the screen matches the channel's frame rate by itself (it may go dark for a second at first).",
-    "The picture starts at the best quality available instead of starting low."
-  ]
+  "ar": ["رجعنا الصورة لوضعها السابق: حادة وواضحة مثل قبل."],
+  "en": ["The picture is back to how it was: sharp and clear, as before."]
 }
