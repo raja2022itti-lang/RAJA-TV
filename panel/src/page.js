@@ -408,6 +408,39 @@ function devicesSheet(c){
     });
 }
 
+// A customer's second line (often on another server): its channels give the commentary in the app.
+function linkedOf(c){ return c.link_id ? S.data.customers.find(function(x){ return x.id === c.link_id; }) : null; }
+function linkSheet(c){
+  var cur = linkedOf(c);
+  sheet('<h2 style="margin-top:0">🔗 ربط ' + esc(c.name || c.username) + ' بخط ثاني</h2>' +
+    '<div class="small muted">إذا العميل عنده خط ثاني (مثلاً بي إن على سيرفر، وسكاي على سيرفر ثاني)، اربطهم هنا. في التطبيق يقدر ياخذ الصورة من قناة والتعليق من قناة في الخط الثاني، وكل خط يستخدم اتصال واحد بس.</div>' +
+    (cur ? '<div class="ok" style="margin-top:10px">مربوط الحين بـ <b>' + esc(cur.name || cur.username) + '</b> (' + esc(serverName(cur.server_id)) + ')</div>' : '') +
+    '<div style="margin-top:10px"><label>ابحث عن الخط الثاني (اسم أو يوزر)</label><input id="lq" autocapitalize="off"></div>' +
+    '<div class="stack" id="lr" style="margin-top:8px;max-height:45vh;overflow:auto"></div>' +
+    '<div class="row" style="margin-top:12px">' + (cur ? '<button class="btn red" id="unlink">فك الربط</button>' : '') + '<button class="btn" id="cancel">إغلاق</button></div>', function(sh, close){
+      var draw = function(){
+        var q = sh.querySelector("#lq").value.trim().toLowerCase();
+        var rows = S.data.customers.filter(function(x){
+          return x.id !== c.id && (!q || (x.username + " " + x.name).toLowerCase().indexOf(q) >= 0);
+        }).sort(function(a, b){ return (a.server_id === c.server_id) - (b.server_id === c.server_id); }).slice(0, 30);
+        sh.querySelector("#lr").innerHTML = rows.map(function(x){
+          return '<button class="btn full" data-id="' + x.id + '" style="text-align:start">' + esc(x.name || x.username) +
+            ' <span class="small muted">· ' + esc(x.username) + ' · 🖥️ ' + esc(serverName(x.server_id)) + '</span></button>';
+        }).join("") || '<div class="small muted">ما فيه نتائج.</div>';
+        sh.querySelectorAll("#lr button").forEach(function(b){
+          b.onclick = function(){
+            api("customers/" + c.id + "/link", "POST", { other_id: +b.dataset.id }).then(function(){ close(); toast("انربط الخطين 🔗"); return load(); }).catch(function(e){ toast(e.message); });
+          };
+        });
+      };
+      sh.querySelector("#lq").oninput = draw;
+      sh.querySelector("#cancel").onclick = close;
+      var u = sh.querySelector("#unlink");
+      if (u) u.onclick = function(){ api("customers/" + c.id + "/link", "POST", { other_id: null }).then(function(){ close(); toast("انفك الربط"); return load(); }).catch(function(e){ toast(e.message); }); };
+      draw();
+    });
+}
+
 function drawList(){
   var list = document.getElementById("list"), q = S.q.trim().toLowerCase();
   var rows = S.data.customers.filter(function(c){
@@ -428,8 +461,9 @@ function drawList(){
       '<div class="kv"><span>المستخدم: <code>' + esc(c.username) + '</code></span><span>🖥️ ' + esc(serverName(c.server_id)) + '</span>' +
       (expOf(c) ? '<span>ينتهي: ' + esc(expOf(c)) + '</span>' : '') + '<span class="dim">' + ago(c.last_login) + '</span></div>' +
       lineInfoHtml(c) +
+      (linkedOf(c) ? '<div class="small">🔗 مربوط بـ <b>' + esc(linkedOf(c).name || linkedOf(c).username) + '</b> · ' + esc(serverName(linkedOf(c).server_id)) + '</div>' : '') +
       (c.note ? '<div class="small muted">' + esc(c.note) + '</div>' : '') +
-      '<div class="row"><button class="btn sm acc" data-a="copy">📋 نسخ البيانات</button><button class="btn sm" data-a="dev">📱 الأجهزة</button><button class="btn sm" data-a="msg">إرسال</button><button class="btn sm" data-a="edit">تعديل</button>' +
+      '<div class="row"><button class="btn sm acc" data-a="copy">📋 نسخ البيانات</button><button class="btn sm" data-a="dev">📱 الأجهزة</button><button class="btn sm" data-a="link">🔗 ربط</button><button class="btn sm" data-a="msg">إرسال</button><button class="btn sm" data-a="edit">تعديل</button>' +
       '<button class="btn sm" data-a="toggle">' + (c.enabled ? "إيقاف" : "تفعيل") + '</button><button class="btn sm red" data-a="del">حذف</button></div></div>';
   }).join("") + (rows.length > shown.length ? '<div class="small muted">يظهر أول 300 من ' + rows.length + '. استخدم البحث.</div>' : '');
   list.querySelectorAll(".cust button").forEach(function(b){
@@ -438,6 +472,7 @@ function drawList(){
       var a = b.dataset.a;
       if (a === "edit") customerSheet(c);
       if (a === "dev") devicesSheet(c);
+      if (a === "link") linkSheet(c);
       if (a === "msg") sendToCustomer(c);
       if (a === "copy") copyCustomer(c, b);
       if (a === "toggle") api("customers/" + id, "PUT", Object.assign({}, c, { enabled: !c.enabled })).then(function(){ toast(c.enabled ? "تم الإيقاف" : "تم التفعيل"); return load(); }).catch(function(e){ toast(e.message); });

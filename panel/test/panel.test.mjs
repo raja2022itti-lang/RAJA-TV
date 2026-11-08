@@ -458,3 +458,41 @@ test("subscription period, devices and connection quality", async () => {
   await call(app, "POST", "/api/heartbeat", { ...me, device: "tv2", model: "Haier" });
   assert.equal((await call(app, "GET", "/admin/api/data")).body.devices.length, 2);
 });
+
+test("two lines of one customer, linked for commentary", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  const app = new PanelApp(db, {});
+  app.fetchLine = async () => JSON.stringify({ user_info: { auth: 1, status: "Active", exp_date: "", max_connections: "1", active_cons: "0" } });
+  await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
+  const hydra = (await call(app, "POST", "/admin/api/servers", { name: "Hydra", url: "http://rajatv.xyz:80" })).body.server;
+  const x = (await call(app, "POST", "/admin/api/servers", { name: "X", url: "http://x.com" })).body.server;
+  const a = (await call(app, "POST", "/admin/api/customers", { server_id: hydra.id, username: "sky1", password: "11", name: "علي" })).body.customer;
+  const b = (await call(app, "POST", "/admin/api/customers", { server_id: x.id, username: "bein1", password: "22" })).body.customer;
+  const c = (await call(app, "POST", "/admin/api/customers", { server_id: x.id, username: "other", password: "33" })).body.customer;
+
+  let login = (await call(app, "POST", "/api/login", { username: "sky1", password: "11" })).body;
+  assert.deepEqual([login.link, login.mix], [null, false]);
+
+  assert.equal((await call(app, "POST", `/admin/api/customers/${a.id}/link`, { other_id: b.id })).status, 200);
+  login = (await call(app, "POST", "/api/login", { username: "sky1", password: "11" })).body;
+  assert.deepEqual(login.link, { server: "http://x.com", username: "bein1", password: "22", name: "" });
+  assert.equal(login.mix, true);
+  // Both ways.
+  assert.equal((await call(app, "POST", "/api/login", { username: "bein1", password: "22" })).body.link.username, "sky1");
+
+  // Linking to a third line lets the first link go on both sides.
+  await call(app, "POST", `/admin/api/customers/${a.id}/link`, { other_id: c.id });
+  let rows = (await call(app, "GET", "/admin/api/data")).body.customers;
+  const by = (id) => rows.find((r) => r.id === id);
+  assert.deepEqual([by(a.id).link_id, by(b.id).link_id, by(c.id).link_id], [c.id, null, a.id]);
+  // A stopped second line is not handed out.
+  await call(app, "PUT", `/admin/api/customers/${c.id}`, { server_id: x.id, username: "other", password: "33", enabled: false });
+  assert.equal((await call(app, "POST", "/api/login", { username: "sky1", password: "11" })).body.link, null);
+  // Unlink, and deleting a line unlinks its partner.
+  await call(app, "POST", `/admin/api/customers/${a.id}/link`, { other_id: b.id });
+  await call(app, "DELETE", `/admin/api/customers/${b.id}`, {});
+  rows = (await call(app, "GET", "/admin/api/data")).body.customers;
+  assert.equal(rows.find((r) => r.id === a.id).link_id, null);
+});

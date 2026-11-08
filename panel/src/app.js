@@ -38,6 +38,8 @@ export function migrate(db) {
   if (!cols.includes("max_cons")) db.all(`ALTER TABLE customers ADD COLUMN max_cons INTEGER`);
   if (!cols.includes("active_cons")) db.all(`ALTER TABLE customers ADD COLUMN active_cons INTEGER`);
   if (!cols.includes("trial")) db.all(`ALTER TABLE customers ADD COLUMN trial INTEGER NOT NULL DEFAULT 0`);
+  // Added later: a second line of the same customer (often on another server), for commentary from another channel.
+  if (!cols.includes("link_id")) db.all(`ALTER TABLE customers ADD COLUMN link_id INTEGER`);
   if (!cols.includes("checked_at")) db.all(`ALTER TABLE customers ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0`);
   // The devices each customer's app runs on, and how playback went on each (sent by the app while watching).
   db.all(`CREATE TABLE IF NOT EXISTS devices(
@@ -404,6 +406,11 @@ export class PanelApp {
     if (c.expires && c.expires < today()) return fail(403, "expired", "انتهى اشتراكك. تواصل مع المزوّد للتجديد.");
     this.db.all(`UPDATE customers SET last_login = ?, logins = logins + 1 WHERE id = ?`, Date.now(), c.id);
     const s = this.db.one(`SELECT url FROM servers WHERE id = ?`, c.server_id);
+    // The customer's second line, if linked and usable: its channels can give the commentary for this line's picture.
+    const l = c.link_id ? this.db.one(
+      `SELECT c.*, s.url AS server_url FROM customers c JOIN servers s ON s.id = c.server_id WHERE c.id = ?`, c.link_id) : null;
+    const usable = l && l.enabled && !(l.expires && l.expires < today());
+    const link = usable ? { server: l.server_url, username: l.username, password: l.password, name: l.name || "" } : null;
     return json({
       ok: true,
       server: s.url,
@@ -411,6 +418,9 @@ export class PanelApp {
       password: c.password,
       name: c.name,
       expires: c.expires || null,
+      link,
+      // Two streams at once: a linked line (one each), or one line that allows two devices.
+      mix: !!link || (c.max_cons != null && c.max_cons >= 2),
     });
   }
 
@@ -594,10 +604,12 @@ export class PanelApp {
     if ((m = route.match(/^customers\/(\d+)$/))) {
       if (method === "PUT") return this.saveCustomer(+m[1], await this.body(request));
       if (method === "DELETE") {
+        this.db.all(`UPDATE customers SET link_id = NULL WHERE link_id = ?`, +m[1]);
         this.db.all(`DELETE FROM customers WHERE id = ?`, +m[1]);
         return json({ ok: true });
       }
     }
+    if ((m = route.match(/^customers\/(\d+)\/link$/)) && method === "POST") return this.linkLines(+m[1], (await this.body(request)).other_id);
     if ((m = route.match(/^customers\/(\d+)\/check$/)) && method === "POST") {
       const c = this.db.one(
         `SELECT c.*, s.url AS server_url FROM customers c JOIN servers s ON s.id = c.server_id WHERE c.id = ?`, +m[1]);
@@ -1115,7 +1127,7 @@ export class PanelApp {
        GROUP BY s.id ORDER BY s.name COLLATE NOCASE`);
     const customers = this.db.all(
       `SELECT id, server_id, username, password, name, note, enabled, expires, created, last_login, logins,
-       server_exp, server_status, server_created, max_cons, active_cons, trial, checked_at FROM customers ORDER BY id DESC`);
+       server_exp, server_status, server_created, max_cons, active_cons, trial, checked_at, link_id FROM customers ORDER BY id DESC`);
     const devices = this.db.all(
       `SELECT customer_id, device, model, app, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes
        FROM devices ORDER BY last_seen DESC`).map((d) => ({ ...d, quality: PanelApp.quality(d) }));
@@ -1184,6 +1196,22 @@ export class PanelApp {
        WHERE id = ? RETURNING *`,
       serverId, username, password, name, note, enabled, expires, id);
     return c ? json({ ok: true, customer: c }) : fail(404, "not_found", "العميل غير موجود.");
+  }
+
+  /** Links two lines of the same customer (both ways); [other] null unlinks. */
+  linkLines(id, other) {
+    const c = this.db.one(`SELECT * FROM customers WHERE id = ?`, id);
+    if (!c) return fail(404, "not_found", "العميل غير موجود.");
+    // Whatever either was linked to before is let go.
+    this.db.all(`UPDATE customers SET link_id = NULL WHERE id = ? OR link_id = ?`, id, id);
+    if (other == null || other === "") return json({ ok: true });
+    const o = this.db.one(`SELECT * FROM customers WHERE id = ?`, Number(other));
+    if (!o) return fail(404, "not_found", "الخط الثاني غير موجود.");
+    if (o.id === id) return fail(400, "same", "اختر خط ثاني غير هذا.");
+    this.db.all(`UPDATE customers SET link_id = NULL WHERE id = ? OR link_id = ?`, o.id, o.id);
+    this.db.all(`UPDATE customers SET link_id = ? WHERE id = ?`, o.id, id);
+    this.db.all(`UPDATE customers SET link_id = ? WHERE id = ?`, id, o.id);
+    return json({ ok: true });
   }
 
   /** Many customers at once: one per line, a full link or "user pass [name]" (with a chosen server). */
