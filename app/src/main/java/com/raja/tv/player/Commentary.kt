@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -154,7 +156,15 @@ internal fun CommentaryPlayer(main: ExoPlayer, sound: Channel?, offsetMs: () -> 
 /** The list of channels to take the commentary from: the same match first. */
 @Composable
 internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier, onPick: (Channel?) -> Unit) {
+    var allowed by remember { mutableStateOf(true) }
     val picks by produceState<List<Commentary.Pick>?>(null, current.url) {
+        // Asked from the panel now, so a line linked a moment ago works without restarting the app.
+        Repo.store.account?.takeIf { it.panel }?.let { a -> runCatching { com.raja.tv.data.Panel.login(a.user, a.pass) } }
+        if (!Repo.store.mixAllowed) {
+            allowed = false
+            value = emptyList()
+            return@produceState
+        }
         value = try {
             Commentary.ranked(current, Commentary.channels())
         } catch (e: Exception) {
@@ -174,6 +184,7 @@ internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier,
         Text(if (Repo.store.mixLink != null) S.MixFromLink.t else S.MixFromSame.t, style = txt(13, color = K.Text2))
         when {
             list == null -> Text(S.Loading.t, style = txt(15, color = K.Text2))
+            !allowed -> Text(S.MixNotAllowed.t, style = txt(15, color = K.Text2))
             list.isEmpty() -> Text(S.MixNone.t, style = txt(15, color = K.Text2))
             else -> LazyColumn(contentPadding = PaddingValues(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (on) item {

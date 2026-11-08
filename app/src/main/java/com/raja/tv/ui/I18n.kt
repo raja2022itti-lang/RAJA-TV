@@ -264,6 +264,7 @@ enum class S(val ar: String, val en: String) {
     MixFromLink("من خطك الثاني. الصورة تبقى من هذه القناة، والصوت من القناة اللي تختارها.", "From your second line. The picture stays; the sound comes from the channel you pick."),
     MixFromSame("الصورة تبقى من هذه القناة، والصوت من القناة اللي تختارها (يحتاج خط لجهازين).", "The picture stays; the sound comes from the channel you pick (needs a line for two devices)."),
     MixNone("ما لقينا قنوات.", "No channels found."),
+    MixNotAllowed("هذي الميزة تحتاج خط ثاني مربوط من المزوّد، أو خط يسمح بجهازين. تواصل مع المزوّد.", "This needs a second line linked by your provider, or a line for two devices. Contact your provider."),
     MixOriginal("الصوت الأصلي", "Original sound"),
     MixSame("✓ نفس المباراة:", "✓ Same match:"),
     MixOn("التعليق من %s", "Commentary from %s"),

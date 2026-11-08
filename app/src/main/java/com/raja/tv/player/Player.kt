@@ -804,7 +804,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (panel == Panel.TRACKS) {
             TracksPanel(
                 player, live, aspect,
-                mix = if (live && Repo.store.mixAllowed) (mixCh != null) else null,
+                // Shown to every panel customer: whether it is allowed is asked from the panel when opened.
+                mix = if (live && Repo.store.account?.panel == true) (mixCh != null) else null,
                 onMix = { openPanel(Panel.MIX) },
                 onSync = { openPanel(Panel.SYNC) },
                 onMixOff = { mixCh = null },
