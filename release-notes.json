@@ -1,10 +1,8 @@
 {
   "ar": [
-    "المسلسلات: شريط جديد فوق القائمة للبحث داخلها وترتيبها (المضاف حديثًا، الأقدم، A→Z، أ→ي).",
-    "طلب الأفلام والمسلسلات يفهم الأسماء العربية، ولو انرفض طلبك يطلع لك السبب."
+    "الأفلام والمسلسلات: شريط فوق القائمة للبحث داخلها وترتيبها (المضاف حديثًا، الأقدم، A→Z، أ→ي)."
   ],
   "en": [
-    "Series: a new bar above the list to search it and sort it (newest, oldest, A→Z, Arabic order).",
-    "Requests understand Arabic titles, and a turned-down request shows why."
+    "Films and series: a bar above the list to search it and sort it (newest, oldest, A→Z, Arabic order)."
   ]
 }

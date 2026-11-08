@@ -60,6 +60,8 @@ class HomeState {
     var liveIndex by mutableIntStateOf(0)
 
     var movieCat by mutableStateOf(ALL)
+    var movieSort by mutableStateOf(Sort.SOURCE)
+    var movieFind by mutableStateOf("")
     var showCat by mutableStateOf(ALL)
     var showSort by mutableStateOf(Sort.SOURCE)
     var showFind by mutableStateOf("")

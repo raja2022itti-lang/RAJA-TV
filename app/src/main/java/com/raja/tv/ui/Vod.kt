@@ -111,8 +111,11 @@ fun MoviesScreen(state: HomeState) {
             else -> catalog.movies.filter { it.categoryId == state.movieCat }
         }
     }
+    val listed = remember(movies, state.movieSort, state.movieFind) {
+        arrange(movies, { it.name }, { it.added }, state.movieSort, state.movieFind)
+    }
     var focused by remember { mutableStateOf<Movie?>(null) }
-    val current = focused?.takeIf { f -> movies.any { it.id == f.id } } ?: movies.firstOrNull()
+    val current = focused?.takeIf { f -> listed.any { it.id == f.id } } ?: listed.firstOrNull()
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(S.MoviesTitle.t)
@@ -130,8 +133,10 @@ fun MoviesScreen(state: HomeState) {
                 }
             )
             AccentDivider()
-            Box(Modifier.weight(1f)) {
-                if (movies.isEmpty()) Empty(S.NoMoviesHere.t)
+            Column(Modifier.weight(1f)) {
+                // Search inside the list, and the order: newest, oldest, A→Z, أ→ي.
+                ListTools(state.movieSort, { state.movieSort = it }, state.movieFind, { state.movieFind = it }, dated)
+                if (listed.isEmpty()) Empty(if (movies.isEmpty()) S.NoMoviesHere.t else S.NothingFound.t)
                 else LazyVerticalGrid(
                     GridCells.Adaptive(112.dp),
                     Modifier.fillMaxSize(),
@@ -139,7 +144,7 @@ fun MoviesScreen(state: HomeState) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(movies, key = { it.id }) { m ->
+                    items(listed, key = { it.id }) { m ->
                         Box(contentAlignment = Alignment.Center) {
                             TitleCard(m.name, m.poster, 104.dp, onFocus = { focused = m }) { nav.go(Screen.MovieDetail(m)) }
                         }
