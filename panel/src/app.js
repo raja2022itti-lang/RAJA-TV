@@ -584,6 +584,7 @@ export class PanelApp {
     }
     if (route === "import" && method === "POST") return this.importLines(await this.body(request));
     if (route === "requests" && method === "GET") return json({ ok: true, ...this.requestGroups() });
+    if (route === "poster" && method === "GET") return await this.poster(new URL(request.url).searchParams.get("u"));
     if (route === "requests/status" && method === "POST") return this.setRequests(await this.body(request));
     if (route === "requests/check" && method === "POST") return json({ ok: true, found: await this.checkLibraries(true) });
     if (route === "releases" && method === "GET") return await this.releases();
@@ -792,6 +793,17 @@ export class PanelApp {
     const list = (await this.titles(title)).filter((x) => x.kind === kind);
     const pick = list.find((x) => year && x.year === year) || list[0];
     return pick ? pick.poster : "";
+  }
+
+  /** A request's picture through the panel, so the panel page can share it as a photo (IMDb and Apple only). */
+  async poster(u) {
+    const ok = /^https:\/\/(m\.media-amazon\.com|[a-z0-9]+\.mzstatic\.com)\/[^\s]+$/.test(String(u || ""));
+    if (!ok) return fail(400, "url", "Not a poster");
+    const r = await this.http(u, { headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
+    if (!r.ok) return fail(502, "poster", "ما قدرنا نجيب الصورة.");
+    return new Response(r.body, {
+      headers: { "content-type": r.headers.get("content-type") || "image/jpeg", "cache-control": "private, max-age=86400" },
+    });
   }
 
   /** For the app's request screen: IMDb suggestions while the customer types (cached 1 day). */

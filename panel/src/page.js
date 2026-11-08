@@ -190,8 +190,8 @@ function render(){
 // ------------------------------------------------------------ film and series requests
 var REQ_STATUS = { "new": ["soon","جديد"], sent: ["","أُرسل للمورد"], available: ["ok","متوفر ✓"], rejected: ["off","مرفوض"] };
 
-// The supplier's own request form, filled in (one per title; the poster link shows as a picture in WhatsApp).
-function waForm(g){
+// The supplier's own request form, filled in. [photo]: the picture goes with it as a photo, not as a link.
+function waForm(g, photo){
   var series = g.kind === "series";
   var lang = g.lang === "dubbed" ? "مدبلج" : g.lang === "subtitled" ? "مترجم" : "";
   return "نموذج طلب اضافة فيلم او مسلسل\n" +
@@ -201,11 +201,37 @@ function waForm(g){
     "3- اسم المسلسل + عدد المواسم : " + (series ? g.title + (g.seasons ? " - المواسم: " + g.seasons : "") : "") + "\n\n" +
     "4- سنة الانتاج : " + (g.year || "") + "\n" +
     "5- مترجم أو مدبلج : " + lang + "\n" +
-    "6-  صورة الفيلم او المسلسل : " + (g.poster || "") + "\n" +
+    "6-  صورة الفيلم او المسلسل : " + (photo ? "مرفقة" : (g.poster || "")) + "\n" +
     "ــــــــــــــــــــــــــــــــــــــــــ";
 }
+// Pictures fetched ahead, so the share sheet opens straight from the tap (iPhone needs that).
+var POSTERS = {};
+function posterFile(url){
+  if (!url) return Promise.resolve(null);
+  if (!POSTERS[url]) POSTERS[url] = fetch("/admin/api/poster?u=" + encodeURIComponent(url), { credentials: "same-origin" })
+    .then(function(r){ if (!r.ok) throw new Error("poster"); return r.blob(); })
+    .then(function(b){ var f = new File([b], "poster.jpg", { type: b.type || "image/jpeg" }); POSTERS[url].file = f; return f; })
+    .catch(function(){ delete POSTERS[url]; return null; });
+  return POSTERS[url];
+}
+function canSharePhotos(){
+  try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(["x"], "x.jpg", { type: "image/jpeg" })] })); } catch (e) { return false; }
+}
+// Sends one request: as photo + form through the share sheet (choose WhatsApp), else as a WhatsApp link.
+function sendRequest(srv, g){
+  var p = g.poster && POSTERS[g.poster];
+  var file = p && p.file;
+  if (file && canSharePhotos()){
+    var text = waForm(g, true);
+    copy(text); // WhatsApp sometimes keeps only the photo: the form is ready to paste as its caption.
+    navigator.share({ files: [file], text: text }).catch(function(){});
+    return;
+  }
+  window.open("https://wa.me/" + (srv.whatsapp || "") + "?text=" + encodeURIComponent(waForm(g, false)), "_blank");
+}
+
 function waMessage(server, groups){
-  return groups.map(waForm).join("\n\n");
+  return groups.map(function(g){ return waForm(g, false); }).join("\n\n");
 }
 
 function viewRequests(main){
@@ -254,6 +280,7 @@ function fillRequests(){
       all[sid].srv = srv;
     });
     box.innerHTML = h;
+    if (canSharePhotos()) r.groups.forEach(function(g){ if (g.status === "new" || g.status === "sent") posterFile(g.poster); });
     box.querySelectorAll(".card[data-sid]").forEach(function(card){
       var groups = all[card.dataset.sid], srv = groups.srv;
       var wa = card.querySelector('[data-a="wa"]');
@@ -267,7 +294,7 @@ function fillRequests(){
         b.onclick = function(){
           var g = groups[+b.closest(".cust").dataset.i], st = b.dataset.s;
           if (st === "wa1"){
-            window.open("https://wa.me/" + (srv.whatsapp || "") + "?text=" + encodeURIComponent(waForm(g)), "_blank");
+            sendRequest(srv, g);
             if (g.status === "new") api("requests/status", "POST", { ids: g.ids, status: "sent" }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
             return;
           }

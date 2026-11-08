@@ -361,6 +361,8 @@ test("film and series requests", async () => {
   const osman = (await call(app, "GET", "/api/lookup?q=" + encodeURIComponent("المؤسس عثمان"))).body.results;
   assert.deepEqual(osman, [{ id: "tt10804262", title: "المؤسس عثمان", year: "2019", kind: "series",
     poster: "https://m.media-amazon.com/images/M/osman._V1_SX600.jpg" }]);
+  // The panel hands a request's picture to its page (only IMDb/Apple pictures).
+  assert.equal((await call(app, "GET", "/admin/api/poster?u=" + encodeURIComponent("https://evil.example/x.jpg"))).status, 400);
   // Not on IMDb: Apple's catalogue.
   const rare = await call(app, "POST", "/api/request", { ...me, title: "فيلم نادر", kind: "movie" });
   assert.equal(rare.body.request.poster, "https://is1.mzstatic.com/a/600x600bb.jpg");
