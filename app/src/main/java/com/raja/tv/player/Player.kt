@@ -95,7 +95,7 @@ data class VodItem(val key: String, val title: String, val url: String, val post
 data class VodPlay(val items: List<VodItem>, val index: Int) : Play
 
 /** What is shown over the picture. CONTROLS is only a display; LIST and TRACKS take the remote. */
-private enum class Panel { NONE, CONTROLS, LIST, TRACKS }
+private enum class Panel { NONE, CONTROLS, LIST, TRACKS, MIX, SYNC }
 
 private val ASPECTS = listOf(
     AspectRatioFrameLayout.RESIZE_MODE_FIT to S.Fit,
@@ -244,6 +244,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     var digits by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
     var noteTick by remember { mutableIntStateOf(0) }
+    // Commentary from another channel: its sound with this channel's picture, and how far apart they play.
+    var mixCh by remember { mutableStateOf<Channel?>(null) }
+    var mixOffset by remember { mutableLongStateOf(0L) }
+    var mixHold by remember { mutableStateOf<ExoPlayer?>(null) }
+    val holdScope = rememberHoldScope()
     var okDown by remember { mutableStateOf(false) }
     var okSwallow by remember { mutableStateOf(false) }
     var aspect by remember { mutableIntStateOf(Repo.store.pictureSize.coerceIn(0, ASPECTS.lastIndex)) }
@@ -258,6 +263,20 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     // What is on screen: a new value loads a new stream (the episode list growing around it does not).
     val currentKey = if (live) "$index:${channels.getOrNull(index)?.id}" else items.getOrNull(index)?.key ?: ""
     // For the connection quality in RAJA Panel.
+    if (live) {
+        val pic = channels.getOrNull(index)
+        CommentaryPlayer(
+            player, mixCh,
+            offsetMs = { mixOffset },
+            onHold = { p, ms -> holdFor(holdScope, p, ms) },
+            onReady = { mixHold = it }
+        )
+        LaunchedEffect(mixCh?.url, pic?.url) {
+            mixHold = null
+            val m = mixCh
+            mixOffset = if (m != null && pic != null) Repo.store.mixOffset(Commentary.pairKey(pic, m)) else 0L
+        }
+    }
     PlayStats.Track(player) { if (live) channels.getOrNull(index)?.name.orEmpty() else items.getOrNull(index)?.title.orEmpty() }
 
     fun show(msg: String) {
@@ -298,7 +317,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (count == 0) return
         saveVod()
         val n = ((i % count) + count) % count
-        if (live && n != index) previous = index
+        if (live && n != index) {
+            previous = index
+            // Another match: the commentary goes back to the channel's own.
+            mixCh = null
+        }
         index = n
         nextIn = -1
         bannerOn = true
@@ -624,7 +647,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     return@onPreviewKeyEvent true
                 }
                 // The lists and the settings take the remote themselves.
-                if (panel == Panel.LIST || panel == Panel.TRACKS) return@onPreviewKeyEvent false
+                if (panel == Panel.LIST || panel == Panel.TRACKS || panel == Panel.MIX || panel == Panel.SYNC) return@onPreviewKeyEvent false
                 if (n.keyCode == KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
                 // OK held down opens the settings (picture size, audio, subtitles): many remotes (TCL, Haier)
                 // have no menu key the app can see. A short OK does what it always did, on release.
@@ -781,6 +804,10 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (panel == Panel.TRACKS) {
             TracksPanel(
                 player, live, aspect,
+                mix = if (live && Repo.store.mixAllowed) (mixCh != null) else null,
+                onMix = { openPanel(Panel.MIX) },
+                onSync = { openPanel(Panel.SYNC) },
+                onMixOff = { mixCh = null },
                 Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
@@ -790,7 +817,50 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     Repo.store.pictureSize = it
                     show(ASPECTS[it].second.t)
                 }
-            ) { closePanel() }
+            ) { if (panel == Panel.TRACKS) closePanel() }
+        }
+
+        if (panel == Panel.MIX) {
+            channels.getOrNull(index)?.let { pic ->
+                CommentaryPicker(
+                    pic, mixCh != null,
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(460.dp)
+                ) { ch ->
+                    mixCh = ch
+                    if (ch != null) {
+                        show(S.MixOn.f(ch.name))
+                        openPanel(Panel.SYNC)
+                    } else closePanel()
+                }
+            }
+        }
+
+        if (panel == Panel.SYNC) {
+            val pic = channels.getOrNull(index)
+            val m = mixCh
+            fun save() { if (pic != null && m != null) Repo.store.setMixOffset(Commentary.pairKey(pic, m), mixOffset) }
+            CommentarySync(
+                mixOffset,
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 40.dp),
+                onEarlier = {
+                    // The sound earlier = the picture held back a little.
+                    mixOffset -= 500
+                    holdFor(holdScope, player, 500)
+                    save()
+                },
+                onLater = {
+                    mixOffset += 500
+                    // The commentary's own player is held: it plays half a second later.
+                    mixHold?.let { holdFor(holdScope, it, 500) }
+                    save()
+                },
+                onDone = { closePanel() }
+            )
         }
     }
 }
@@ -1016,6 +1086,11 @@ private fun TracksPanel(
     player: ExoPlayer,
     live: Boolean,
     aspect: Int,
+    /** null: no commentary option; false: off; true: on. */
+    mix: Boolean?,
+    onMix: () -> Unit,
+    onSync: () -> Unit,
+    onMixOff: () -> Unit,
     modifier: Modifier,
     onAspect: (Int) -> Unit,
     onDone: () -> Unit
@@ -1023,6 +1098,13 @@ private fun TracksPanel(
     val focus = rememberListFocus()
     val opts = remember {
         val out = ArrayList<Opt>()
+        if (mix != null) {
+            out += Opt(S.MixSection.t, S.MixOption.t, mix) { onMix() }
+            if (mix) {
+                out += Opt(S.MixSection.t, S.MixSync.t, false) { onSync() }
+                out += Opt(S.MixSection.t, S.MixOriginal.t, false) { onMixOff() }
+            }
+        }
         val groups = player.currentTracks.groups
         var n = 0
         groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { g ->

@@ -153,6 +153,12 @@ object Panel {
             if (code == 429) throw PanelTemporary(msg, o.optString("error"))
             throw IOException(msg)
         }
+        // The customer's second line (commentary from another channel), and whether two streams at once are fine.
+        val l = o.optJSONObject("link")
+        Repo.store.mixLink = l?.let {
+            Account(Account.XTREAM, it.optString("server").trimEnd('/'), it.optString("username"), it.optString("password"), panel = true)
+        }
+        Repo.store.mixAllowed = o.optBoolean("mix")
         return Account(
             kind = Account.XTREAM,
             server = o.getString("server").trimEnd('/'),

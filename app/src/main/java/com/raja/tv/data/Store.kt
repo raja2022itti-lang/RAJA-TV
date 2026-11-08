@@ -56,6 +56,24 @@ class Store(context: Context) {
         accounts = accounts.filterNot { sameUser(it, a) }
     }
 
+    /** The customer's second line from RAJA Panel (commentary from its channels), or null. */
+    var mixLink: Account?
+        get() = sp.getString("mix_link", null)?.let { accountFrom(it) }
+        set(a) {
+            val e = sp.edit()
+            if (a == null) e.remove("mix_link") else e.putString("mix_link", accountJson(a).toString())
+            e.apply()
+        }
+
+    /** Whether this customer may play two streams at once (a linked line, or a line for two devices). */
+    var mixAllowed: Boolean
+        get() = sp.getBoolean("mix_ok", false)
+        set(v) = sp.edit().putBoolean("mix_ok", v).apply()
+
+    /** How much later (ms) the commentary plays than the picture, for a pair of channels; negative: earlier. */
+    fun mixOffset(pair: String): Long = sp.getLong("mix_off_$pair", 0L)
+    fun setMixOffset(pair: String, ms: Long) = sp.edit().putLong("mix_off_$pair", ms).apply()
+
     private fun accountJson(a: Account) = JSONObject().put("kind", a.kind).put("server", a.server).put("user", a.user)
         .put("pass", a.pass).put("m3u", a.m3uUrl).put("panel", a.panel)
 
