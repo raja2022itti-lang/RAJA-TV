@@ -744,8 +744,52 @@ export class PanelApp {
     }
   }
 
+  /**
+   * Titles typed in Arabic (Turkish, Korean, Indian series…): Wikidata knows their Arabic names and their IMDb
+   * number; the picture then comes from IMDb by that number. [{ id, title (Arabic), year, kind, poster }].
+   */
+  async arabic(title) {
+    try {
+      const api = "https://www.wikidata.org/w/api.php?format=json&origin=*";
+      const found = await this.getJson(`${api}&action=wbsearchentities&type=item&limit=8&language=ar&uselang=ar&search=${encodeURIComponent(title.trim())}`);
+      const ids = ((found && found.search) || []).map((x) => x.id).filter((x) => /^Q\d+$/.test(x));
+      if (!ids.length) return [];
+      const o = await this.getJson(`${api}&action=wbgetentities&props=claims|labels&languages=ar|en&ids=${ids.join("|")}`);
+      const SERIES = new Set(["Q5398426", "Q1259759", "Q526877", "Q581714", "Q117467246", "Q63952888", "Q3464665"]);
+      const FILM = new Set(["Q11424", "Q24869", "Q506240", "Q202866", "Q17123180"]);
+      const value = (e, p) => (((e.claims || {})[p] || [])[0] || {}).mainsnak?.datavalue?.value;
+      const list = ids.map((id) => {
+        const e = (o && o.entities && o.entities[id]) || {};
+        const tt = value(e, "P345");
+        if (!/^tt\d+$/.test(String(tt || ""))) return null;
+        const types = ((e.claims || {}).P31 || []).map((c) => c.mainsnak?.datavalue?.value?.id);
+        const kind = types.some((t) => SERIES.has(t)) ? "series" : types.some((t) => FILM.has(t)) ? "movie" : null;
+        if (!kind) return null;
+        const date = value(e, "P580") || value(e, "P577");
+        const year = (String((date && date.time) || "").match(/^\+?(\d{4})/) || [])[1] || "";
+        const name = (e.labels && (e.labels.ar || e.labels.en) || {}).value || title;
+        return { id: tt, title: name, year, kind };
+      }).filter(Boolean);
+      // The picture of each from IMDb, by its number.
+      return (await Promise.all(list.map(async (x) => {
+        const s = await this.getJson(`https://v3.sg.media-imdb.com/suggestion/t/${x.id}.json`).catch(() => null);
+        const hit = ((s && s.d) || []).find((d) => d.id === x.id && d.i && d.i.imageUrl);
+        return { ...x, poster: hit ? String(hit.i.imageUrl).replace(/\._V1_.*\.jpg$/, "._V1_SX600.jpg") : "" };
+      }))).filter((x) => x.poster);
+    } catch {
+      return [];
+    }
+  }
+
+  /** IMDb suggestions, with Wikidata first when the title is typed in Arabic. */
+  async titles(title) {
+    const arabicFirst = /[\u0600-\u06FF]/.test(title) ? await this.arabic(title) : [];
+    const seen = new Set(arabicFirst.map((x) => x.id));
+    return arabicFirst.concat((await this.imdb(title)).filter((x) => !seen.has(x.id)));
+  }
+
   async imdbPoster(title, kind, year) {
-    const list = (await this.imdb(title)).filter((x) => x.kind === kind);
+    const list = (await this.titles(title)).filter((x) => x.kind === kind);
     const pick = list.find((x) => year && x.year === year) || list[0];
     return pick ? pick.poster : "";
   }
@@ -754,7 +798,7 @@ export class PanelApp {
   async lookup(url) {
     const q = str(url.searchParams.get("q"), 80);
     if (q.length < 2) return json({ ok: true, results: [] });
-    const results = (await this.imdb(q)).slice(0, 8);
+    const results = (await this.titles(q)).slice(0, 8);
     return json({ ok: true, results }, 200, { "cache-control": "public, max-age=86400" });
   }
 

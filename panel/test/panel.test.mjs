@@ -315,6 +315,19 @@ test("film and series requests", async () => {
         { id: "tt0903747", qid: "tvSeries", y: 2008, l: "Breaking Bad", i: { imageUrl: "https://m.media-amazon.com/images/M/bb._V1_.jpg" } },
       ] });
     }
+    if (url.includes("action=wbsearchentities")) return Response.json({ search: [{ id: "Q1" }, { id: "Q2" }] });
+    if (url.includes("action=wbgetentities")) {
+      return Response.json({ entities: {
+        Q1: { labels: { ar: { value: "المؤسس عثمان" } }, claims: {
+          P345: [{ mainsnak: { datavalue: { value: "tt10804262" } } }],
+          P31: [{ mainsnak: { datavalue: { value: { id: "Q5398426" } } } }],
+          P580: [{ mainsnak: { datavalue: { value: { time: "+2019-11-20T00:00:00Z" } } } }] } },
+        Q2: { labels: { ar: { value: "عثمان (اسم)" } }, claims: {} },
+      } });
+    }
+    if (url.endsWith("/suggestion/t/tt10804262.json")) {
+      return Response.json({ d: [{ id: "tt10804262", i: { imageUrl: "https://m.media-amazon.com/images/M/osman._V1_QL75.jpg" } }] });
+    }
     if (url.includes("media-imdb.com")) return Response.json({ d: [] });
     if (url.startsWith("https://itunes.apple.com/")) {
       return Response.json({ results: [{ releaseDate: "2008-01-20", artworkUrl100: "https://is1.mzstatic.com/a/100x100bb.jpg" }] });
@@ -344,6 +357,10 @@ test("film and series requests", async () => {
   assert.deepEqual(look.map((x) => [x.title, x.year, x.kind]), [["El Camino", "2019", "movie"], ["Breaking Bad", "2008", "series"]]);
   const chosen = await call(app, "POST", "/api/request", { ...me, title: "El Camino", kind: "movie", poster: look[0].poster });
   assert.equal(chosen.body.request.poster, "https://m.media-amazon.com/images/M/film._V1_SX600.jpg");
+  // Typed in Arabic: found through Wikidata, picture from IMDb.
+  const osman = (await call(app, "GET", "/api/lookup?q=" + encodeURIComponent("المؤسس عثمان"))).body.results;
+  assert.deepEqual(osman, [{ id: "tt10804262", title: "المؤسس عثمان", year: "2019", kind: "series",
+    poster: "https://m.media-amazon.com/images/M/osman._V1_SX600.jpg" }]);
   // Not on IMDb: Apple's catalogue.
   const rare = await call(app, "POST", "/api/request", { ...me, title: "فيلم نادر", kind: "movie" });
   assert.equal(rare.body.request.poster, "https://is1.mzstatic.com/a/600x600bb.jpg");
