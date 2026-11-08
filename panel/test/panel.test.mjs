@@ -209,7 +209,8 @@ test("public site and short download link", async () => {
   assert.deepEqual([...b.slice(1, 4)], [80, 78, 71]); // PNG
   app.latestRelease = async () => ({ tag: "v1.0.23", notes: { ar: ["أ"], en: ["a"] } });
   const v = await call(app, "GET", "/api/version");
-  assert.deepEqual([v.body.code, v.body.name, v.body.url], [23, "1.0.23", "https://p.example/app.apk"]);
+  assert.deepEqual([v.body.code, v.body.name, v.body.url, v.body.mirror],
+    [23, "1.0.23", "https://github.com/raja2022itti-lang/-Download/releases/download/v1.0.23/RAJA-TV.apk", "https://p.example/app.apk"]);
   assert.deepEqual(v.body.notes, { ar: ["أ"], en: ["a"] });
   app.latestRelease = async () => ({ tag: "", notes: { ar: [], en: [] } });
   assert.equal((await call(app, "GET", "/api/version")).status, 503);

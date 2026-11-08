@@ -22,7 +22,12 @@ import java.io.IOException
  */
 object Updater {
     /** [notesAr] / [notesEn]: what the update fixes, for the customer. */
-    class Version(val code: Int, val name: String, val url: String, val notesAr: List<String> = emptyList(), val notesEn: List<String> = emptyList())
+    class Version(
+        val code: Int, val name: String, val url: String,
+        val notesAr: List<String> = emptyList(), val notesEn: List<String> = emptyList(),
+        /** A second place to get the same file (RAJA Panel's own link). */
+        val mirror: String = "",
+    )
 
     /** A newer version than this one, once found. */
     val available = MutableStateFlow<Version?>(null)
@@ -45,7 +50,8 @@ object Updater {
             fun list(key: String) = notes?.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }.orEmpty()
             val v = Version(
                 o.getInt("code"), o.optString("name"), o.optString("url").ifBlank { "${Panel.url}/app.apk" },
-                list("ar"), list("en")
+                list("ar"), list("en"),
+                o.optString("mirror").ifBlank { "${Panel.url}/app.apk" }
             )
             available.value = if (v.code > BuildConfig.VERSION_CODE) v else null
             available.value
@@ -76,37 +82,71 @@ object Updater {
         return Result.INSTALLER_OPENED
     }
 
+    /** For the update file: a line that stops sending for 20 s is dropped and tried again. */
+    private val client by lazy {
+        Repo.http.newBuilder().readTimeout(20, java.util.concurrent.TimeUnit.SECONDS).build()
+    }
+
+    /**
+     * Gets the file, trying again where it stopped (a slow or cut line does not start over),
+     * and from the spare link when the first one keeps failing.
+     */
     private suspend fun download(context: Context, v: Version): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         val out = File(dir, "RAJA-TV.apk")
-        val tmp = File(dir, "RAJA-TV.part")
+        val tmp = File(dir, "RAJA-TV-${v.code}.part")
+        // Pieces of other versions are of no use.
+        dir.listFiles()?.filter { it.name.endsWith(".part") && it != tmp }?.forEach { it.delete() }
         progress.value = 0
         try {
-            Repo.http.newCall(Request.Builder().url(v.url).build()).execute().use { r ->
-                if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                val body = r.body ?: throw IOException("Empty")
-                val total = body.contentLength()
-                body.byteStream().use { input ->
-                    tmp.outputStream().use { output ->
-                        val buf = ByteArray(64 * 1024)
-                        var done = 0L
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            output.write(buf, 0, n)
-                            done += n
-                            if (total > 0) progress.value = (done * 100 / total).toInt()
-                        }
+            val urls = listOf(v.url, v.mirror).filter { it.isNotBlank() }.distinct()
+            var last: Exception = IOException("No link")
+            for (attempt in 0 until 6) {
+                val url = urls[(attempt / 2) % urls.size]
+                try {
+                    fetch(url, tmp)
+                    if (!tmp.renameTo(out)) {
+                        tmp.copyTo(out, overwrite = true)
+                        tmp.delete()
+                    }
+                    return@withContext out
+                } catch (e: IOException) {
+                    last = e
+                    kotlinx.coroutines.delay(1_500L * (attempt + 1))
+                }
+            }
+            tmp.delete()
+            throw last
+        } finally {
+            progress.value = null
+        }
+    }
+
+    /** Appends to [tmp] from where it stopped; done when the whole file is there. */
+    private fun fetch(url: String, tmp: File) {
+        val have = if (tmp.exists()) tmp.length() else 0L
+        val req = Request.Builder().url(url).apply { if (have > 0) header("Range", "bytes=$have-") }.build()
+        client.newCall(req).execute().use { r ->
+            if (r.code == 416) return // already complete
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            val body = r.body ?: throw IOException("Empty")
+            val resumed = r.code == 206
+            val start = if (resumed) have else 0L
+            val total = body.contentLength().let { if (it > 0) it + start else -1L }
+            var done = start
+            body.byteStream().use { input ->
+                java.io.FileOutputStream(tmp, resumed).use { output ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        output.write(buf, 0, n)
+                        done += n
+                        if (total > 0) progress.value = (done * 100 / total).toInt().coerceIn(0, 99)
                     }
                 }
             }
-            if (!tmp.renameTo(out)) {
-                tmp.copyTo(out, overwrite = true)
-                tmp.delete()
-            }
-            out
-        } finally {
-            progress.value = null
+            if (total > 0 && done < total) throw IOException("Cut at $done of $total")
         }
     }
 }

@@ -249,7 +249,9 @@ export class PanelApp {
     const { tag, notes } = await this.latestRelease();
     const m = tag.match(/(\d+)$/);
     if (!m) return fail(503, "unknown", "No version");
-    return json({ ok: true, code: Number(m[1]), name: tag.replace(/^v/, ""), url: url.origin + "/app.apk", notes });
+    // The app downloads straight from GitHub's file servers (fast, resumable); the panel's own link is the spare.
+    const direct = "https://github.com/raja2022itti-lang/-Download/releases/download/" + encodeURIComponent(tag) + "/RAJA-TV.apk";
+    return json({ ok: true, code: Number(m[1]), name: tag.replace(/^v/, ""), url: direct, mirror: url.origin + "/app.apk", notes });
   }
 
   /** The light TV guide (now and next for every channel), built every 2 hours by GitHub Actions. */
