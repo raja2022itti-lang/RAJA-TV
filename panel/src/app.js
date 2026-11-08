@@ -70,6 +70,9 @@ export function normTitle(t) {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
+/** Where request pictures may come from: IMDb, Apple, Wikipedia. */
+const POSTER_HOSTS = /^https:\/\/(m\.media-amazon\.com|[a-z0-9]+\.mzstatic\.com|upload\.wikimedia\.org)\//;
+
 /** WhatsApp number in international form, digits only ("0551234567" → "966551234567"); "" if none. */
 export function normPhone(p) {
   let d = String(p || "").replace(/\D/g, "");
@@ -685,7 +688,7 @@ export class PanelApp {
       c.id, c.server_id, title, kind, norm, year, seasons, lang, now, now);
     // A poster for the supplier's form (and its WhatsApp preview): the one the customer picked, or found by the title.
     const picked = str(b.poster, 500);
-    const poster = /^https:\/\/(m\.media-amazon\.com|[a-z0-9]+\.mzstatic\.com)\//.test(picked) ? picked : await this.findPoster(title, kind, year);
+    const poster = POSTER_HOSTS.test(picked) ? picked : await this.findPoster(title, kind, year);
     if (poster) r = this.db.one(`UPDATE requests SET poster = ? WHERE id = ? RETURNING *`, poster, r.id);
     return json({ ok: true, request: this.publicRequest(r) });
   }
@@ -782,11 +785,45 @@ export class PanelApp {
     }
   }
 
-  /** IMDb suggestions, with Wikidata first when the title is typed in Arabic. */
+  /**
+   * Arabic and Gulf series and films that IMDb barely knows: Arabic Wikipedia's articles about them,
+   * with the poster from the article. [{ id, title, year, kind, poster }].
+   */
+  async arWiki(title) {
+    try {
+      const u = "https://ar.wikipedia.org/w/api.php?format=json&origin=*&action=query&generator=search&gsrlimit=8" +
+        "&prop=pageimages|description&piprop=thumbnail&pithumbsize=600&gsrsearch=" + encodeURIComponent(title.trim());
+      const o = await this.getJson(u);
+      const pages = Object.values((o && o.query && o.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+      return pages.map((p) => {
+        const about = (p.title || "") + " " + (p.description || "");
+        const kind = /مسلسل|برنامج تلفزيوني|سلسلة/.test(about) ? "series" : /فيلم/.test(about) ? "movie" : null;
+        const poster = p.thumbnail && p.thumbnail.source;
+        if (!kind || !poster) return null;
+        const year = (about.match(/\b(19[5-9]\d|20\d\d)\b/) || [])[1] || "";
+        const name = String(p.title || "").replace(/\s*\((?:مسلسل|فيلم)[^)]*\)\s*$/, "");
+        return { id: "arwiki:" + p.pageid, title: name, year, kind, poster };
+      }).filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
+  /** IMDb suggestions; typed in Arabic: Wikidata (dubbed Turkish…) and Arabic Wikipedia (Arabic works) first. */
   async titles(title) {
-    const arabicFirst = /[\u0600-\u06FF]/.test(title) ? await this.arabic(title) : [];
-    const seen = new Set(arabicFirst.map((x) => x.id));
-    return arabicFirst.concat((await this.imdb(title)).filter((x) => !seen.has(x.id)));
+    const ar = /[\u0600-\u06FF]/.test(title);
+    const [wd, wiki, imdb] = await Promise.all([
+      ar ? this.arabic(title) : [], ar ? this.arWiki(title) : [], this.imdb(title),
+    ]);
+    const out = [], ids = new Set(), names = new Set();
+    for (const x of [...wd, ...wiki, ...imdb]) {
+      const n = normTitle(x.title) + ":" + x.kind;
+      if (ids.has(x.id) || names.has(n)) continue;
+      ids.add(x.id);
+      names.add(n);
+      out.push(x);
+    }
+    return out;
   }
 
   async imdbPoster(title, kind, year) {
@@ -797,7 +834,7 @@ export class PanelApp {
 
   /** A request's picture through the panel, so the panel page can share it as a photo (IMDb and Apple only). */
   async poster(u) {
-    const ok = /^https:\/\/(m\.media-amazon\.com|[a-z0-9]+\.mzstatic\.com)\/[^\s]+$/.test(String(u || ""));
+    const ok = POSTER_HOSTS.test(String(u || "")) && !/\s/.test(String(u));
     if (!ok) return fail(400, "url", "Not a poster");
     const r = await this.http(u, { headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
     if (!r.ok) return fail(502, "poster", "ما قدرنا نجيب الصورة.");

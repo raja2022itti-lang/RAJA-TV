@@ -315,6 +315,15 @@ test("film and series requests", async () => {
         { id: "tt0903747", qid: "tvSeries", y: 2008, l: "Breaking Bad", i: { imageUrl: "https://m.media-amazon.com/images/M/bb._V1_.jpg" } },
       ] });
     }
+    if (url.startsWith("https://ar.wikipedia.org/") && !url.includes(encodeURIComponent("الست"))) return Response.json({});
+    if (url.startsWith("https://ar.wikipedia.org/")) {
+      return Response.json({ query: { pages: {
+        "11": { pageid: 11, index: 1, title: "الست موناليزا", description: "مسلسل تلفزيوني مصري 2026",
+          thumbnail: { source: "https://upload.wikimedia.org/wikipedia/ar/thumb/m.jpg/600px-m.jpg" } },
+        "12": { pageid: 12, index: 2, title: "مي عمر", description: "ممثلة مصرية", thumbnail: { source: "https://upload.wikimedia.org/x.jpg" } },
+      } } });
+    }
+    if (url.includes("action=wbsearchentities") && url.includes(encodeURIComponent("الست"))) return Response.json({ search: [] });
     if (url.includes("action=wbsearchentities")) return Response.json({ search: [{ id: "Q1" }, { id: "Q2" }] });
     if (url.includes("action=wbgetentities")) {
       return Response.json({ entities: {
@@ -363,6 +372,10 @@ test("film and series requests", async () => {
     poster: "https://m.media-amazon.com/images/M/osman._V1_SX600.jpg" }]);
   // The panel hands a request's picture to its page (only IMDb/Apple pictures).
   assert.equal((await call(app, "GET", "/admin/api/poster?u=" + encodeURIComponent("https://evil.example/x.jpg"))).status, 400);
+  // Arabic series IMDb barely knows: from Arabic Wikipedia.
+  const mona = (await call(app, "GET", "/api/lookup?q=" + encodeURIComponent("الست موناليزا"))).body.results;
+  assert.deepEqual(mona.map((x) => [x.title, x.year, x.kind, x.poster]),
+    [["الست موناليزا", "2026", "series", "https://upload.wikimedia.org/wikipedia/ar/thumb/m.jpg/600px-m.jpg"]]);
   // Not on IMDb: Apple's catalogue.
   const rare = await call(app, "POST", "/api/request", { ...me, title: "فيلم نادر", kind: "movie" });
   assert.equal(rare.body.request.poster, "https://is1.mzstatic.com/a/600x600bb.jpg");
