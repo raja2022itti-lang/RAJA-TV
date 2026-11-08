@@ -241,7 +241,27 @@ enum class S(val ar: String, val en: String) {
     Stretch("تمديد على كامل الشاشة", "Stretch to full screen"),
     Boxed("مربع (صورة أوضح)", "Box (sharper picture)"),
     NoExtraAudio("ما فيه مسارات صوت إضافية لهذا البث.", "No extra audio tracks for this stream."),
-    TrackN("مسار %d", "Track %d");
+    TrackN("مسار %d", "Track %d"),
+
+    // film and series requests
+    RequestMovie("اطلب فيلم", "Request a film"),
+    RequestShow("اطلب مسلسل", "Request a series"),
+    RequestTitle("اطلب فيلم أو مسلسل", "Request a film or series"),
+    RequestHint("مو لاقي اللي تبيه؟ اكتب اسمه ونجيبه لك إن شاء الله، ويوصلك تنبيه هنا لما يصير موجود.", "Can't find it? Type its name and we'll ask for it; you'll be told here when it's in."),
+    RequestKindMovie("فيلم", "Film"),
+    RequestKindShow("مسلسل", "Series"),
+    RequestName("اسم الفيلم أو المسلسل", "Name of the film or series"),
+    RequestSend("أرسل الطلب", "Send request"),
+    RequestSent("وصل طلبك ✓ نبلغك لما يصير موجود.", "Request received ✓ We'll tell you when it's in."),
+    RequestAgain("طلبته من قبل، وهو تحت المتابعة.", "You've already asked for it; it's on its way."),
+    RequestFor("اطلب «%s»", "Request \"%s\""),
+    MyRequests("طلباتي", "My requests"),
+    NoRequests("ما طلبت شي بعد.", "No requests yet."),
+    ReqNew("قيد الطلب", "Requested"),
+    ReqSent("أُرسل للمزوّد", "Sent to the provider"),
+    ReqAvailable("متوفر ✓", "Available ✓"),
+    ReqRejected("غير متوفر عند المزوّد", "Not available from the provider"),
+    RequestReady("✅ طلبك «%s» صار موجود · اضغط تشوفه", "✅ \"%s\" you asked for is in · press to see it");
 
     /** In the viewer's language (read inside a screen, it redraws when the language changes). */
     val t: String get() = if (Lang.en) en else ar

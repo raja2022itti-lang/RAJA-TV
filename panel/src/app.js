@@ -33,11 +33,45 @@ export function migrate(db) {
   const cols = db.all(`PRAGMA table_info(customers)`).map((c) => c.name);
   if (!cols.includes("server_exp")) db.all(`ALTER TABLE customers ADD COLUMN server_exp TEXT NOT NULL DEFAULT ''`);
   if (!cols.includes("server_status")) db.all(`ALTER TABLE customers ADD COLUMN server_status TEXT NOT NULL DEFAULT ''`);
+  // Added later: the supplier's WhatsApp for each server, and when its library was last searched.
+  const scols = db.all(`PRAGMA table_info(servers)`).map((c) => c.name);
+  if (!scols.includes("whatsapp")) db.all(`ALTER TABLE servers ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''`);
+  if (!scols.includes("library_at")) db.all(`ALTER TABLE servers ADD COLUMN library_at INTEGER NOT NULL DEFAULT 0`);
+  // Films and series the customers ask for. status: new → sent (to the supplier) → available | rejected.
+  db.all(`CREATE TABLE IF NOT EXISTS requests(
+    id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, server_id INTEGER NOT NULL, title TEXT NOT NULL,
+    kind TEXT NOT NULL, norm TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', found TEXT NOT NULL DEFAULT '',
+    created INTEGER, updated INTEGER, seen INTEGER NOT NULL DEFAULT 0)`);
+  db.all(`CREATE INDEX IF NOT EXISTS requests_open ON requests(server_id, status)`);
   db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
 
 // ------------------------------------------------------------------ helpers
+
+/**
+ * A title reduced for matching ("AR - Maraya 99 (2023) 4K", "مَرايا ٩٩" → "maraya99", "مرايا99"):
+ * one spelling for the Arabic letters, no marks, years, quality tags or punctuation.
+ */
+export function normTitle(t) {
+  return String(t || "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/\((?:19|20)\d\d\)|\b(?:19|20)\d\d\b/g, " ")
+    .replace(/\b(?:4k|uhd|fhd|hd|sd|hevc|multi ?sub|dubbed|مدبلج|مترجم)\b/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/** WhatsApp number in international form, digits only ("0551234567" → "966551234567"); "" if none. */
+export function normPhone(p) {
+  let d = String(p || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (/^05\d{8}$/.test(d)) d = "966" + d.slice(1);
+  return d.length >= 8 && d.length <= 15 ? d : "";
+}
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
@@ -201,6 +235,8 @@ export class PanelApp {
       }
       if (path === "/api/login" && method === "POST") return await this.appLogin(request);
       if (path === "/api/found" && method === "POST") return await this.appFound(request);
+      if (path === "/api/request" && method === "POST") return await this.appRequest(request);
+      if (path === "/api/requests" && method === "POST") return await this.appRequests(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
       if (path === "/api/version") return await this.version(url);
       if (path === "/api/guide") return await this.guide();
@@ -541,6 +577,9 @@ export class PanelApp {
       return json({ ok: true, reached: info.auth !== null, valid: info.auth, customer: fresh });
     }
     if (route === "import" && method === "POST") return this.importLines(await this.body(request));
+    if (route === "requests" && method === "GET") return json({ ok: true, ...this.requestGroups() });
+    if (route === "requests/status" && method === "POST") return this.setRequests(await this.body(request));
+    if (route === "requests/check" && method === "POST") return json({ ok: true, found: await this.checkLibraries(true) });
     if (route === "releases" && method === "GET") return await this.releases();
     if (route === "rollback" && method === "POST") return await this.rollback(await this.body(request));
     return fail(404, "not_found", "Not found");
@@ -601,15 +640,171 @@ export class PanelApp {
     return json({ ok: true, version });
   }
 
+  // ------------------------------------------------------------ film and series requests
+
+  /** The customer behind the app's saved details (any server), or null. */
+  customerFor(b) {
+    const username = str(b.username, 120), password = str(b.password, 120);
+    if (!username || !password) return null;
+    return this.db.one(`SELECT * FROM customers WHERE username = ? AND password = ? ORDER BY enabled DESC, id DESC`, username, password);
+  }
+
+  /** A customer asks for a film or a series from the app. */
+  async appRequest(request) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    if (this.limited("req:" + ip, 30)) return fail(429, "too_many", "طلبات كثيرة. حاول بعد شوي.");
+    const b = await this.body(request);
+    const c = this.customerFor(b);
+    if (!c || !c.enabled) {
+      this.failed("req:" + ip);
+      return fail(401, "auth", "سجّل الدخول مرة ثانية.");
+    }
+    const title = str(b.title, 100).replace(/\s+/g, " ");
+    const kind = b.kind === "series" ? "series" : "movie";
+    const norm = normTitle(title);
+    if (norm.length < 2) return fail(400, "title", "اكتب اسم الفيلم أو المسلسل.");
+    const same = this.db.one(`SELECT * FROM requests WHERE customer_id = ? AND norm = ? AND status IN ('new','sent')`, c.id, norm);
+    if (same) return json({ ok: true, request: this.publicRequest(same), again: true });
+    const open = this.db.one(`SELECT COUNT(*) AS n FROM requests WHERE customer_id = ? AND status IN ('new','sent')`, c.id).n;
+    if (open >= 10) return fail(429, "many", "عندك 10 طلبات تحت المتابعة. انتظر لين تتوفر.");
+    this.failed("req:" + ip); // counts toward the per-line limit too
+    const now = Date.now();
+    const r = this.db.one(
+      `INSERT INTO requests(customer_id, server_id, title, kind, norm, created, updated) VALUES(?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+      c.id, c.server_id, title, kind, norm, now, now);
+    return json({ ok: true, request: this.publicRequest(r) });
+  }
+
+  /** The customer's requests (newest first); [seen] lists the ones the app has now shown as available. */
+  async appRequests(request) {
+    const b = await this.body(request);
+    const c = this.customerFor(b);
+    if (!c) return fail(401, "auth", "سجّل الدخول مرة ثانية.");
+    const seen = Array.isArray(b.seen) ? b.seen.map(Number).filter(Number.isInteger).slice(0, 50) : [];
+    for (const id of seen) this.db.all(`UPDATE requests SET seen = 1 WHERE id = ? AND customer_id = ?`, id, c.id);
+    const rows = this.db.all(`SELECT * FROM requests WHERE customer_id = ? ORDER BY id DESC LIMIT 30`, c.id);
+    return json({ ok: true, requests: rows.map((r) => this.publicRequest(r)) });
+  }
+
+  publicRequest(r) {
+    return { id: r.id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created, seen: !!r.seen };
+  }
+
+  /** For the panel: requests of the same title on the same server shown once, with how many asked. */
+  requestGroups() {
+    const rows = this.db.all(
+      `SELECT r.*, c.name AS customer_name, c.username AS customer_username FROM requests r
+       LEFT JOIN customers c ON c.id = r.customer_id ORDER BY r.id DESC LIMIT 2000`);
+    const map = new Map();
+    for (const r of rows) {
+      const key = r.server_id + ":" + r.norm + ":" + r.status;
+      let g = map.get(key);
+      if (!g) {
+        g = { server_id: r.server_id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created, ids: [], customers: [] };
+        map.set(key, g);
+      }
+      g.ids.push(r.id);
+      g.customers.push(r.customer_name || r.customer_username || "؟");
+      if (r.created < g.created) g.created = r.created;
+    }
+    const order = { new: 0, sent: 1, available: 2, rejected: 3 };
+    const groups = [...map.values()].sort((a, b) => order[a.status] - order[b.status] || b.ids.length - a.ids.length || b.created - a.created);
+    return { groups };
+  }
+
+  setRequests(b) {
+    const status = str(b.status, 20);
+    const ids = Array.isArray(b.ids) ? b.ids.map(Number).filter(Number.isInteger).slice(0, 500) : [];
+    if (status === "delete") {
+      for (const id of ids) this.db.all(`DELETE FROM requests WHERE id = ?`, id);
+      return json({ ok: true });
+    }
+    if (!["new", "sent", "available", "rejected"].includes(status)) return fail(400, "status", "حالة غير صحيحة.");
+    const now = Date.now();
+    for (const id of ids) this.db.all(`UPDATE requests SET status = ?, updated = ?, seen = 0 WHERE id = ?`, status, now, id);
+    return json({ ok: true });
+  }
+
+  /**
+   * Searches each server's own film and series lists for the open requests (through one of its customers'
+   * lines); a title found there becomes "available" and the customer's app says so. Every 3 hours, or now.
+   * Returns how many requests were found.
+   */
+  async checkLibraries(force = false) {
+    const servers = this.db.all(
+      `SELECT DISTINCT s.* FROM servers s JOIN requests r ON r.server_id = s.id WHERE r.status IN ('new','sent')`);
+    let found = 0;
+    for (const s of servers) {
+      if (!force && Date.now() - s.library_at < 3 * 3600_000) continue;
+      const line = this.db.one(
+        `SELECT username, password FROM customers WHERE server_id = ? AND enabled = 1 ORDER BY last_login DESC, id DESC LIMIT 1`, s.id);
+      if (!line) continue;
+      const open = this.db.all(`SELECT * FROM requests WHERE server_id = ? AND status IN ('new','sent')`, s.id);
+      for (const kind of ["movie", "series"]) {
+        const want = open.filter((r) => r.kind === kind && r.norm.length >= 2 && !r.found);
+        if (!want.length) continue;
+        const action = kind === "series" ? "get_series" : "get_vod_streams";
+        const url = `${s.url}/player_api.php?username=${encodeURIComponent(line.username)}&password=${encodeURIComponent(line.password)}&action=${action}`;
+        try {
+          await this.scanNames(url, (name) => {
+            const n = normTitle(name);
+            for (const r of want) {
+              if (!r.found && n.includes(r.norm)) r.found = name.slice(0, 120);
+            }
+          });
+        } catch {}
+        const now = Date.now();
+        for (const r of want) {
+          if (!r.found) continue;
+          this.db.all(`UPDATE requests SET status = 'available', found = ?, updated = ?, seen = 0 WHERE id = ?`, r.found, now, r.id);
+          found++;
+        }
+      }
+      this.db.all(`UPDATE servers SET library_at = ? WHERE id = ?`, Date.now(), s.id);
+    }
+    return found;
+  }
+
+  /** Reads a (possibly huge) Xtream list as it arrives and hands each "name" to [onName], without keeping it. */
+  async scanNames(url, onName) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const r = await this.http(url, { signal: ctl.signal, headers: { "user-agent": "RAJA Panel" } });
+      if (!r.ok || !r.body) return;
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      const re = /"name"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+      let buf = "";
+      for (;;) {
+        const { done, value } = await reader.read();
+        buf += done ? dec.decode() : dec.decode(value, { stream: true });
+        re.lastIndex = 0;
+        let m, end = 0;
+        while ((m = re.exec(buf))) {
+          let name = m[1];
+          try { name = JSON.parse('"' + m[1] + '"'); } catch {}
+          onName(name);
+          end = re.lastIndex;
+        }
+        buf = buf.slice(Math.max(end, buf.length - 400));
+        if (done) break;
+      }
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
   data() {
     const servers = this.db.all(
-      `SELECT s.id, s.name, s.url, COUNT(c.id) AS count FROM servers s LEFT JOIN customers c ON c.server_id = s.id
+      `SELECT s.id, s.name, s.url, s.whatsapp, COUNT(c.id) AS count FROM servers s LEFT JOIN customers c ON c.server_id = s.id
        GROUP BY s.id ORDER BY s.name COLLATE NOCASE`);
     const customers = this.db.all(
       `SELECT id, server_id, username, password, name, note, enabled, expires, created, last_login, logins,
        server_exp, server_status FROM customers ORDER BY id DESC`);
     const code = this.meta("downloader_code");
-    return { servers, customers, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code };
+    const open = this.db.one(`SELECT COUNT(DISTINCT server_id || ':' || norm) AS n FROM requests WHERE status = 'new'`).n;
+    return { servers, customers, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code };
   }
 
   serverByUrl(url) {
@@ -627,8 +822,15 @@ export class PanelApp {
     if (!url) return fail(400, "url", "رابط السيرفر غير صحيح. مثال: http://server.com:8080");
     const other = this.serverByUrl(url);
     if (other && other.id !== id) return fail(409, "exists", `هذا الرابط موجود باسم «${other.name}».`);
-    if (id == null) return json({ ok: true, server: this.createServer(url, name) });
-    const s = this.db.one(`UPDATE servers SET name = ?, url = ? WHERE id = ? RETURNING *`, name || new URL(url).hostname, url, id);
+    const wa = normPhone(b.whatsapp);
+    if (str(b.whatsapp, 40) && !wa) return fail(400, "whatsapp", "رقم واتساب غير صحيح. مثال: 0551234567 أو 9665…");
+    if (id == null) {
+      const created = this.createServer(url, name);
+      if (wa) this.db.all(`UPDATE servers SET whatsapp = ? WHERE id = ?`, wa, created.id);
+      return json({ ok: true, server: { ...created, whatsapp: wa } });
+    }
+    const s = this.db.one(`UPDATE servers SET name = ?, url = ?, whatsapp = ? WHERE id = ? RETURNING *`,
+      name || new URL(url).hostname, url, wa, id);
     return s ? json({ ok: true, server: s }) : fail(404, "not_found", "السيرفر غير موجود.");
   }
 

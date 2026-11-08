@@ -65,6 +65,38 @@ object Panel {
         }.awaitAll().firstOrNull { it != null }
     }
 
+    /** A film or series the customer asked for, and where it stands (new, sent, available, rejected). */
+    class Ask(val id: Int, val title: String, val kind: String, val status: String, val found: String, val seen: Boolean)
+
+    private fun creds(): JSONObject {
+        val a = Repo.store.account ?: throw PanelDenied("سجّل الدخول.", "auth")
+        return JSONObject().put("username", a.user).put("password", a.pass)
+    }
+
+    private fun requestOf(o: JSONObject) = Ask(
+        o.optInt("id"), o.optString("title"), o.optString("kind"), o.optString("status"), o.optString("found"), o.optBoolean("seen")
+    )
+
+    private fun answer(code: Int, o: JSONObject): JSONObject {
+        if (code in 200..299 && o.optBoolean("ok")) return o
+        throw PanelDenied(o.optString("message").ifBlank { "HTTP $code" }, o.optString("error"))
+    }
+
+    /** Sends a request; the second value is true when the customer had already asked for it. */
+    suspend fun request(title: String, kind: String): Pair<Ask, Boolean> = withContext(Dispatchers.IO) {
+        val (code, o) = post("/api/request", creds().put("title", title.trim()).put("kind", kind))
+        val ok = answer(code, o)
+        requestOf(ok.getJSONObject("request")) to ok.optBoolean("again")
+    }
+
+    /** The customer's requests, newest first; [seen]: the ones just shown as available. */
+    suspend fun requests(seen: List<Int> = emptyList()): List<Ask> = withContext(Dispatchers.IO) {
+        val body = creds().put("seen", org.json.JSONArray(seen))
+        val (code, o) = post("/api/requests", body)
+        val list = answer(code, o).optJSONArray("requests") ?: return@withContext emptyList()
+        (0 until list.length()).map { requestOf(list.getJSONObject(it)) }
+    }
+
     private fun post(path: String, json: JSONObject): Pair<Int, JSONObject> {
         val body = json.put("app", "RAJA TV ${BuildConfig.VERSION_NAME}").toString().toRequestBody("application/json".toMediaType())
         val req = Request.Builder().url("$url$path").post(body).build()

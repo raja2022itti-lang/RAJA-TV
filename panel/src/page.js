@@ -173,7 +173,8 @@ function ago(ms){
 }
 
 function render(){
-  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  var nreq = S.data.requests_new || 0;
+  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
   app.innerHTML =
     '<header><div class="wrap"><div class="logo">RAJA <b>Panel</b></div><div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
@@ -183,7 +184,82 @@ function render(){
     }).join("") + '</nav>';
   app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
   var main = document.getElementById("main");
-  ({ customers: viewCustomers, add: viewAdd, servers: viewServers, settings: viewSettings })[S.tab](main);
+  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, servers: viewServers, settings: viewSettings })[S.tab](main);
+}
+
+// ------------------------------------------------------------ film and series requests
+var REQ_STATUS = { "new": ["soon","جديد"], sent: ["","أُرسل للمورد"], available: ["ok","متوفر ✓"], rejected: ["off","مرفوض"] };
+
+function waMessage(server, groups){
+  var films = groups.filter(function(g){ return g.kind !== "series"; });
+  var shows = groups.filter(function(g){ return g.kind === "series"; });
+  var line = function(g){ return "• " + g.title + (g.ids.length > 1 ? " (" + g.ids.length + " طلبات)" : ""); };
+  var t = "السلام عليكم، طلبات عملائي على سيرفر " + server.name + ":\n";
+  if (films.length) t += "\n🎬 أفلام:\n" + films.map(line).join("\n") + "\n";
+  if (shows.length) t += "\n📺 مسلسلات:\n" + shows.map(line).join("\n") + "\n";
+  return t + "\nشكرًا لك 🌹";
+}
+
+function viewRequests(main){
+  main.innerHTML = '<h2>طلبات الأفلام والمسلسلات</h2><div class="small muted">العملاء يطلبونها من التطبيق. أرسل الجديد لمورد كل سيرفر بضغطة على واتساب. اللوحة تدوّر في مكتبة السيرفر كل 3 ساعات، ولما تلقى الطلب يصير «متوفر» ويوصل العميل تنبيه في التطبيق.</div>' +
+    '<button class="btn full" id="chk" style="margin-top:10px">🔍 دوّر في مكتبات السيرفرات الحين</button><div id="rq" class="stack" style="margin-top:12px"><div class="card muted">جاري التحميل…</div></div>';
+  document.getElementById("chk").onclick = function(){
+    var b = this; b.disabled = true; b.textContent = "جاري البحث… (حتى دقيقة)";
+    api("requests/check", "POST", {}).then(function(r){ toast(r.found ? "لقينا " + r.found + " طلب متوفر ✓" : "ما لقينا شي جديد في المكتبات"); fillRequests(); })
+      .catch(function(e){ toast(e.message); }).then(function(){ b.disabled = false; b.textContent = "🔍 دوّر في مكتبات السيرفرات الحين"; });
+  };
+  fillRequests();
+}
+
+function fillRequests(){
+  api("requests").then(function(r){
+    var box = document.getElementById("rq");
+    if (!box) return;
+    if (!r.groups.length){ box.innerHTML = '<div class="card muted">ما فيه طلبات بعد. لما يطلب عميل فيلم أو مسلسل من التطبيق يطلع هنا.</div>'; return; }
+    var all = {};
+    r.groups.forEach(function(g){ (all[g.server_id] = all[g.server_id] || []).push(g); });
+    var h = "";
+    Object.keys(all).forEach(function(sid){
+      var srv = S.data.servers.find(function(x){ return x.id === +sid; }) || { id: +sid, name: "سيرفر محذوف", whatsapp: "" };
+      var groups = all[sid], fresh = groups.filter(function(g){ return g.status === "new"; });
+      h += '<div class="card stack" data-sid="' + sid + '"><div class="row"><b style="flex:1">🖥️ ' + esc(srv.name) + '</b>' +
+        (srv.whatsapp ? '<span class="small muted" dir="ltr">+' + esc(srv.whatsapp) + '</span>' : '<span class="chip off">بدون رقم مورد</span>') + '</div>';
+      if (fresh.length) h += '<button class="btn acc full" data-a="wa">📲 أرسل الجديد للمورد على واتساب (' + fresh.length + ')</button>';
+      if (!srv.whatsapp) h += '<div class="small muted">أضف رقم واتساب المورد من تبويب السيرفرات ← تعديل، عشان تنفتح محادثته على طول.</div>';
+      groups.forEach(function(g, i){
+        var st = REQ_STATUS[g.status] || ["", g.status];
+        h += '<div class="cust" data-i="' + i + '"><div class="top row"><span>' + (g.kind === "series" ? "📺" : "🎬") + '</span><b class="nm" style="flex:1">' + esc(g.title) + '</b>' +
+          (g.ids.length > 1 ? '<span class="chip">طلبه ' + g.ids.length + '</span>' : '') + '<span class="chip ' + st[0] + '">' + st[1] + '</span></div>' +
+          '<div class="small muted">' + esc(g.customers.slice(0, 5).join("، ")) + (g.customers.length > 5 ? "…" : "") + ' · ' + ago(g.created) + '</div>' +
+          (g.found ? '<div class="small">موجود في السيرفر باسم: <b>' + esc(g.found) + '</b></div>' : '') +
+          '<div class="row" style="margin-top:6px">' +
+          (g.status === "new" ? '<button class="btn sm" data-s="sent">تم الإرسال</button>' : '') +
+          (g.status === "new" || g.status === "sent" ? '<button class="btn sm" data-s="available">صار متوفر</button><button class="btn sm" data-s="rejected">رفض</button>' : '') +
+          (g.status === "available" || g.status === "rejected" ? '<button class="btn sm" data-s="new">رجّعه جديد</button>' : '') +
+          '<button class="btn sm red" data-s="delete">حذف</button></div></div>';
+      });
+      h += '</div>';
+      all[sid].srv = srv;
+    });
+    box.innerHTML = h;
+    box.querySelectorAll(".card[data-sid]").forEach(function(card){
+      var groups = all[card.dataset.sid], srv = groups.srv;
+      var wa = card.querySelector('[data-a="wa"]');
+      if (wa) wa.onclick = function(){
+        var fresh = groups.filter(function(g){ return g.status === "new"; });
+        window.open("https://wa.me/" + (srv.whatsapp || "") + "?text=" + encodeURIComponent(waMessage(srv, fresh)), "_blank");
+        var ids = [].concat.apply([], fresh.map(function(g){ return g.ids; }));
+        api("requests/status", "POST", { ids: ids, status: "sent" }).then(function(){ toast("انحطت «أُرسل للمورد»"); fillRequests(); load(); }).catch(function(e){ toast(e.message); });
+      };
+      card.querySelectorAll(".cust button[data-s]").forEach(function(b){
+        b.onclick = function(){
+          var g = groups[+b.closest(".cust").dataset.i], st = b.dataset.s;
+          if (st === "delete" && !confirm("حذف طلب «" + g.title + "»؟")) return;
+          api("requests/status", "POST", { ids: g.ids, status: st }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
+        };
+      });
+    });
+  }).catch(function(e){ var b = document.getElementById("rq"); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 
 // ------------------------------------------------------------ customers
@@ -377,10 +453,12 @@ function viewServers(main){
     '<div class="stack" style="margin-top:12px">' + (S.data.servers.length ? S.data.servers.map(function(s){
       return '<div class="card" data-id="' + s.id + '"><div class="top row"><b style="flex:1">' + esc(s.name) + '</b><span class="chip">' + s.count + ' عميل</span></div>' +
         '<div class="kv" style="margin:6px 0 10px"><code>' + esc(s.url) + '</code></div>' +
+        (s.whatsapp ? '<div class="small muted" style="margin-bottom:8px">📲 المورد: <span dir="ltr">+' + esc(s.whatsapp) + '</span></div>' : '') +
         '<div class="row"><button class="btn sm" data-a="edit">تعديل</button><button class="btn sm" data-a="list">عرض العملاء</button>' +
         '<button class="btn sm red" data-a="del">حذف</button></div></div>'; }).join("") : '<div class="card muted">ما فيه سيرفرات بعد.</div>') +
     '</div><h2>سيرفر جديد</h2><div class="card stack" id="ns"><div><label>الاسم (مثل: سيرفر اكس)</label><input name="name"></div>' +
     '<div><label>رابط السيرفر</label><input name="url" dir="ltr" placeholder="http://server.com:8080" autocapitalize="off" autocorrect="off"></div>' +
+    '<div><label>واتساب المورد (اختياري، لإرسال طلبات العملاء)</label><input name="whatsapp" dir="ltr" inputmode="tel" placeholder="0551234567"></div>' +
     '<div id="se"></div><button class="btn acc full" id="sgo">إضافة السيرفر</button></div>';
   main.querySelectorAll(".card[data-id] button").forEach(function(b){
     b.onclick = function(){
@@ -388,7 +466,8 @@ function viewServers(main){
       if (b.dataset.a === "list"){ S.tab = "customers"; S.server = String(id); S.q = ""; render(); }
       if (b.dataset.a === "del" && confirm("حذف " + s.name + "؟")) api("servers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
       if (b.dataset.a === "edit") sheet('<h2 style="margin-top:0">تعديل السيرفر</h2><div class="stack"><div><label>الاسم</label><input name="name" value="' + esc(s.name) + '"></div>' +
-        '<div><label>الرابط</label><input name="url" dir="ltr" value="' + esc(s.url) + '"></div><div class="small muted">تغيير الرابط ينقل ' + s.count + ' عميل للرابط الجديد.</div><div id="e"></div>' +
+        '<div><label>الرابط</label><input name="url" dir="ltr" value="' + esc(s.url) + '"></div>' +
+        '<div><label>واتساب المورد</label><input name="whatsapp" dir="ltr" inputmode="tel" value="' + esc(s.whatsapp || "") + '" placeholder="0551234567"></div><div class="small muted">تغيير الرابط ينقل ' + s.count + ' عميل للرابط الجديد.</div><div id="e"></div>' +
         '<div class="row"><button class="btn acc" id="save">حفظ</button><button class="btn" id="cancel">إلغاء</button></div></div>', function(sh, close){
           sh.querySelector("#cancel").onclick = close;
           sh.querySelector("#save").onclick = function(){

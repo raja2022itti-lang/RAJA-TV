@@ -11,10 +11,21 @@ export class Panel extends DurableObject {
       one: (q, ...args) => sql.exec(q, ...args).toArray()[0] ?? null,
     };
     this.app = new PanelApp(db, env);
+    this.ctx = ctx;
   }
 
-  fetch(request) {
+  async fetch(request) {
+    // Every 3 hours the servers' libraries are searched for what the customers asked for.
+    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + 3 * 3600_000);
     return this.app.fetch(request);
+  }
+
+  async alarm() {
+    try {
+      await this.app.checkLibraries();
+    } finally {
+      await this.ctx.storage.setAlarm(Date.now() + 3 * 3600_000);
+    }
   }
 }
 

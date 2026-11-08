@@ -185,6 +185,11 @@ fun HomeScreen(state: HomeState) {
                         .padding(top = 8.dp)
                 )
             }
+            RequestReadyStrip { r ->
+                state.query = r.found.ifBlank { r.title }
+                refresh()
+                nav.go(Screen.Search)
+            }
             update?.let { v ->
                 // A newer version: one press downloads and installs it (no Downloader, no code).
                 Text(
@@ -424,7 +429,15 @@ fun SearchScreen(state: HomeState) {
             val r = results
             when {
                 r == null -> item { Text(S.TypeTwo.t, style = txt(16, color = K.Text2)) }
-                r.first.isEmpty() && r.second.isEmpty() && r.third.isEmpty() -> item { Text(S.NothingFound.t, style = txt(16, color = K.Text2)) }
+                r.first.isEmpty() && r.second.isEmpty() && r.third.isEmpty() -> item {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(S.NothingFound.t, style = txt(16, color = K.Text2))
+                        // Not there: ask for it in one press.
+                        if (Repo.store.account?.panel == true) {
+                            Btn(S.RequestFor.f(state.query.trim()), primary = true) { nav.go(Screen.Request("movie", state.query.trim())) }
+                        }
+                    }
+                }
                 else -> {
                     if (r.first.isNotEmpty()) item(key = "r-live") {
                         Shelf(S.ResultsChannels.f(r.first.size)) {

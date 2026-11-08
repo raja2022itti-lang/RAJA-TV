@@ -92,6 +92,7 @@ fun MoviesScreen(state: HomeState) {
                 if (hasResume) add(CatItem(HomeState.RESUME, S.ContinueWatching.t, R.drawable.ic_play))
                 add(CatItem(HomeState.FAVORITES, S.Favorites.t, R.drawable.ic_star))
                 add(CatItem(HomeState.SEARCH, S.Search.t, R.drawable.ic_search))
+                if (Repo.store.account?.panel == true) add(CatItem(HomeState.REQUEST, S.RequestMovie.t, R.drawable.ic_movie))
             },
             cats
         )
@@ -120,7 +121,13 @@ fun MoviesScreen(state: HomeState) {
             CategoryColumn(
                 items, state.movieCat,
                 onSelect = { state.movieCat = it },
-                onOpen = { if (it == HomeState.SEARCH) nav.go(Screen.Search) else state.movieCat = it }
+                onOpen = {
+                    when (it) {
+                        HomeState.SEARCH -> nav.go(Screen.Search)
+                        HomeState.REQUEST -> nav.go(Screen.Request("movie"))
+                        else -> state.movieCat = it
+                    }
+                }
             )
             AccentDivider()
             Box(Modifier.weight(1f)) {
@@ -211,6 +218,7 @@ fun SeriesScreen(state: HomeState) {
                 if (resumeShows.isNotEmpty()) add(CatItem(HomeState.RESUME, S.ContinueWatching.t, R.drawable.ic_play))
                 add(CatItem(HomeState.FAVORITES, S.Favorites.t, R.drawable.ic_star))
                 add(CatItem(HomeState.SEARCH, S.Search.t, R.drawable.ic_search))
+                if (Repo.store.account?.panel == true) add(CatItem(HomeState.REQUEST, S.RequestShow.t, R.drawable.ic_series))
             },
             cats
         )
@@ -239,7 +247,13 @@ fun SeriesScreen(state: HomeState) {
             CategoryColumn(
                 items, state.showCat,
                 onSelect = { state.showCat = it },
-                onOpen = { if (it == HomeState.SEARCH) nav.go(Screen.Search) else state.showCat = it }
+                onOpen = {
+                    when (it) {
+                        HomeState.SEARCH -> nav.go(Screen.Search)
+                        HomeState.REQUEST -> nav.go(Screen.Request("series"))
+                        else -> state.showCat = it
+                    }
+                }
             )
             AccentDivider()
             Box(Modifier.weight(1f)) {

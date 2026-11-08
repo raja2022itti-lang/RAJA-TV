@@ -301,3 +301,49 @@ test("forgotten admin password", async () => {
   assert.equal((await call(app, "POST", "/admin/api/login", { password: "old-password" })).status, 401);
   assert.equal((await call(app, "POST", "/admin/api/login", { password: "new-password" })).status, 200);
 });
+
+test("film and series requests", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  const http = async (url) => {
+    if (url.includes("action=get_vod_streams")) return new Response('[{"num":1,"name":"AR - مَرايا ٩٩ (2023)","x":"a\\"b"},{"name":"Inception 4K"}]');
+    if (url.includes("action=get_series")) return new Response('[{"name":"EN - The Office"}]');
+    return new Response("no", { status: 404 });
+  };
+  const app = new PanelApp(db, { http });
+  await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
+  const srv = (await call(app, "POST", "/admin/api/servers", { name: "X", url: "http://x.com", whatsapp: "0551234567" })).body.server;
+  assert.equal(srv.whatsapp, "966551234567");
+  assert.equal((await call(app, "POST", "/admin/api/servers", { name: "Y", url: "http://y.com", whatsapp: "12" })).status, 400);
+  await call(app, "POST", "/admin/api/customers", { server_id: srv.id, username: "ali", password: "1234", name: "علي" });
+  await call(app, "POST", "/admin/api/customers", { server_id: srv.id, username: "sara", password: "99", name: "سارة" });
+
+  const me = { username: "ali", password: "1234" };
+  assert.equal((await call(app, "POST", "/api/request", { username: "ali", password: "x", title: "a" })).status, 401);
+  assert.equal((await call(app, "POST", "/api/request", { ...me, title: " " })).status, 400);
+  const r1 = await call(app, "POST", "/api/request", { ...me, title: "مرايا 99", kind: "movie" });
+  assert.equal(r1.body.request.status, "new");
+  assert.equal((await call(app, "POST", "/api/request", { ...me, title: "مَرايا ٩٩" })).body.again, true);
+  await call(app, "POST", "/api/request", { username: "sara", password: "99", title: "مرايا 99" });
+  await call(app, "POST", "/api/request", { ...me, title: "Breaking Bad", kind: "series" });
+
+  // The panel shows the same title once, with who asked.
+  let g = (await call(app, "GET", "/admin/api/requests")).body.groups;
+  assert.equal(g.length, 2);
+  assert.deepEqual(g[0].customers.sort(), ["سارة", "علي"].sort());
+  assert.equal((await call(app, "GET", "/admin/api/data")).body.requests_new, 2);
+  await call(app, "POST", "/admin/api/requests/status", { ids: g[0].ids, status: "sent" });
+
+  // The library search finds the film on the server; the series is not there.
+  assert.equal((await call(app, "POST", "/admin/api/requests/check", {})).body.found, 2);
+  const mine = (await call(app, "POST", "/api/requests", me)).body.requests;
+  const film = mine.find((r) => r.kind === "movie");
+  assert.equal(film.status, "available");
+  assert.equal(film.found, "AR - مَرايا ٩٩ (2023)");
+  assert.equal(film.seen, false);
+  assert.equal(mine.find((r) => r.kind === "series").status, "new");
+  // Shown once in the app, then marked seen.
+  const after = (await call(app, "POST", "/api/requests", { ...me, seen: [film.id] })).body.requests;
+  assert.equal(after.find((r) => r.id === film.id).seen, true);
+});

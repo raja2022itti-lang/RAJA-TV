@@ -22,6 +22,7 @@ import com.raja.tv.ui.K
 import com.raja.tv.ui.Lang
 import com.raja.tv.ui.LocalNav
 import com.raja.tv.ui.LoginScreen
+import com.raja.tv.ui.RequestScreen
 import com.raja.tv.ui.MovieScreen
 import com.raja.tv.ui.MoviesScreen
 import com.raja.tv.ui.Nav
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Settings -> SettingsScreen()
                         Screen.Search -> SearchScreen(home)
                         Screen.AddUser -> LoginScreen(adding = true) { nav.reset(Screen.Splash) }
+                        is Screen.Request -> RequestScreen(s.kind, s.title)
                         is Screen.MovieDetail -> MovieScreen(s.movie)
                         is Screen.ShowDetail -> ShowScreen(s.show)
                         // The video itself keeps the usual left-to-right timeline in both languages.

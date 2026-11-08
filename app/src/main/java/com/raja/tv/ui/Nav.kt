@@ -20,6 +20,7 @@ sealed interface Screen {
     data object Settings : Screen
     data object Search : Screen
     data object AddUser : Screen
+    data class Request(val kind: String, val title: String = "") : Screen
     data class MovieDetail(val movie: Movie) : Screen
     data class ShowDetail(val show: Show) : Screen
     data class Player(val play: Play) : Screen
@@ -68,5 +69,6 @@ class HomeState {
         const val RECENT = "*new"
         const val RESUME = "*resume"
         const val SEARCH = "*search"
+        const val REQUEST = "*request"
     }
 }
