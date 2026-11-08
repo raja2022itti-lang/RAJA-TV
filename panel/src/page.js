@@ -230,6 +230,29 @@ function sendRequest(srv, g){
   window.open("https://wa.me/" + (srv.whatsapp || "") + "?text=" + encodeURIComponent(waForm(g, false)), "_blank");
 }
 
+// Turning a request down: the customer sees why in the app.
+var REASONS = [
+  "اسم الفيلم أو المسلسل غير واضح، اكتبه بشكل أوضح",
+  "الصورة خطأ، اختر الصورة الصحيحة",
+  "غير متوفر عند المزوّد حاليًا",
+  "موجود في التطبيق، ابحث عنه",
+  "طلب مكرر"
+];
+function rejectRequest(g){
+  sheet('<h2 style="margin-top:0">رفض «' + esc(g.title) + '»</h2><div class="small muted">اختر السبب، يوصل للعميل في التطبيق:</div>' +
+    '<div class="stack" style="margin-top:10px">' + REASONS.map(function(r, i){ return '<button class="btn full" data-r="' + i + '">' + esc(r) + '</button>'; }).join("") +
+    '<div><label>أو اكتب سبب ثاني</label><input name="reason" maxlength="200"></div>' +
+    '<div class="row"><button class="btn red" id="go">رفض بهذا السبب</button><button class="btn" id="cancel">إلغاء</button></div></div>', function(sh, close){
+      var input = sh.querySelector('input[name="reason"]');
+      sh.querySelectorAll("button[data-r]").forEach(function(b){ b.onclick = function(){ input.value = REASONS[+b.dataset.r]; }; });
+      sh.querySelector("#cancel").onclick = close;
+      sh.querySelector("#go").onclick = function(){
+        api("requests/status", "POST", { ids: g.ids, status: "rejected", reason: input.value.trim() })
+          .then(function(){ close(); toast("انرفض، والعميل بيشوف السبب"); fillRequests(); load(); }).catch(function(e){ toast(e.message); });
+      };
+    });
+}
+
 function waMessage(server, groups){
   return groups.map(function(g){ return waForm(g, false); }).join("\n\n");
 }
@@ -269,6 +292,7 @@ function fillRequests(){
           (g.ids.length > 1 ? '<span class="chip">طلبه ' + g.ids.length + '</span>' : '') + '<span class="chip ' + st[0] + '">' + st[1] + '</span></div>' +
           '<div class="small muted">' + esc(g.customers.slice(0, 5).join("، ")) + (g.customers.length > 5 ? "…" : "") + ' · ' + ago(g.created) + '</div>' +
           (g.found ? '<div class="small">موجود في السيرفر باسم: <b>' + esc(g.found) + '</b></div>' : '') +
+          (g.status === "rejected" && g.reason ? '<div class="small">سبب الرفض: <b>' + esc(g.reason) + '</b></div>' : '') +
           '<div class="row" style="margin-top:6px">' +
           (g.status === "new" || g.status === "sent" ? '<button class="btn sm acc" data-s="wa1">📲 أرسل للمورد</button>' : '') +
           (g.status === "new" ? '<button class="btn sm" data-s="sent">تم الإرسال</button>' : '') +
@@ -298,6 +322,7 @@ function fillRequests(){
             if (g.status === "new") api("requests/status", "POST", { ids: g.ids, status: "sent" }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
             return;
           }
+          if (st === "rejected"){ rejectRequest(g); return; }
           if (st === "delete" && !confirm("حذف طلب «" + g.title + "»؟")) return;
           api("requests/status", "POST", { ids: g.ids, status: st }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
         };

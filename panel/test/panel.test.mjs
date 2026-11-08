@@ -400,3 +400,30 @@ test("film and series requests", async () => {
   const after = (await call(app, "POST", "/api/requests", { ...me, seen: [film.id] })).body.requests;
   assert.equal(after.find((r) => r.id === film.id).seen, true);
 });
+
+test("AI reads Arabic titles; rejection reasons reach the customer", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  const http = async (url) => {
+    if (url.includes("/suggestion/o/omur_usta.json")) {
+      return Response.json({ d: [{ id: "tt3000001", qid: "tvSeries", y: 2026, l: "Ömür Usta", i: { imageUrl: "https://m.media-amazon.com/images/M/omur._V1_.jpg" } }] });
+    }
+    return Response.json({});
+  };
+  let asked = 0;
+  const AI = { run: async (model, input) => { asked++; return { response: 'Sure: [{"title":"Omur Usta","year":2026,"type":"series"}]' }; } };
+  const app = new PanelApp(db, { http, AI });
+  const r = (await call(app, "GET", "/api/lookup?q=" + encodeURIComponent("الست أومور"))).body.results;
+  assert.deepEqual(r.map((x) => [x.id, x.title, x.year, x.kind]), [["tt3000001", "Ömür Usta", "2026", "series"]]);
+  await call(app, "GET", "/api/lookup?q=" + encodeURIComponent("الست أومور"));
+  assert.equal(asked, 1); // remembered
+
+  await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
+  const srv = (await call(app, "POST", "/admin/api/servers", { name: "X", url: "http://x.com" })).body.server;
+  await call(app, "POST", "/admin/api/customers", { server_id: srv.id, username: "ali", password: "1234" });
+  const req = (await call(app, "POST", "/api/request", { username: "ali", password: "1234", title: "شي غلط" })).body.request;
+  await call(app, "POST", "/admin/api/requests/status", { ids: [req.id], status: "rejected", reason: "الصورة خطأ، اختر الصورة الصحيحة" });
+  const mine = (await call(app, "POST", "/api/requests", { username: "ali", password: "1234" })).body.requests;
+  assert.deepEqual([mine[0].status, mine[0].reason, mine[0].seen], ["rejected", "الصورة خطأ، اختر الصورة الصحيحة", false]);
+});

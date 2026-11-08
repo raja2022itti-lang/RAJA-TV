@@ -45,7 +45,7 @@ export function migrate(db) {
   db.all(`CREATE INDEX IF NOT EXISTS requests_open ON requests(server_id, status)`);
   // What the supplier's request form asks for: year, number of seasons, subtitled or dubbed, a poster.
   const rcols = db.all(`PRAGMA table_info(requests)`).map((c) => c.name);
-  for (const c of ["year", "seasons", "lang", "poster"]) {
+  for (const c of ["year", "seasons", "lang", "poster", "reason"]) {
     if (!rcols.includes(c)) db.all(`ALTER TABLE requests ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`);
   }
   db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
@@ -707,7 +707,7 @@ export class PanelApp {
   publicRequest(r) {
     return {
       id: r.id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created, seen: !!r.seen,
-      year: r.year || "", seasons: r.seasons || "", lang: r.lang || "", poster: r.poster || "",
+      year: r.year || "", seasons: r.seasons || "", lang: r.lang || "", poster: r.poster || "", reason: r.reason || "",
     };
   }
 
@@ -809,14 +809,69 @@ export class PanelApp {
     }
   }
 
+  /**
+   * The AI's reading of a title typed in Arabic — the Arabic name Shahid, MBC or Netflix gives a dubbed or
+   * subtitled work — as its original name(s): [{ title, year, kind }]. Remembered per title.
+   */
+  async aiNames(title) {
+    if (!this.env.AI) return [];
+    const key = normTitle(title);
+    this.aiCache = this.aiCache || new Map();
+    if (this.aiCache.has(key)) return this.aiCache.get(key);
+    let out = [];
+    try {
+      const r = await Promise.race([
+        this.env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+          max_tokens: 220,
+          temperature: 0.1,
+          messages: [
+            {
+              role: "system",
+              content: "You identify films and TV series from the Arabic title used in the Arab world (Shahid, MBC, Netflix MENA, " +
+                "dubbed Turkish/Korean/Indian series, Arabic translations of Hollywood titles, and original Arabic works). " +
+                "Answer ONLY a JSON array of up to 3 likely matches, best first: " +
+                '[{"title":"original title as on IMDb","year":2019,"type":"series"|"movie"}]. If unsure, give your best guesses; if none, [].',
+            },
+            { role: "user", content: title.trim() },
+          ],
+        }),
+        new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000)),
+      ]);
+      const text = String((r && (r.response ?? r.result?.response)) || "");
+      const m = text.match(/\[[\s\S]*\]/);
+      out = (m ? JSON.parse(m[0]) : [])
+        .filter((x) => x && typeof x.title === "string" && x.title.trim())
+        .slice(0, 3)
+        .map((x) => ({ title: x.title.trim(), year: /^\d{4}$/.test(String(x.year)) ? String(x.year) : "", kind: x.type === "series" ? "series" : "movie" }));
+    } catch {
+      out = [];
+    }
+    if (this.aiCache.size > 500) this.aiCache.clear();
+    this.aiCache.set(key, out);
+    return out;
+  }
+
+  /** The AI's names, each looked up on IMDb (picture and year), shown with the Arabic name the customer typed. */
+  async aiTitles(title) {
+    const names = await this.aiNames(title);
+    const lists = await Promise.all(names.map((n) => this.imdb(n.title)));
+    const out = [];
+    names.forEach((n, i) => {
+      const same = lists[i].filter((x) => x.kind === n.kind);
+      const hit = same.find((x) => n.year && x.year === n.year) || same[0];
+      if (hit) out.push({ ...hit, title: hit.title, original: hit.title });
+    });
+    return out;
+  }
+
   /** IMDb suggestions; typed in Arabic: Wikidata (dubbed Turkish…) and Arabic Wikipedia (Arabic works) first. */
   async titles(title) {
     const ar = /[\u0600-\u06FF]/.test(title);
-    const [wd, wiki, imdb] = await Promise.all([
-      ar ? this.arabic(title) : [], ar ? this.arWiki(title) : [], this.imdb(title),
+    const [wd, wiki, imdb, ai] = await Promise.all([
+      ar ? this.arabic(title) : [], ar ? this.arWiki(title) : [], this.imdb(title), ar ? this.aiTitles(title) : [],
     ]);
     const out = [], ids = new Set(), names = new Set();
-    for (const x of [...wd, ...wiki, ...imdb]) {
+    for (const x of [...wd, ...wiki, ...ai, ...imdb]) {
       const n = normTitle(x.title) + ":" + x.kind;
       if (ids.has(x.id) || names.has(n)) continue;
       ids.add(x.id);
@@ -877,7 +932,7 @@ export class PanelApp {
       if (!g) {
         g = {
           server_id: r.server_id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created,
-          year: r.year || "", seasons: r.seasons || "", lang: r.lang || "", poster: r.poster || "",
+          year: r.year || "", seasons: r.seasons || "", lang: r.lang || "", poster: r.poster || "", reason: r.reason || "",
           ids: [], customers: [], usernames: [],
         };
         map.set(key, g);
@@ -902,7 +957,9 @@ export class PanelApp {
     }
     if (!["new", "sent", "available", "rejected"].includes(status)) return fail(400, "status", "حالة غير صحيحة.");
     const now = Date.now();
-    for (const id of ids) this.db.all(`UPDATE requests SET status = ?, updated = ?, seen = 0 WHERE id = ?`, status, now, id);
+    // Why it was turned down, for the customer (wrong picture, unclear name, not available…).
+    const reason = status === "rejected" ? str(b.reason, 200) : "";
+    for (const id of ids) this.db.all(`UPDATE requests SET status = ?, reason = ?, updated = ?, seen = 0 WHERE id = ?`, status, reason, now, id);
     return json({ ok: true });
   }
 

@@ -69,6 +69,8 @@ object Panel {
     class Ask(
         val id: Int, val title: String, val kind: String, val status: String, val found: String, val seen: Boolean,
         val poster: String = "",
+        /** Why it was turned down (for "rejected"). */
+        val reason: String = "",
     )
 
     /** A title from IMDb, suggested while the customer types. */
@@ -94,7 +96,7 @@ object Panel {
 
     private fun requestOf(o: JSONObject) = Ask(
         o.optInt("id"), o.optString("title"), o.optString("kind"), o.optString("status"), o.optString("found"), o.optBoolean("seen"),
-        o.optString("poster")
+        o.optString("poster"), o.optString("reason")
     )
 
     private fun answer(code: Int, o: JSONObject): JSONObject {

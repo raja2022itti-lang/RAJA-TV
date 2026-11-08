@@ -201,13 +201,17 @@ fun RequestScreen(kind: String, title: String) {
                                     Picture(r.poster, Modifier.width(34.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp)))
                                     Spacer(Modifier.width(10.dp))
                                 }
-                                Text(
-                                    (if (r.kind == "series") "📺  " else "🎬  ") + r.title,
-                                    style = txt(15),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        (if (r.kind == "series") "📺  " else "🎬  ") + r.title,
+                                        style = txt(15),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (r.status == "rejected" && r.reason.isNotBlank()) {
+                                        Text(r.reason, style = txt(12, color = statusColor(r.status)), maxLines = 2)
+                                    }
+                                }
                                 Spacer(Modifier.width(10.dp))
                                 Text(statusText(r.status), style = txt(13, true, statusColor(r.status)))
                             }
@@ -225,28 +229,33 @@ fun RequestScreen(kind: String, title: String) {
  */
 @Composable
 fun RequestReadyStrip(onOpen: (Panel.Ask) -> Unit) {
+    // Available ones open in the search; a turned-down one opens the request screen to ask again.
     if (Repo.store.account?.panel != true) return
     var ready by remember { mutableStateOf<List<Panel.Ask>>(emptyList()) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) {
-        ready = runCatching { Panel.requests().filter { it.status == "available" && !it.seen } }.getOrDefault(emptyList())
+        ready = runCatching { Panel.requests().filter { (it.status == "available" || it.status == "rejected") && !it.seen } }
+            .getOrDefault(emptyList())
+            .sortedBy { if (it.status == "available") 0 else 1 }
     }
     val first = ready.firstOrNull() ?: return
-    val label = first.title + if (ready.size > 1) " +${ready.size - 1}" else ""
+    val ok = first.status == "available"
+    val group = ready.filter { (it.status == "available") == ok }
+    val label = first.title + if (group.size > 1) " +${group.size - 1}" else ""
     Text(
-        S.RequestReady.f(label),
+        if (ok) S.RequestReady.f(label) else S.RequestTurnedDown.f(label, first.reason.ifBlank { S.ReqRejected.t }),
         style = txt(17, true, K.OnAccent),
         textAlign = TextAlign.Center,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 10.dp)
             .tvClick(RoundedCornerShape(14.dp), lift = false) {
-                val ids = ready.map { it.id }
-                ready = emptyList()
+                val ids = group.map { it.id }
+                ready = ready - group.toSet()
                 scope.launch { runCatching { Panel.requests(ids) } }
                 onOpen(first)
             }
-            .background(Color(0xFF3DDC84))
-            .padding(vertical = 10.dp)
+            .background(if (ok) Color(0xFF3DDC84) else Color(0xFFE5484D))
+            .padding(vertical = 10.dp, horizontal = 16.dp)
     )
 }

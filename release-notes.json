@@ -1,10 +1,10 @@
 {
   "ar": [
-    "جديد: اطلب أي فيلم أو مسلسل مو موجود. اكتب اسمه واختره من اقتراحات IMDb بالصور، ويوصلك تنبيه أول ما ينضاف.",
-    "التحديثات تنزل أسرع، ولو انقطع النت تكمل من مكانها."
+    "طلب الأفلام والمسلسلات صار يفهم الأسماء العربية (زي شاهد ونتفلكس) ويطلع لك العمل بصورته.",
+    "لو انرفض طلبك يطلع لك السبب، وتقدر تعدّله وترسله من جديد."
   ],
   "en": [
-    "New: request any missing film or series. Type its name and pick it from IMDb's suggestions with pictures; you'll be told as soon as it's added.",
-    "Updates download faster, and continue where they stopped if the line drops."
+    "Requests now understand Arabic titles (as on Shahid and Netflix) and show the work with its picture.",
+    "If a request is turned down you see why, and can fix it and send it again."
   ]
 }

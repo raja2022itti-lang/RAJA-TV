@@ -252,6 +252,7 @@ enum class S(val ar: String, val en: String) {
     RequestKindShow("مسلسل", "Series"),
     RequestName("اسم الفيلم أو المسلسل", "Name of the film or series"),
     RequestSend("أرسل الطلب", "Send request"),
+    RequestTurnedDown("طلبك «%s» ما انقبل: %s · اضغط تعدّله", "\"%s\" was turned down: %s · press to fix it"),
     RequestPick("اختر العمل من IMDb (يعبّي السنة والصورة):", "Pick it from IMDb (fills the year and picture):"),
     RequestPicked("✓ من IMDb: %s", "✓ From IMDb: %s"),
     RequestYear("سنة الإنتاج (اختياري)", "Year (optional)"),

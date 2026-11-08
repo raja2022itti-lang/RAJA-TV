@@ -186,9 +186,11 @@ fun HomeScreen(state: HomeState) {
                 )
             }
             RequestReadyStrip { r ->
-                state.query = r.found.ifBlank { r.title }
-                refresh()
-                nav.go(Screen.Search)
+                if (r.status == "available") {
+                    state.query = r.found.ifBlank { r.title }
+                    refresh()
+                    nav.go(Screen.Search)
+                } else nav.go(Screen.Request(r.kind, r.title))
             }
             update?.let { v ->
                 // A newer version: one press downloads and installs it (no Downloader, no code).

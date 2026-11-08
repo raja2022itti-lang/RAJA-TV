@@ -8,5 +8,7 @@
     "bindings": [{ "name": "PANEL", "class_name": "Panel" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Panel"] }],
+  // Cloudflare's AI (free daily allowance): turns a title typed in Arabic into its original name.
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true }
 }
