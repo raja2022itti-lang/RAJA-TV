@@ -90,6 +90,11 @@ class Store(context: Context) {
         get() = sp.getBoolean("show_adult", false)
         set(v) = sp.edit().putBoolean("show_adult", v).apply()
 
+    /** The player's picture size (fit, zoom, stretch, box), kept for every channel and film. */
+    var pictureSize: Int
+        get() = sp.getInt("picture_size", 0)
+        set(v) = sp.edit().putInt("picture_size", v).apply()
+
     /** "ar" or "en"; null until the viewer picks one. */
     var language: String?
         get() = sp.getString("language", null)

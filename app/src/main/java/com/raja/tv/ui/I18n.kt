@@ -239,6 +239,7 @@ enum class S(val ar: String, val en: String) {
     Fit("ملاءمة الشاشة", "Fit screen"),
     Zoom("تكبير بدون أطراف سوداء", "Zoom (no black bars)"),
     Stretch("تمديد على كامل الشاشة", "Stretch to full screen"),
+    Boxed("مربع (صورة أوضح)", "Box (sharper picture)"),
     NoExtraAudio("ما فيه مسارات صوت إضافية لهذا البث.", "No extra audio tracks for this stream."),
     TrackN("مسار %d", "Track %d");
 

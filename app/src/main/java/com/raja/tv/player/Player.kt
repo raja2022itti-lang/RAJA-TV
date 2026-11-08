@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -72,6 +73,7 @@ import com.raja.tv.data.Channel
 import com.raja.tv.data.Guide
 import com.raja.tv.data.Repo
 import com.raja.tv.data.Resume
+import com.raja.tv.ui.BrandLogo
 import com.raja.tv.ui.K
 import com.raja.tv.ui.S
 import com.raja.tv.ui.Logo
@@ -98,8 +100,12 @@ private enum class Panel { NONE, CONTROLS, LIST, TRACKS }
 private val ASPECTS = listOf(
     AspectRatioFrameLayout.RESIZE_MODE_FIT to S.Fit,
     AspectRatioFrameLayout.RESIZE_MODE_ZOOM to S.Zoom,
-    AspectRatioFrameLayout.RESIZE_MODE_FILL to S.Stretch
+    AspectRatioFrameLayout.RESIZE_MODE_FILL to S.Stretch,
+    AspectRatioFrameLayout.RESIZE_MODE_FIT to S.Boxed
 )
+
+/** "Box": the picture at 3/4 of the screen on the app's background, like the channel preview (smaller looks sharper). */
+private const val BOXED = 3
 
 private val SPEEDS = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
 
@@ -238,7 +244,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     var digits by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
     var noteTick by remember { mutableIntStateOf(0) }
-    var aspect by remember { mutableIntStateOf(0) }
+    var aspect by remember { mutableIntStateOf(Repo.store.pictureSize.coerceIn(0, ASPECTS.lastIndex)) }
     var retries by remember { mutableIntStateOf(0) }
     var nextIn by remember { mutableIntStateOf(-1) }
     var position by remember { mutableLongStateOf(0L) }
@@ -615,6 +621,21 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
             .focusable()
     ) {
+        val boxed = aspect == BOXED
+        if (boxed) {
+            // Behind the boxed picture: the app's own background and logo, so it does not float alone on black.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.radialGradient(listOf(Color(0xFF1A1A12), K.Bg), radius = 1400f))
+            )
+            BrandLogo(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxHeight(0.125f)
+                    .padding(vertical = 16.dp)
+            )
+        }
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -628,8 +649,17 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 }
             },
-            update = { v -> v.resizeMode = ASPECTS[aspect].first },
-            modifier = Modifier.fillMaxSize()
+            update = { v ->
+                v.resizeMode = ASPECTS[aspect].first
+                v.setShutterBackgroundColor(if (boxed) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK)
+            },
+            modifier = if (boxed) {
+                Modifier
+                    .align(Alignment.Center)
+                    .fillMaxSize(0.75f)
+                    .border(2.dp, K.Accent.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                    .padding(2.dp)
+            } else Modifier.fillMaxSize()
         )
 
         if (loading && status == null) {
@@ -731,6 +761,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     .width(420.dp),
                 onAspect = {
                     aspect = it
+                    Repo.store.pictureSize = it
                     show(ASPECTS[it].second.t)
                 }
             ) { closePanel() }
