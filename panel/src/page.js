@@ -190,14 +190,22 @@ function render(){
 // ------------------------------------------------------------ film and series requests
 var REQ_STATUS = { "new": ["soon","جديد"], sent: ["","أُرسل للمورد"], available: ["ok","متوفر ✓"], rejected: ["off","مرفوض"] };
 
+// The supplier's own request form, filled in (one per title; the poster link shows as a picture in WhatsApp).
+function waForm(g){
+  var series = g.kind === "series";
+  var lang = g.lang === "dubbed" ? "مدبلج" : g.lang === "subtitled" ? "مترجم" : "";
+  return "نموذج طلب اضافة فيلم او مسلسل\n" +
+    "ــــــــــــــــــــــــــــــــــــــــــ\n\n" +
+    "1- اسم اشتراكك لدينا : " + (g.usernames[0] || "") + "\n" +
+    "2- اسم الفيلم  : " + (series ? "" : g.title) + "\n" +
+    "3- اسم المسلسل + عدد المواسم : " + (series ? g.title + (g.seasons ? " - المواسم: " + g.seasons : "") : "") + "\n\n" +
+    "4- سنة الانتاج : " + (g.year || "") + "\n" +
+    "5- مترجم أو مدبلج : " + lang + "\n" +
+    "6-  صورة الفيلم او المسلسل : " + (g.poster || "") + "\n" +
+    "ــــــــــــــــــــــــــــــــــــــــــ";
+}
 function waMessage(server, groups){
-  var films = groups.filter(function(g){ return g.kind !== "series"; });
-  var shows = groups.filter(function(g){ return g.kind === "series"; });
-  var line = function(g){ return "• " + g.title + (g.ids.length > 1 ? " (" + g.ids.length + " طلبات)" : ""); };
-  var t = "السلام عليكم، طلبات عملائي على سيرفر " + server.name + ":\n";
-  if (films.length) t += "\n🎬 أفلام:\n" + films.map(line).join("\n") + "\n";
-  if (shows.length) t += "\n📺 مسلسلات:\n" + shows.map(line).join("\n") + "\n";
-  return t + "\nشكرًا لك 🌹";
+  return groups.map(waForm).join("\n\n");
 }
 
 function viewRequests(main){
@@ -224,15 +232,19 @@ function fillRequests(){
       var groups = all[sid], fresh = groups.filter(function(g){ return g.status === "new"; });
       h += '<div class="card stack" data-sid="' + sid + '"><div class="row"><b style="flex:1">🖥️ ' + esc(srv.name) + '</b>' +
         (srv.whatsapp ? '<span class="small muted" dir="ltr">+' + esc(srv.whatsapp) + '</span>' : '<span class="chip off">بدون رقم مورد</span>') + '</div>';
-      if (fresh.length) h += '<button class="btn acc full" data-a="wa">📲 أرسل الجديد للمورد على واتساب (' + fresh.length + ')</button>';
+      if (fresh.length > 1) h += '<button class="btn full" data-a="wa">📲 أرسل كل الجديد في رسالة وحدة (' + fresh.length + ')</button><div class="small muted">الأفضل ترسل كل طلب لحاله من زره تحت، عشان تطلع صورته في واتساب.</div>';
       if (!srv.whatsapp) h += '<div class="small muted">أضف رقم واتساب المورد من تبويب السيرفرات ← تعديل، عشان تنفتح محادثته على طول.</div>';
       groups.forEach(function(g, i){
         var st = REQ_STATUS[g.status] || ["", g.status];
-        h += '<div class="cust" data-i="' + i + '"><div class="top row"><span>' + (g.kind === "series" ? "📺" : "🎬") + '</span><b class="nm" style="flex:1">' + esc(g.title) + '</b>' +
+        var extra = [g.year, g.kind === "series" && g.seasons ? "المواسم " + g.seasons : "", g.lang === "dubbed" ? "مدبلج" : g.lang === "subtitled" ? "مترجم" : ""].filter(Boolean).join(" · ");
+        h += '<div class="cust" data-i="' + i + '"><div class="top row">' +
+          (g.poster ? '<img src="' + esc(g.poster) + '" alt="" style="width:44px;height:64px;object-fit:cover;border-radius:6px">' : '<span>' + (g.kind === "series" ? "📺" : "🎬") + '</span>') +
+          '<b class="nm" style="flex:1">' + esc(g.title) + (extra ? '<div class="small muted">' + esc(extra) + '</div>' : '') + '</b>' +
           (g.ids.length > 1 ? '<span class="chip">طلبه ' + g.ids.length + '</span>' : '') + '<span class="chip ' + st[0] + '">' + st[1] + '</span></div>' +
           '<div class="small muted">' + esc(g.customers.slice(0, 5).join("، ")) + (g.customers.length > 5 ? "…" : "") + ' · ' + ago(g.created) + '</div>' +
           (g.found ? '<div class="small">موجود في السيرفر باسم: <b>' + esc(g.found) + '</b></div>' : '') +
           '<div class="row" style="margin-top:6px">' +
+          (g.status === "new" || g.status === "sent" ? '<button class="btn sm acc" data-s="wa1">📲 أرسل للمورد</button>' : '') +
           (g.status === "new" ? '<button class="btn sm" data-s="sent">تم الإرسال</button>' : '') +
           (g.status === "new" || g.status === "sent" ? '<button class="btn sm" data-s="available">صار متوفر</button><button class="btn sm" data-s="rejected">رفض</button>' : '') +
           (g.status === "available" || g.status === "rejected" ? '<button class="btn sm" data-s="new">رجّعه جديد</button>' : '') +
@@ -254,6 +266,11 @@ function fillRequests(){
       card.querySelectorAll(".cust button[data-s]").forEach(function(b){
         b.onclick = function(){
           var g = groups[+b.closest(".cust").dataset.i], st = b.dataset.s;
+          if (st === "wa1"){
+            window.open("https://wa.me/" + (srv.whatsapp || "") + "?text=" + encodeURIComponent(waForm(g)), "_blank");
+            if (g.status === "new") api("requests/status", "POST", { ids: g.ids, status: "sent" }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
+            return;
+          }
           if (st === "delete" && !confirm("حذف طلب «" + g.title + "»؟")) return;
           api("requests/status", "POST", { ids: g.ids, status: st }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
         };

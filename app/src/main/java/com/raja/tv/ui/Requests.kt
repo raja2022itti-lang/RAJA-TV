@@ -54,6 +54,9 @@ private fun statusColor(status: String) = when (status) {
 fun RequestScreen(kind: String, title: String) {
     var type by remember { mutableStateOf(if (kind == "series") "series" else "movie") }
     var name by remember { mutableStateOf(title) }
+    var year by remember { mutableStateOf("") }
+    var seasons by remember { mutableStateOf("") }
+    var lang by remember { mutableStateOf("subtitled") }
     var note by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var mine by remember { mutableStateOf<List<Panel.Ask>?>(null) }
@@ -73,8 +76,10 @@ fun RequestScreen(kind: String, title: String) {
         note = null
         scope.launch {
             note = try {
-                val (_, again) = Panel.request(name, type)
+                val (_, again) = Panel.request(name, type, year, if (type == "series") seasons else "", lang)
                 name = ""
+                year = ""
+                seasons = ""
                 mine = runCatching { Panel.requests() }.getOrNull() ?: mine
                 if (again) S.RequestAgain.t else S.RequestSent.t
             } catch (e: Exception) {
@@ -114,6 +119,29 @@ fun RequestScreen(kind: String, title: String) {
                         .fillMaxWidth()
                         .focusRequester(box)
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = year,
+                        onValueChange = { v -> year = v.filter { it.isDigit() }.take(4) },
+                        label = { Text(S.RequestYear.t) },
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        colors = fieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (type == "series") OutlinedTextField(
+                        value = seasons,
+                        onValueChange = { v -> seasons = v.take(20) },
+                        label = { Text(S.RequestSeasons.t) },
+                        singleLine = true,
+                        colors = fieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Btn(S.RequestSubtitled.t, primary = lang == "subtitled") { lang = "subtitled" }
+                    Btn(S.RequestDubbed.t, primary = lang == "dubbed") { lang = "dubbed" }
+                }
                 Btn(if (sending) S.Loading.t else S.RequestSend.t, primary = true) { send() }
                 note?.let { Text(it, style = txt(16, true, K.Accent)) }
             }

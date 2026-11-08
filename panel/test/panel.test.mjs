@@ -309,6 +309,9 @@ test("film and series requests", async () => {
   const http = async (url) => {
     if (url.includes("action=get_vod_streams")) return new Response('[{"num":1,"name":"AR - مَرايا ٩٩ (2023)","x":"a\\"b"},{"name":"Inception 4K"}]');
     if (url.includes("action=get_series")) return new Response('[{"name":"EN - The Office"}]');
+    if (url.startsWith("https://itunes.apple.com/")) {
+      return Response.json({ results: [{ releaseDate: "2008-01-20", artworkUrl100: "https://is1.mzstatic.com/a/100x100bb.jpg" }] });
+    }
     return new Response("no", { status: 404 });
   };
   const app = new PanelApp(db, { http });
@@ -326,12 +329,15 @@ test("film and series requests", async () => {
   assert.equal(r1.body.request.status, "new");
   assert.equal((await call(app, "POST", "/api/request", { ...me, title: "مَرايا ٩٩" })).body.again, true);
   await call(app, "POST", "/api/request", { username: "sara", password: "99", title: "مرايا 99" });
-  await call(app, "POST", "/api/request", { ...me, title: "Breaking Bad", kind: "series" });
+  const bb = await call(app, "POST", "/api/request", { ...me, title: "Breaking Bad", kind: "series", year: "2008", seasons: "1-5", lang: "subtitled" });
+  assert.deepEqual([bb.body.request.year, bb.body.request.seasons, bb.body.request.lang, bb.body.request.poster],
+    ["2008", "1-5", "subtitled", "https://is1.mzstatic.com/a/600x600bb.jpg"]);
 
   // The panel shows the same title once, with who asked.
   let g = (await call(app, "GET", "/admin/api/requests")).body.groups;
   assert.equal(g.length, 2);
   assert.deepEqual(g[0].customers.sort(), ["سارة", "علي"].sort());
+  assert.equal(g.find((x) => x.kind === "series").usernames[0], "ali");
   assert.equal((await call(app, "GET", "/admin/api/data")).body.requests_new, 2);
   await call(app, "POST", "/admin/api/requests/status", { ids: g[0].ids, status: "sent" });
 

@@ -83,8 +83,10 @@ object Panel {
     }
 
     /** Sends a request; the second value is true when the customer had already asked for it. */
-    suspend fun request(title: String, kind: String): Pair<Ask, Boolean> = withContext(Dispatchers.IO) {
-        val (code, o) = post("/api/request", creds().put("title", title.trim()).put("kind", kind))
+    suspend fun request(title: String, kind: String, year: String = "", seasons: String = "", lang: String = ""): Pair<Ask, Boolean> =
+        withContext(Dispatchers.IO) {
+        val body = creds().put("title", title.trim()).put("kind", kind).put("year", year.trim()).put("seasons", seasons.trim()).put("lang", lang)
+        val (code, o) = post("/api/request", body)
         val ok = answer(code, o)
         requestOf(ok.getJSONObject("request")) to ok.optBoolean("again")
     }

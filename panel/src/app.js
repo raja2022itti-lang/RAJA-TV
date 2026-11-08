@@ -43,6 +43,11 @@ export function migrate(db) {
     kind TEXT NOT NULL, norm TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', found TEXT NOT NULL DEFAULT '',
     created INTEGER, updated INTEGER, seen INTEGER NOT NULL DEFAULT 0)`);
   db.all(`CREATE INDEX IF NOT EXISTS requests_open ON requests(server_id, status)`);
+  // What the supplier's request form asks for: year, number of seasons, subtitled or dubbed, a poster.
+  const rcols = db.all(`PRAGMA table_info(requests)`).map((c) => c.name);
+  for (const c of ["year", "seasons", "lang", "poster"]) {
+    if (!rcols.includes(c)) db.all(`ALTER TABLE requests ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`);
+  }
   db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
@@ -668,10 +673,17 @@ export class PanelApp {
     const open = this.db.one(`SELECT COUNT(*) AS n FROM requests WHERE customer_id = ? AND status IN ('new','sent')`, c.id).n;
     if (open >= 10) return fail(429, "many", "عندك 10 طلبات تحت المتابعة. انتظر لين تتوفر.");
     this.failed("req:" + ip); // counts toward the per-line limit too
+    const year = /^(19|20)\d\d$/.test(str(b.year, 4)) ? str(b.year, 4) : "";
+    const seasons = kind === "series" ? str(b.seasons, 20).replace(/[^\d\-–,، ]/g, "").trim() : "";
+    const lang = b.lang === "dubbed" ? "dubbed" : b.lang === "subtitled" ? "subtitled" : "";
     const now = Date.now();
-    const r = this.db.one(
-      `INSERT INTO requests(customer_id, server_id, title, kind, norm, created, updated) VALUES(?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-      c.id, c.server_id, title, kind, norm, now, now);
+    let r = this.db.one(
+      `INSERT INTO requests(customer_id, server_id, title, kind, norm, year, seasons, lang, created, updated)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+      c.id, c.server_id, title, kind, norm, year, seasons, lang, now, now);
+    // A poster for the supplier's form (and its WhatsApp preview), found by the title.
+    const poster = await this.findPoster(title, kind, year);
+    if (poster) r = this.db.one(`UPDATE requests SET poster = ? WHERE id = ? RETURNING *`, poster, r.id);
     return json({ ok: true, request: this.publicRequest(r) });
   }
 
@@ -687,7 +699,30 @@ export class PanelApp {
   }
 
   publicRequest(r) {
-    return { id: r.id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created, seen: !!r.seen };
+    return {
+      id: r.id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created, seen: !!r.seen,
+      year: r.year || "", seasons: r.seasons || "", lang: r.lang || "", poster: r.poster || "",
+    };
+  }
+
+  /** A poster picture for a title, from Apple's public film and TV catalogue (no key needed); "" if none. */
+  async findPoster(title, kind, year) {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 4000);
+      const media = kind === "series" ? "tvShow" : "movie";
+      const entity = kind === "series" ? "tvSeason" : "movie";
+      const u = `https://itunes.apple.com/search?media=${media}&entity=${entity}&limit=10&term=${encodeURIComponent(title)}`;
+      const r = await this.http(u, { signal: ctl.signal, headers: { "user-agent": "RAJA Panel" } });
+      clearTimeout(t);
+      if (!r.ok) return "";
+      const list = (await r.json()).results || [];
+      const pick = list.find((x) => year && String(x.releaseDate || "").startsWith(year)) || list[0];
+      const art = pick && (pick.artworkUrl100 || pick.artworkUrl60);
+      return art ? String(art).replace(/\/\d+x\d+bb\./, "/600x600bb.") : "";
+    } catch {
+      return "";
+    }
   }
 
   /** For the panel: requests of the same title on the same server shown once, with how many asked. */
@@ -700,11 +735,17 @@ export class PanelApp {
       const key = r.server_id + ":" + r.norm + ":" + r.status;
       let g = map.get(key);
       if (!g) {
-        g = { server_id: r.server_id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created, ids: [], customers: [] };
+        g = {
+          server_id: r.server_id, title: r.title, kind: r.kind, status: r.status, found: r.found, created: r.created,
+          year: r.year || "", seasons: r.seasons || "", lang: r.lang || "", poster: r.poster || "",
+          ids: [], customers: [], usernames: [],
+        };
         map.set(key, g);
       }
       g.ids.push(r.id);
       g.customers.push(r.customer_name || r.customer_username || "؟");
+      if (r.customer_username) g.usernames.push(r.customer_username);
+      for (const k of ["year", "seasons", "lang", "poster"]) if (!g[k] && r[k]) g[k] = r[k];
       if (r.created < g.created) g.created = r.created;
     }
     const order = { new: 0, sent: 1, available: 2, rejected: 3 };
