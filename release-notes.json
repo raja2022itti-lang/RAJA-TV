@@ -1,10 +1,10 @@
 {
   "ar": [
-    "طلب الأفلام والمسلسلات صار يفهم الأسماء العربية (زي شاهد ونتفلكس) ويطلع لك العمل بصورته.",
-    "لو انرفض طلبك يطلع لك السبب، وتقدر تعدّله وترسله من جديد."
+    "المسلسلات: شريط جديد فوق القائمة للبحث داخلها وترتيبها (المضاف حديثًا، الأقدم، A→Z، أ→ي).",
+    "طلب الأفلام والمسلسلات يفهم الأسماء العربية، ولو انرفض طلبك يطلع لك السبب."
   ],
   "en": [
-    "Requests now understand Arabic titles (as on Shahid and Netflix) and show the work with its picture.",
-    "If a request is turned down you see why, and can fix it and send it again."
+    "Series: a new bar above the list to search it and sort it (newest, oldest, A→Z, Arabic order).",
+    "Requests understand Arabic titles, and a turned-down request shows why."
   ]
 }

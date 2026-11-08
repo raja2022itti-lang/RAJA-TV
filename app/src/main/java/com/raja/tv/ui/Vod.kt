@@ -237,8 +237,11 @@ fun SeriesScreen(state: HomeState) {
             else -> catalog.shows.filter { it.categoryId == state.showCat }
         }
     }
+    val listed = remember(shows, state.showSort, state.showFind) {
+        arrange(shows, { it.name }, { it.added }, state.showSort, state.showFind)
+    }
     var focused by remember { mutableStateOf<Show?>(null) }
-    val current = focused?.takeIf { f -> shows.any { it.id == f.id } } ?: shows.firstOrNull()
+    val current = focused?.takeIf { f -> listed.any { it.id == f.id } } ?: listed.firstOrNull()
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(S.SeriesTitle.t)
@@ -256,8 +259,10 @@ fun SeriesScreen(state: HomeState) {
                 }
             )
             AccentDivider()
-            Box(Modifier.weight(1f)) {
-                if (shows.isEmpty()) Empty(S.NoSeriesHere.t)
+            Column(Modifier.weight(1f)) {
+                // Search inside the list, and the order: newest, oldest, A→Z, أ→ي.
+                ListTools(state.showSort, { state.showSort = it }, state.showFind, { state.showFind = it }, dated)
+                if (listed.isEmpty()) Empty(if (shows.isEmpty()) S.NoSeriesHere.t else S.NothingFound.t)
                 else LazyVerticalGrid(
                     GridCells.Adaptive(112.dp),
                     Modifier.fillMaxSize(),
@@ -265,7 +270,7 @@ fun SeriesScreen(state: HomeState) {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(shows, key = { it.id }) { s ->
+                    items(listed, key = { it.id }) { s ->
                         Box(contentAlignment = Alignment.Center) {
                             TitleCard(s.name, s.poster, 104.dp, onFocus = { focused = s }) { nav.go(Screen.ShowDetail(s)) }
                         }

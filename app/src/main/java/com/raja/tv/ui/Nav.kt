@@ -61,6 +61,8 @@ class HomeState {
 
     var movieCat by mutableStateOf(ALL)
     var showCat by mutableStateOf(ALL)
+    var showSort by mutableStateOf(Sort.SOURCE)
+    var showFind by mutableStateOf("")
     var query by mutableStateOf("")
 
     companion object {
