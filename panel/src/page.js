@@ -378,7 +378,8 @@ function viewServers(main){
 
 // ------------------------------------------------------------ settings
 function viewSettings(main){
-  main.innerHTML = '<h2>كود Downloader</h2><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
+  main.innerHTML = '<h2>إصدارات التطبيق</h2><div class="card stack" id="rel"><div class="small muted">جاري التحميل…</div></div>' +
+    '<h2>كود Downloader</h2><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
     '<input name="downloader_code" dir="ltr" inputmode="numeric" value="' + esc(S.data.downloader_code) + '"><div id="de"></div><button class="btn acc full" id="dgo">حفظ الكود</button></div>' +
     '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
     '<button class="btn" id="cp">نسخ الرابط</button></div>' +
@@ -396,6 +397,46 @@ function viewSettings(main){
       .catch(function(e){ document.getElementById("pe").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   };
   document.getElementById("out").onclick = function(){ api("logout", "POST", {}).then(start).catch(start); };
+  loadReleases();
+}
+
+// The versions the customers can be sent back to. A rollback rebuilds the old version with a new number,
+// so every TV gets it as a normal update (nothing is uninstalled or lost).
+function loadReleases(){
+  var box = document.getElementById("rel");
+  if (!box) return;
+  api("releases").then(function(r){
+    if (!document.getElementById("rel")) return;
+    var h = '<div class="small muted">لو نزل تحديث فيه مشكلة، ارجع لنسخة سابقة: توصل لكل العملاء كتحديث عادي خلال دقائق، بدون حذف ولا فقدان بيانات. أي تحديث جديد بعدها يرجّع آخر نسخة.</div>';
+    if (r.run){
+      if (r.run.status !== "completed") h += '<div class="chip soon">⏳ جاري الرجوع الحين… (حوالي 5 دقايق)</div>';
+      else if (r.run.conclusion === "success") h += '<div class="chip ok">✓ آخر رجوع نجح ووصل للعملاء</div>';
+      else h += '<div class="chip off">✗ آخر رجوع ما كمل (' + esc(r.run.conclusion || "") + ')</div>';
+    }
+    if (!r.ready) h += '<div class="err">زر الرجوع يحتاج مفتاح GitHub (GH_DISPATCH_TOKEN) في إعدادات Cloudflare للوحة.</div>';
+    h += '<div class="kv"><span>العملاء على</span><code dir="ltr">' + esc(r.current || "؟") + '</code></div>';
+    r.list.slice(0, 10).forEach(function(v){
+      var tag = v.version === r.current ? '<span class="chip ok">الحالية</span>' : "";
+      if (v.rollbackOf) tag += ' <span class="chip">رجوع لـ ' + esc(v.rollbackOf) + '</span>';
+      var btn = (v.version !== r.current && v.canRollback && !v.rollbackOf) ? '<button class="btn sm" data-v="' + esc(v.version) + '">رجوع لها</button>' : "";
+      h += '<div class="row"><code dir="ltr">' + esc(v.version) + '</code><span class="small muted">' + esc(v.date) + '</span>' + tag + '<span class="sp"></span>' + btn + '</div>';
+    });
+    box.innerHTML = h;
+    box.querySelectorAll("button[data-v]").forEach(function(b){
+      b.onclick = function(){
+        var v = b.dataset.v;
+        if (!confirm("رجوع كل العملاء للنسخة " + v + "؟\n\nيوصلهم كتحديث عادي خلال دقائق.")) return;
+        b.disabled = true;
+        api("rollback", "POST", { version: v }).then(function(){
+          toast("بدأ الرجوع لـ " + v + ". يجهز خلال 5 دقايق تقريبًا.");
+          setTimeout(loadReleases, 4000);
+        }).catch(function(e){ b.disabled = false; toast(e.message); });
+      };
+    });
+  }).catch(function(e){
+    var b = document.getElementById("rel");
+    if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+  });
 }
 
 start();

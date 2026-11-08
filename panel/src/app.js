@@ -129,11 +129,17 @@ function cookieToken(request) {
 const sessionCookie = (token, maxAge) =>
   `rp=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${maxAge}`;
 
+/** Versions before this one have no in-app update button: customers sent back there could not come forward. */
+const MIN_ROLLBACK = 24;
+
 // ------------------------------------------------------------------ the panel
 
 export class PanelApp {
-  constructor(db) {
+  /** [env]: the worker's settings; GH_DISPATCH_TOKEN lets the panel start a rollback on GitHub. */
+  constructor(db, env = {}) {
     this.db = db;
+    this.env = env || {};
+    this.http = this.env.http || ((...a) => fetch(...a));
     this.attempts = new Map();
     migrate(db);
   }
@@ -513,7 +519,64 @@ export class PanelApp {
       return json({ ok: true, reached: info.auth !== null, valid: info.auth, customer: fresh });
     }
     if (route === "import" && method === "POST") return this.importLines(await this.body(request));
+    if (route === "releases" && method === "GET") return await this.releases();
+    if (route === "rollback" && method === "POST") return await this.rollback(await this.body(request));
     return fail(404, "not_found", "Not found");
+  }
+
+  // ------------------------------------------------------------ app versions and rollback
+
+  gh(url, init = {}) {
+    const headers = { "user-agent": "RAJA Panel", accept: "application/vnd.github+json", ...(init.headers || {}) };
+    const token = this.env.GH_DISPATCH_TOKEN;
+    if (token) headers.authorization = "Bearer " + token;
+    return this.http(url, { ...init, headers });
+  }
+
+  /** The published versions (newest first), which one the customers get now, and any rollback in progress. */
+  async releases() {
+    const r = await this.gh("https://api.github.com/repos/raja2022itti-lang/-Download/releases?per_page=40");
+    if (!r.ok) return fail(502, "github", "GitHub ما رد. جرّب بعد دقيقة.");
+    const list = (await r.json())
+      .filter((x) => /^v1\.0\.\d+$/.test(x.tag_name || "") && !x.draft && !x.prerelease)
+      .map((x) => {
+        const body = String(x.body || "");
+        const back = body.match(/<!--rollback:([\d.]+)-->/);
+        const version = x.tag_name.slice(1);
+        const code = Number(version.split(".")[2]);
+        return { version, code, date: String(x.published_at || "").slice(0, 10), rollbackOf: back ? back[1] : null, canRollback: code >= MIN_ROLLBACK };
+      })
+      .sort((a, b) => b.code - a.code);
+    let run = null;
+    if (this.env.GH_DISPATCH_TOKEN) {
+      try {
+        const w = await this.gh("https://api.github.com/repos/raja2022itti-lang/RAJA-TV/actions/workflows/rollback.yml/runs?per_page=1");
+        const x = w.ok ? (await w.json()).workflow_runs?.[0] : null;
+        if (x) run = { status: x.status, conclusion: x.conclusion, at: x.created_at, title: x.display_title || "" };
+      } catch {}
+    }
+    return json({ ok: true, current: list[0]?.version || "", list, ready: !!this.env.GH_DISPATCH_TOKEN, run });
+  }
+
+  /** Starts rollback.yml on GitHub: it rebuilds [version] with a new number, so every TV gets it as an update. */
+  async rollback(b) {
+    const version = str(b.version, 20).replace(/^v/, "");
+    const m = version.match(/^1\.0\.(\d+)$/);
+    if (!m) return fail(400, "version", "رقم النسخة غير صحيح.");
+    if (Number(m[1]) < MIN_ROLLBACK) return fail(400, "version", "النسخ قبل 1.0." + MIN_ROLLBACK + " ما فيها زر التحديث، ما ينفع الرجوع لها.");
+    if (!this.env.GH_DISPATCH_TOKEN) {
+      return fail(400, "token", "الرجوع يحتاج مفتاح GitHub: أضف السر GH_DISPATCH_TOKEN في إعدادات Cloudflare للوحة.");
+    }
+    const r = await this.gh("https://api.github.com/repos/raja2022itti-lang/RAJA-TV/actions/workflows/rollback.yml/dispatches", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ref: "main", inputs: { version } }),
+    });
+    if (r.status === 401 || r.status === 403 || r.status === 404) {
+      return fail(502, "token", "GitHub رفض المفتاح (" + r.status + "): تأكد إن GH_DISPATCH_TOKEN على مستودع RAJA-TV وفيه صلاحية Actions: Read and write.");
+    }
+    if (!r.ok) return fail(502, "github", "GitHub ما قبل الطلب (" + r.status + ").");
+    return json({ ok: true, version });
   }
 
   data() {

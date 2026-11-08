@@ -26,6 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Above every published release (a rollback may have used this run's number already).
+      - name: Version number
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          CODE=$(bash .github/next-code.sh)
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+          echo "::notice::Version 1.0.$CODE"
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -78,7 +87,7 @@ jobs:
           RAJA_KEY_PASSWORD: ${{ secrets.RAJA_KEY_PASSWORD }}
         run: |
           T0=$(date +%s)
-          if ! ./gradlew :app:assembleRelease > build.log 2>&1; then
+          if ! GITHUB_RUN_NUMBER="$CODE" ./gradlew :app:assembleRelease > build.log 2>&1; then
             grep -E "^e: |FAILED|What went wrong|Execution failed|> " build.log | head -n 15 | while IFS= read -r l; do echo "::error::$l"; done
             tail -n 60 build.log
             exit 1
@@ -105,7 +114,7 @@ jobs:
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          TAG="v1.0.${CODE}"
           # What the update fixes, for the customers (release-notes.json, Arabic and English):
           # readable on the release page, and read by the app through RAJA Panel.
           if [ -f release-notes.json ]; then
@@ -113,6 +122,8 @@ jobs:
           else
             NOTES="$(git log -1 --pretty=%s)"
           fi
+          # The commit this APK was built from: the panel's rollback rebuilds it from here.
+          NOTES="$NOTES"$'\n'"<!--commit:${GITHUB_SHA}-->"
           # Private code stays here; the APK is published to the public download repo
           # (needs the RELEASE_TOKEN secret). Without it, the release stays in this repo.
           if [ -n "$RELEASE_TOKEN" ]; then
@@ -124,7 +135,7 @@ jobs:
             echo "::warning::No RELEASE_TOKEN secret: APK published to this private repo only."
           fi
           if ! gh release create "$TAG" RAJA-TV.apk --repo "$REPO" \
-            --title "RAJA TV 1.0.${GITHUB_RUN_NUMBER}" --notes "$NOTES" --latest > rel.log 2>&1; then
+            --title "RAJA TV 1.0.${CODE}" --notes "$NOTES" --latest > rel.log 2>&1; then
             cat rel.log
             while IFS= read -r l; do echo "::error::release: $l"; done < rel.log
             exit 1

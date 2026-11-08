@@ -231,3 +231,52 @@ test("rate limit", async () => {
   assert.equal(last.status, 429);
   assert.equal((await call(app, "POST", "/api/login", { username: "a", password: "b" }, "8.8.8.8")).status, 401);
 });
+
+test("app versions and rollback", async () => {
+  cookie = "";
+  const calls = [];
+  const releases = [
+    { tag_name: "v1.0.31", published_at: "2026-11-09T10:00:00Z", body: "x <!--rollback:1.0.27-->" },
+    { tag_name: "v1.0.29", published_at: "2026-11-08T10:00:00Z", body: "" },
+    { tag_name: "v1.0.20", published_at: "2026-11-07T10:00:00Z", body: "" },
+    { tag_name: "guide", prerelease: true, body: "" },
+  ];
+  const http = async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url.includes("/releases?")) return Response.json(releases);
+    if (url.includes("/runs?")) return Response.json({ workflow_runs: [{ status: "in_progress", conclusion: null, created_at: "x" }] });
+    if (url.endsWith("/dispatches")) return new Response(null, { status: 204 });
+    return new Response("no", { status: 404 });
+  };
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  let app = new PanelApp(db, { http });
+  await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
+  assert.equal((await call(app, "GET", "/admin/api/releases")).status, 200);
+
+  let r = (await call(app, "GET", "/admin/api/releases")).body;
+  assert.equal(r.current, "1.0.31");
+  assert.equal(r.ready, false);
+  assert.deepEqual(r.list.map((v) => v.version), ["1.0.31", "1.0.29", "1.0.20"]);
+  assert.equal(r.list[0].rollbackOf, "1.0.27");
+  assert.equal(r.list[2].canRollback, false);
+  assert.match((await call(app, "POST", "/admin/api/rollback", { version: "1.0.29" })).body.message, /GH_DISPATCH_TOKEN/);
+
+  // With the GitHub key: starts rollback.yml with the version, and never for versions without the update button.
+  app = new PanelApp(db, { http, GH_DISPATCH_TOKEN: "t0k" });
+  r = (await call(app, "GET", "/admin/api/releases")).body;
+  assert.equal(r.ready, true);
+  assert.equal(r.run.status, "in_progress");
+  assert.equal((await call(app, "POST", "/admin/api/rollback", { version: "1.0.20" })).status, 400);
+  assert.equal((await call(app, "POST", "/admin/api/rollback", { version: "../x" })).status, 400);
+  const ok = await call(app, "POST", "/admin/api/rollback", { version: "v1.0.29" });
+  assert.equal(ok.status, 200);
+  const sent = calls.at(-1);
+  assert.match(sent.url, /RAJA-TV\/actions\/workflows\/rollback\.yml\/dispatches$/);
+  assert.equal(sent.init.headers.authorization, "Bearer t0k");
+  assert.deepEqual(JSON.parse(sent.init.body), { ref: "main", inputs: { version: "1.0.29" } });
+
+  // Signed out: no versions, no rollback.
+  cookie = "";
+  assert.equal((await call(app, "POST", "/admin/api/rollback", { version: "1.0.29" })).status, 401);
+});

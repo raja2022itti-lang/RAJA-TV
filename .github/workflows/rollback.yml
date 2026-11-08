@@ -1,0 +1,111 @@
+# Rolls every customer back to an older version (started from RAJA Panel → Settings → App versions).
+# Rebuilds that version's code with a NEW, higher version number, so it reaches the TVs as a normal
+# update: no uninstall, nothing lost. The next push to main publishes the newest code again.
+name: Rollback RAJA TV
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to go back to, e.g. 1.0.27 (1.0.24 or newer: they have the update button)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Find the version's code
+        id: pick
+        env:
+          V: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+        run: |
+          V="${V#v}"
+          if ! [[ "$V" =~ ^1\.0\.([0-9]+)$ ]] || [ "${BASH_REMATCH[1]}" -lt 24 ]; then
+            echo "::error::Version must be 1.0.24 or newer (older ones have no update button): $V"
+            exit 1
+          fi
+          BODY=$(gh release view "v$V" --repo raja2022itti-lang/-Download --json body -q .body 2>/dev/null || true)
+          SHA=$(printf '%s' "$BODY" | grep -oE '<!--commit:[0-9a-f]{40}-->' | head -n 1 | grep -oE '[0-9a-f]{40}' || true)
+          [ -z "$SHA" ] && SHA=$(awk -v v="$V" '$1 == v { print $2 }' .github/versions.txt)
+          if [ -z "$SHA" ]; then
+            echo "::error::No record of the code behind $V"
+            exit 1
+          fi
+          CODE=$(bash .github/next-code.sh)
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "V=$V" >> "$GITHUB_ENV"
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+          echo "::notice::Rolling back to $V (code $SHA) as 1.0.$CODE"
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.pick.outputs.sha }}
+          path: old
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Load signing key
+        env:
+          RAJA_KEY_PASSWORD: ${{ secrets.RAJA_KEY_PASSWORD }}
+        run: |
+          # A rollback must be signed with the release key, or it would not install over the app.
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/raja.jks.enc -out "$RUNNER_TEMP/raja.jks" -pass env:RAJA_KEY_PASSWORD 2>/dev/null; then
+            echo "::error::Could not unlock the signing key (RAJA_KEY_PASSWORD)."
+            exit 1
+          fi
+          echo "RAJA_KEYSTORE_FILE=$RUNNER_TEMP/raja.jks" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        env:
+          RAJA_KEY_PASSWORD: ${{ secrets.RAJA_KEY_PASSWORD }}
+        working-directory: old
+        run: |
+          chmod +x gradlew
+          if ! GITHUB_RUN_NUMBER="$CODE" ./gradlew :app:assembleRelease > build.log 2>&1; then
+            grep -E "^e: |FAILED|What went wrong|Execution failed" build.log | head -n 15 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -n 60 build.log
+            exit 1
+          fi
+          cp app/build/outputs/apk/release/app-release.apk ../RAJA-TV.apk
+          rm -f "$RUNNER_TEMP/raja.jks"
+
+      - name: Check the APK
+        run: |
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
+          BADGE=$("$AAPT" dump badging RAJA-TV.apk | head -n 1)
+          echo "::notice::$BADGE"
+          echo "$BADGE" | grep -q "versionCode='$CODE'" || { echo "::error::Wrong version number"; exit 1; }
+          CERT=$("$SIGNER" verify --print-certs RAJA-TV.apk | grep -m1 'SHA-256 digest')
+          echo "::notice::Certificate $CERT"
+          echo "$CERT" | grep -qi "0cb887c6" || { echo "::error::Not signed with the release key"; exit 1; }
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: |
+          NOTES_JSON=$(jq -cn --arg v "$V" '{ar: ["رجوع للنسخة المستقرة \($v). التحسينات الأحدث ترجع في تحديث قادم."], en: ["Back to the stable version \($v). The newer improvements come back in a later update."]}')
+          NOTES="- رجوع للنسخة $V"$'\n\n'"<!--notes:$NOTES_JSON-->"$'\n'"<!--commit:$SHA-->"$'\n'"<!--rollback:$V-->"
+          gh release create "v1.0.$CODE" RAJA-TV.apk --repo raja2022itti-lang/-Download \
+            --title "RAJA TV 1.0.$CODE (رجوع لـ $V)" --notes "$NOTES" --latest
+          echo "::notice::Published v1.0.$CODE = version $V"

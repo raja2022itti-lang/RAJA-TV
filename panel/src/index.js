@@ -10,7 +10,7 @@ export class Panel extends DurableObject {
       all: (q, ...args) => sql.exec(q, ...args).toArray(),
       one: (q, ...args) => sql.exec(q, ...args).toArray()[0] ?? null,
     };
-    this.app = new PanelApp(db);
+    this.app = new PanelApp(db, env);
   }
 
   fetch(request) {
