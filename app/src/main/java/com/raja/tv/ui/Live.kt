@@ -274,6 +274,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
         previewIndex = state.liveIndex.coerceIn(0, channels.lastIndex)
     }
     val ch = channels.getOrNull(previewIndex)
+    com.raja.tv.player.PlayStats.Track(player) { channels.getOrNull(previewIndex)?.name.orEmpty() }
     // The preview's player: handed to full screen on OK, so the line's single connection carries on.
     val handedOff = remember { mutableStateOf(false) }
     DisposableEffect(Unit) {

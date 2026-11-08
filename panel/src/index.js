@@ -15,16 +15,18 @@ export class Panel extends DurableObject {
   }
 
   async fetch(request) {
-    // Every 3 hours the servers' libraries are searched for what the customers asked for.
-    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + 3 * 3600_000);
+    // Every 30 minutes: lines refreshed from the servers; libraries searched (each server every 3 hours).
+    if ((await this.ctx.storage.getAlarm()) == null) await this.ctx.storage.setAlarm(Date.now() + 30 * 60_000);
     return this.app.fetch(request);
   }
 
   async alarm() {
     try {
       await this.app.checkLibraries();
+      // Expiry dates and device counts kept fresh from the servers.
+      await this.app.refreshLines(60);
     } finally {
-      await this.ctx.storage.setAlarm(Date.now() + 3 * 3600_000);
+      await this.ctx.storage.setAlarm(Date.now() + 30 * 60_000);
     }
   }
 }

@@ -74,6 +74,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            // This device and how playback goes on it, for RAJA Panel (once at start, then every 5 minutes).
+            val appContext = applicationContext
+            LaunchedEffect(Unit) { com.raja.tv.player.PlayStats.run(appContext) }
             // Keep the guide fresh while the app runs (every 12 hours).
             LaunchedEffect(Unit) {
                 while (true) {

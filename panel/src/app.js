@@ -33,6 +33,18 @@ export function migrate(db) {
   const cols = db.all(`PRAGMA table_info(customers)`).map((c) => c.name);
   if (!cols.includes("server_exp")) db.all(`ALTER TABLE customers ADD COLUMN server_exp TEXT NOT NULL DEFAULT ''`);
   if (!cols.includes("server_status")) db.all(`ALTER TABLE customers ADD COLUMN server_status TEXT NOT NULL DEFAULT ''`);
+  // Added later: when the line started, how many devices it allows and how many play now, trial or not.
+  if (!cols.includes("server_created")) db.all(`ALTER TABLE customers ADD COLUMN server_created TEXT NOT NULL DEFAULT ''`);
+  if (!cols.includes("max_cons")) db.all(`ALTER TABLE customers ADD COLUMN max_cons INTEGER`);
+  if (!cols.includes("active_cons")) db.all(`ALTER TABLE customers ADD COLUMN active_cons INTEGER`);
+  if (!cols.includes("trial")) db.all(`ALTER TABLE customers ADD COLUMN trial INTEGER NOT NULL DEFAULT 0`);
+  if (!cols.includes("checked_at")) db.all(`ALTER TABLE customers ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0`);
+  // The devices each customer's app runs on, and how playback went on each (sent by the app while watching).
+  db.all(`CREATE TABLE IF NOT EXISTS devices(
+    customer_id INTEGER NOT NULL, device TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', app TEXT NOT NULL DEFAULT '',
+    first_seen INTEGER, last_seen INTEGER, watching TEXT NOT NULL DEFAULT '', height INTEGER, kbps INTEGER,
+    buffer_s REAL, stalls INTEGER NOT NULL DEFAULT 0, stall_s REAL NOT NULL DEFAULT 0, dropped INTEGER NOT NULL DEFAULT 0,
+    minutes REAL NOT NULL DEFAULT 0, PRIMARY KEY(customer_id, device))`);
   // Added later: the supplier's WhatsApp for each server, and when its library was last searched.
   const scols = db.all(`PRAGMA table_info(servers)`).map((c) => c.name);
   if (!scols.includes("whatsapp")) db.all(`ALTER TABLE servers ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''`);
@@ -244,6 +256,7 @@ export class PanelApp {
       if (path === "/api/login" && method === "POST") return await this.appLogin(request);
       if (path === "/api/found" && method === "POST") return await this.appFound(request);
       if (path === "/api/request" && method === "POST") return await this.appRequest(request);
+      if (path === "/api/heartbeat" && method === "POST") return await this.heartbeat(request);
       if (path === "/api/lookup") return await this.lookup(url);
       if (path === "/api/requests" && method === "POST") return await this.appRequests(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
@@ -417,7 +430,13 @@ export class PanelApp {
       // Riyadh time (UTC+3), like the reseller panel shows it.
       const exp = ui.exp_date == null || ui.exp_date === "" || secs === 0 ? "never"
         : Number.isFinite(secs) ? new Date((secs + 3 * 3600) * 1000).toISOString().slice(0, 10) : "";
-      return { auth: true, exp, status: String(ui.status || "") };
+      const created = Number(ui.created_at);
+      const num = (v) => (v === undefined || v === null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+      return {
+        auth: true, exp, status: String(ui.status || ""),
+        created: Number.isFinite(created) && created > 0 ? new Date((created + 3 * 3600) * 1000).toISOString().slice(0, 10) : "",
+        max: num(ui.max_connections), active: num(ui.active_cons), trial: ui.is_trial === "1" || ui.is_trial === 1 ? 1 : 0,
+      };
     } catch {
       return { auth: null, exp: "", status: "" };
     }
@@ -430,7 +449,10 @@ export class PanelApp {
 
   saveLineInfo(id, info) {
     if (info.auth !== true) return;
-    this.db.all(`UPDATE customers SET server_exp = ?, server_status = ? WHERE id = ?`, info.exp, info.status, id);
+    this.db.all(
+      `UPDATE customers SET server_exp = ?, server_status = ?, server_created = ?, max_cons = ?, active_cons = ?, trial = ?, checked_at = ?
+       WHERE id = ?`,
+      info.exp, info.status, info.created || "", info.max ?? null, info.active ?? null, info.trial || 0, Date.now(), id);
   }
 
   async fetchLine(url) {
@@ -589,6 +611,7 @@ export class PanelApp {
     if (route === "requests" && method === "GET") return json({ ok: true, ...this.requestGroups() });
     if (route === "poster" && method === "GET") return await this.poster(new URL(request.url).searchParams.get("u"));
     if (route === "requests/status" && method === "POST") return this.setRequests(await this.body(request));
+    if (route === "lines/refresh" && method === "POST") return json({ ok: true, checked: await this.refreshLines(60) });
     if (route === "requests/check" && method === "POST") return json({ ok: true, found: await this.checkLibraries(true) });
     if (route === "releases" && method === "GET") return await this.releases();
     if (route === "rollback" && method === "POST") return await this.rollback(await this.body(request));
@@ -648,6 +671,59 @@ export class PanelApp {
     }
     if (!r.ok) return fail(502, "github", "GitHub ما قبل الطلب (" + r.status + ").");
     return json({ ok: true, version });
+  }
+
+  // ------------------------------------------------------------ devices and connection quality
+
+  /**
+   * The app, on start and every few minutes while watching: which device, and how playback went since the last
+   * report (stalls, seconds stalled, buffer ahead, picture height, estimated speed, dropped frames).
+   */
+  async heartbeat(request) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    if (this.limited("hb:" + ip, 120)) return fail(429, "too_many", "Too many");
+    const b = await this.body(request);
+    const c = this.customerFor(b);
+    if (!c) return fail(401, "auth", "سجّل الدخول مرة ثانية.");
+    this.failed("hb:" + ip);
+    const device = str(b.device, 64);
+    if (!device) return fail(400, "device", "No device");
+    const n = (v, max) => { const x = Number(v); return Number.isFinite(x) && x >= 0 ? Math.min(x, max) : null; };
+    const now = Date.now();
+    const minutes = n(b.minutes, 60) || 0;
+    const old = this.db.one(`SELECT * FROM devices WHERE customer_id = ? AND device = ?`, c.id, device);
+    // Recent playback weighs most: the old totals fade by half every report.
+    const fade = (a, x) => (old ? (old[a] || 0) / 2 : 0) + (x || 0);
+    this.db.all(
+      `INSERT INTO devices(customer_id, device, model, app, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(customer_id, device) DO UPDATE SET model = excluded.model, app = excluded.app, last_seen = excluded.last_seen,
+         watching = excluded.watching, height = COALESCE(excluded.height, height), kbps = COALESCE(excluded.kbps, kbps),
+         buffer_s = COALESCE(excluded.buffer_s, buffer_s), stalls = excluded.stalls, stall_s = excluded.stall_s,
+         dropped = excluded.dropped, minutes = excluded.minutes`,
+      c.id, device, str(b.model, 80), str(b.app, 40), now, now, str(b.watching, 120),
+      minutes ? n(b.height, 4320) : null, minutes ? n(b.kbps, 1e6) : null, minutes ? n(b.buffer, 600) : null,
+      fade("stalls", n(b.stalls, 1000)), fade("stall_s", n(b.stall_s, 3600)), fade("dropped", n(b.dropped, 1e6)), fade("minutes", minutes));
+    return json({ ok: true });
+  }
+
+  /** Connection quality from a device's recent playback: "good", "ok", "poor", or "" before any watching. */
+  static quality(d) {
+    if (!d || !(d.minutes > 0.5)) return "";
+    const perHour = (d.stalls || 0) / d.minutes * 60;
+    const stalledShare = (d.stall_s || 0) / (d.minutes * 60);
+    if (perHour < 1 && stalledShare < 0.005) return "good";
+    if (perHour < 6 && stalledShare < 0.03) return "ok";
+    return "poor";
+  }
+
+  /** Asks the servers again about the lines not checked for a while (expiry, devices); a few per run. */
+  async refreshLines(limit = 40) {
+    const rows = this.db.all(
+      `SELECT c.*, s.url AS server_url FROM customers c JOIN servers s ON s.id = c.server_id
+       WHERE c.enabled = 1 ORDER BY c.checked_at ASC LIMIT ?`, limit);
+    for (const c of rows) this.saveLineInfo(c.id, await this.lineInfo(c.server_url, c.username, c.password));
+    return rows.length;
   }
 
   // ------------------------------------------------------------ film and series requests
@@ -1039,10 +1115,13 @@ export class PanelApp {
        GROUP BY s.id ORDER BY s.name COLLATE NOCASE`);
     const customers = this.db.all(
       `SELECT id, server_id, username, password, name, note, enabled, expires, created, last_login, logins,
-       server_exp, server_status FROM customers ORDER BY id DESC`);
+       server_exp, server_status, server_created, max_cons, active_cons, trial, checked_at FROM customers ORDER BY id DESC`);
+    const devices = this.db.all(
+      `SELECT customer_id, device, model, app, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes
+       FROM devices ORDER BY last_seen DESC`).map((d) => ({ ...d, quality: PanelApp.quality(d) }));
     const code = this.meta("downloader_code");
     const open = this.db.one(`SELECT COUNT(DISTINCT server_id || ':' || norm) AS n FROM requests WHERE status = 'new'`).n;
-    return { servers, customers, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code };
+    return { servers, customers, devices, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code };
   }
 
   serverByUrl(url) {

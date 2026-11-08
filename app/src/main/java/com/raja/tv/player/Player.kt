@@ -257,6 +257,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
 
     // What is on screen: a new value loads a new stream (the episode list growing around it does not).
     val currentKey = if (live) "$index:${channels.getOrNull(index)?.id}" else items.getOrNull(index)?.key ?: ""
+    // For the connection quality in RAJA Panel.
+    PlayStats.Track(player) { if (live) channels.getOrNull(index)?.name.orEmpty() else items.getOrNull(index)?.title.orEmpty() }
 
     fun show(msg: String) {
         note = msg

@@ -427,3 +427,34 @@ test("AI reads Arabic titles; rejection reasons reach the customer", async () =>
   const mine = (await call(app, "POST", "/api/requests", { username: "ali", password: "1234" })).body.requests;
   assert.deepEqual([mine[0].status, mine[0].reason, mine[0].seen], ["rejected", "الصورة خطأ، اختر الصورة الصحيحة", false]);
 });
+
+test("subscription period, devices and connection quality", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  const app = new PanelApp(db, {});
+  app.fetchLine = async () => JSON.stringify({ user_info: {
+    auth: 1, status: "Active", exp_date: "1798750800", created_at: "1767214800", max_connections: "2", active_cons: "1", is_trial: "0" } });
+  await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
+  const srv = (await call(app, "POST", "/admin/api/servers", { name: "X", url: "http://x.com" })).body.server;
+  const c = (await call(app, "POST", "/admin/api/customers", { server_id: srv.id, username: "ali", password: "1234" })).body.customer;
+  await call(app, "POST", `/admin/api/customers/${c.id}/check`, {});
+  assert.equal((await call(app, "POST", "/admin/api/lines/refresh", {})).body.checked, 1);
+  let data = (await call(app, "GET", "/admin/api/data")).body;
+  const row = data.customers[0];
+  assert.deepEqual([row.server_created, row.max_cons, row.active_cons, row.trial], ["2026-01-01", 2, 1, 0]);
+
+  const me = { username: "ali", password: "1234", device: "abc", model: "TCL 55C645", app: "1.0.45" };
+  assert.equal((await call(app, "POST", "/api/heartbeat", { ...me, password: "x" })).status, 401);
+  await call(app, "POST", "/api/heartbeat", me); // app start: no watching yet
+  data = (await call(app, "GET", "/admin/api/data")).body;
+  assert.equal(data.devices[0].quality, "");
+  await call(app, "POST", "/api/heartbeat", { ...me, minutes: 5, stalls: 0, stall_s: 0, buffer: 9.5, height: 1080, kbps: 8000, watching: "beIN 1" });
+  data = (await call(app, "GET", "/admin/api/data")).body;
+  assert.deepEqual([data.devices[0].quality, data.devices[0].model, data.devices[0].height, data.devices[0].watching], ["good", "TCL 55C645", 1080, "beIN 1"]);
+  await call(app, "POST", "/api/heartbeat", { ...me, minutes: 5, stalls: 4, stall_s: 30 });
+  data = (await call(app, "GET", "/admin/api/data")).body;
+  assert.equal(data.devices[0].quality, "poor");
+  await call(app, "POST", "/api/heartbeat", { ...me, device: "tv2", model: "Haier" });
+  assert.equal((await call(app, "GET", "/admin/api/data")).body.devices.length, 2);
+});

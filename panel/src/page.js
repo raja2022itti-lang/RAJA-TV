@@ -352,6 +352,62 @@ function viewCustomers(main){
   drawList();
 }
 
+// ------------------------------------------------------------ period, devices, connection quality
+var QUALITY = { good: ["ok","ممتاز"], ok: ["soon","جيد"], poor: ["off","ضعيف"] };
+function devicesOf(c){ return (S.data.devices || []).filter(function(d){ return d.customer_id === c.id; }); }
+function daysLeft(c){ var e = expOf(c); return e ? Math.round((new Date(e) - new Date(S.data.today)) / 86400000) : null; }
+/** The customer's connection: the worst quality among devices that watched in the last day. */
+function qualityOf(c){
+  var rank = { poor: 0, ok: 1, good: 2 }, worst = null;
+  devicesOf(c).forEach(function(d){
+    if (!d.quality || Date.now() - d.last_seen > 86400000) return;
+    if (worst === null || rank[d.quality] < rank[worst]) worst = d.quality;
+  });
+  return worst;
+}
+function lineInfoHtml(c){
+  var bits = [];
+  if (c.server_created) bits.push("📅 من " + esc(c.server_created));
+  var left = daysLeft(c);
+  if (left !== null) bits.push(left >= 0 ? "باقي " + left + " يوم" : "انتهى قبل " + (-left) + " يوم");
+  else if (c.server_exp === "never") bits.push("بدون انتهاء");
+  var devs = devicesOf(c);
+  var cons = c.max_cons != null ? "📱 " + (c.active_cons != null ? c.active_cons : "?") + " شغّال من " + c.max_cons : "";
+  if (cons) bits.push(cons);
+  if (devs.length) bits.push(devs.length + " جهاز بالتطبيق");
+  var q = qualityOf(c);
+  var full = c.max_cons != null && devs.filter(function(d){ return Date.now() - d.last_seen < 15 * 60000; }).length > c.max_cons;
+  return '<div class="kv small">' + bits.map(function(b){ return '<span>' + b + '</span>'; }).join("") +
+    (c.trial ? '<span class="chip soon">تجريبي</span>' : '') +
+    (q ? '<span class="chip ' + QUALITY[q][0] + '">📶 الاتصال ' + QUALITY[q][1] + '</span>' : '') +
+    (full ? '<span class="chip off">⚠ أجهزة أكثر من المسموح</span>' : '') + '</div>';
+}
+function devicesSheet(c){
+  var draw = function(sh){
+    var devs = devicesOf(c);
+    sh.querySelector("#dv").innerHTML = (c.max_cons != null ? '<div class="small">المسموح من السيرفر: <b>' + c.max_cons + '</b> جهاز · شغّال الحين: <b>' + (c.active_cons != null ? c.active_cons : "?") + '</b></div>' : '') +
+      (devs.length ? devs.map(function(d){
+        var q = QUALITY[d.quality];
+        var perHour = d.minutes > 0.5 ? Math.round((d.stalls || 0) / d.minutes * 60 * 10) / 10 : null;
+        var facts = [d.watching ? "يشاهد: " + esc(d.watching) : "", d.height ? d.height + "p" : "",
+          d.kbps ? "سرعة تقريبية " + (Math.round(d.kbps / 100) / 10) + " ميقا" : "",
+          d.buffer_s != null ? "مخزون " + Math.round(d.buffer_s) + " ث" : "",
+          perHour != null ? "توقف " + perHour + " مرة/ساعة" : "", d.app ? "نسخة " + esc(d.app) : ""].filter(Boolean);
+        return '<div class="card stack"><div class="row"><b style="flex:1">📺 ' + esc(d.model || "جهاز") + '</b>' +
+          (q ? '<span class="chip ' + q[0] + '">' + q[1] + '</span>' : '<span class="chip">ما شاهد بعد</span>') + '</div>' +
+          '<div class="small muted">آخر ظهور ' + ago(d.last_seen) + '</div>' +
+          (facts.length ? '<div class="small">' + facts.join(" · ") + '</div>' : '') + '</div>';
+      }).join("") : '<div class="muted small">ما دخل التطبيق من أي جهاز بعد (يظهر بعد تحديث 1.0.45).</div>');
+  };
+  sheet('<h2 style="margin-top:0">أجهزة ' + esc(c.name || c.username) + '</h2><div class="small muted">الجودة من آخر مشاهدة: كم مرة وقف البث، وكم كان مخزّن قدّام. «ضعيف» غالبًا نت العميل أو جهازه، أو جهاز ثاني يشاركه الخط.</div>' +
+    '<div class="stack" id="dv" style="margin-top:10px"></div><button class="btn full" id="close" style="margin-top:12px">إغلاق</button>', function(sh, close){
+      sh.querySelector("#close").onclick = close;
+      draw(sh);
+      // Fresh device count from the server.
+      api("customers/" + c.id + "/check", "POST", {}).then(function(j){ Object.assign(c, j.customer); draw(sh); drawList(); }).catch(function(){});
+    });
+}
+
 function drawList(){
   var list = document.getElementById("list"), q = S.q.trim().toLowerCase();
   var rows = S.data.customers.filter(function(c){
@@ -371,8 +427,9 @@ function drawList(){
       '<span class="chip ' + st.k + '">' + st.t + '</span></div>' +
       '<div class="kv"><span>المستخدم: <code>' + esc(c.username) + '</code></span><span>🖥️ ' + esc(serverName(c.server_id)) + '</span>' +
       (expOf(c) ? '<span>ينتهي: ' + esc(expOf(c)) + '</span>' : '') + '<span class="dim">' + ago(c.last_login) + '</span></div>' +
+      lineInfoHtml(c) +
       (c.note ? '<div class="small muted">' + esc(c.note) + '</div>' : '') +
-      '<div class="row"><button class="btn sm acc" data-a="copy">📋 نسخ البيانات</button><button class="btn sm" data-a="msg">إرسال</button><button class="btn sm" data-a="edit">تعديل</button>' +
+      '<div class="row"><button class="btn sm acc" data-a="copy">📋 نسخ البيانات</button><button class="btn sm" data-a="dev">📱 الأجهزة</button><button class="btn sm" data-a="msg">إرسال</button><button class="btn sm" data-a="edit">تعديل</button>' +
       '<button class="btn sm" data-a="toggle">' + (c.enabled ? "إيقاف" : "تفعيل") + '</button><button class="btn sm red" data-a="del">حذف</button></div></div>';
   }).join("") + (rows.length > shown.length ? '<div class="small muted">يظهر أول 300 من ' + rows.length + '. استخدم البحث.</div>' : '');
   list.querySelectorAll(".cust button").forEach(function(b){
@@ -380,6 +437,7 @@ function drawList(){
       var id = +b.closest(".cust").dataset.id, c = S.data.customers.find(function(x){ return x.id === id; });
       var a = b.dataset.a;
       if (a === "edit") customerSheet(c);
+      if (a === "dev") devicesSheet(c);
       if (a === "msg") sendToCustomer(c);
       if (a === "copy") copyCustomer(c, b);
       if (a === "toggle") api("customers/" + id, "PUT", Object.assign({}, c, { enabled: !c.enabled })).then(function(){ toast(c.enabled ? "تم الإيقاف" : "تم التفعيل"); return load(); }).catch(function(e){ toast(e.message); });

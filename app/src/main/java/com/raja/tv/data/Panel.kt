@@ -73,6 +73,14 @@ object Panel {
         val reason: String = "",
     )
 
+    /** How playback went on this device (see PlayStats), for the connection quality in the panel. */
+    suspend fun heartbeat(device: String, model: String, app: String, stats: JSONObject) = withContext(Dispatchers.IO) {
+        if (Repo.store.account?.panel != true) return@withContext
+        val body = creds().put("device", device).put("model", model).put("app", app)
+        stats.keys().forEach { k -> body.put(k, stats.get(k)) }
+        post("/api/heartbeat", body)
+    }
+
     /** A title from IMDb, suggested while the customer types. */
     class Found(val id: String, val title: String, val year: String, val kind: String, val poster: String)
 
