@@ -244,6 +244,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     var digits by remember { mutableStateOf("") }
     var note by remember { mutableStateOf<String?>(null) }
     var noteTick by remember { mutableIntStateOf(0) }
+    var okDown by remember { mutableStateOf(false) }
+    var okSwallow by remember { mutableStateOf(false) }
     var aspect by remember { mutableIntStateOf(Repo.store.pictureSize.coerceIn(0, ASPECTS.lastIndex)) }
     var retries by remember { mutableIntStateOf(0) }
     var nextIn by remember { mutableIntStateOf(-1) }
@@ -612,10 +614,32 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             .background(Color.Black)
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { e ->
+                val n = e.nativeKeyEvent
+                val ok = n.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || n.keyCode == KeyEvent.KEYCODE_ENTER || n.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+                // OK held to open the settings: the rest of that press must not also pick the first setting.
+                if (ok && okSwallow) {
+                    if (e.type == KeyEventType.KeyUp) okSwallow = false
+                    return@onPreviewKeyEvent true
+                }
                 // The lists and the settings take the remote themselves.
                 if (panel == Panel.LIST || panel == Panel.TRACKS) return@onPreviewKeyEvent false
-                val n = e.nativeKeyEvent
                 if (n.keyCode == KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
+                // OK held down opens the settings (picture size, audio, subtitles): many remotes (TCL, Haier)
+                // have no menu key the app can see. A short OK does what it always did, on release.
+                if (ok && digits.isEmpty()) {
+                    if (e.type == KeyEventType.KeyDown) {
+                        if (n.repeatCount == 0) okDown = true
+                        else if (okDown && n.repeatCount >= 2) {
+                            okDown = false
+                            okSwallow = true
+                            openPanel(Panel.TRACKS)
+                        }
+                    } else if (e.type == KeyEventType.KeyUp && okDown) {
+                        okDown = false
+                        if (live) liveKey(n.keyCode, 0) else vodKey(n.keyCode, 0)
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent n.keyCode in PLAYER_KEYS || digitOf(n.keyCode) != null
                 if (live) liveKey(n.keyCode, n.repeatCount) else vodKey(n.keyCode, n.repeatCount)
             }

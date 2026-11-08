@@ -1,4 +1,10 @@
 {
-  "ar": ["حجم صورة جديد «مربع»: الصورة أوضح وأحدّ في نص الشاشة مع شعار التطبيق، مثل المعاينة. تلقاه في المشغل ← حجم الصورة، والتطبيق يتذكّره."],
-  "en": ["New picture size \"Box\": a sharper picture in the middle of the screen with the app's logo, like the preview. In the player → Picture size; the app remembers it."]
+  "ar": [
+    "اضغط OK مطوّلًا وانت تشاهد: تنفتح قائمة الخيارات (حجم الصورة والصوت والترجمة) على أي ريموت، ومنها TCL وHaier.",
+    "حجم صورة جديد «مربع»: صورة أوضح في نص الشاشة مع شعار التطبيق."
+  ],
+  "en": [
+    "Hold OK while watching: the options (picture size, audio, subtitles) open on any remote, TCL and Haier included.",
+    "New picture size \"Box\": a sharper picture in the middle of the screen with the app's logo."
+  ]
 }
