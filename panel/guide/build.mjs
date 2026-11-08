@@ -33,7 +33,8 @@ const DROP = new Set(["hd", "fhd", "uhd", "sd", "4k", "8k", "hevc", "h265", "h26
  * Kept in step with Kotlin's GuideKey.of (app/.../data/GuideKey.kt); both are tested on the same names.
  */
 export function key(name) {
-  let s = decode(String(name)).toLowerCase().trim();
+  let s = decode(String(name)).normalize("NFKC").toLowerCase();
+  s = s.replace(/[\s\u00a0\u1680\u2000-\u200f\u2028-\u202f\u205f\u2060\u3000\ufeff]+/g, " ").trim();
   s = s.replace(/\.(bein|ae|qa|sa|us|uk|hk|ca|eg|kw|bh|om|jo|lb|fr|tr|com)(@[\w]+)?$/g, "");
   s = s.replace(/^\|?\s*[a-z]{2,3}\s*[|:\-]\s*/, ""); // "ar: ", "SA| ", "|AR| "
   s = s.replace(/[._\-|:()[\]{}+&,/\\]+/g, " ");

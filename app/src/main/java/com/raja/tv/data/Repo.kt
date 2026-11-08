@@ -152,7 +152,8 @@ object Repo {
         for (ch in channels) {
             val k = guideKey(ch)
             if (k in out) continue
-            val n = keys.optInt(GuideKey.of(ch.name), -1).takeIf { it >= 0 }
+            // By name (every quality of a channel: 4K, UHD, HD… share one guide), then by its guide id.
+            val n = GuideKey.candidates(ch.name).firstNotNullOfOrNull { c -> keys.optInt(c, -1).takeIf { it >= 0 } }
                 ?: ch.epgId?.let { keys.optInt(GuideKey.of(it), -1) }?.takeIf { it >= 0 }
                 ?: continue
             val a = lists.optJSONArray(n) ?: continue

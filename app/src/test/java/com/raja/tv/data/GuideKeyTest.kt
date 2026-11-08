@@ -26,4 +26,20 @@ class GuideKeyTest {
     fun namesReduceToTheSameKeyAsTheBuilder() {
         for ((name, key) in cases) assertEquals(name, key, GuideKey.of(name))
     }
+
+    @Test
+    fun hiddenSpacesAndFancyLettersDoNotMatter() {
+        assertEquals("mbc1", GuideKey.of("MBC 1\u00a04K"))
+        assertEquals("mbc1", GuideKey.of("MBC\u200f 1 ᴴᴰ"))
+        assertEquals("mbc4", GuideKey.of("MBC4 4K"))
+        assertEquals("mbc2", GuideKey.of("MBC 2 UHD"))
+    }
+
+    @Test
+    fun trailingWordsAreTriedAway() {
+        assertEquals(listOf("mbc1ksa", "mbc1"), GuideKey.candidates("MBC 1 KSA HD"))
+        assertEquals(listOf("mbc2"), GuideKey.candidates("MBC 2 4K"))
+        assertEquals(listOf("mbcbollywood"), GuideKey.candidates("MBC Bollywood"))
+        assertEquals(listOf("rotanacinemaksa"), GuideKey.candidates("Rotana Cinema KSA"))
+    }
 }

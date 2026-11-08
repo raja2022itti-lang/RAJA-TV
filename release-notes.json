@@ -1,12 +1,10 @@
 {
   "ar": [
-    "دليل البرامج صار يشتغل لقنوات beIN والكأس وMBC والسعودية وSSC وروتانا ودبي وأبوظبي وغيرها.",
-    "تحت كل قناة: البرنامج الحالي والوقت المتبقي له، والبرنامج القادم.",
-    "الدليل يتجدد تلقائياً كل ساعتين، وهو خفيف على التلفزيون."
+    "دليل البرامج صار يظهر لكل جودات القناة (4K وUHD وHD) مثل قنوات MBC.",
+    "تحت كل قناة: البرنامج الحالي والوقت المتبقي له، والبرنامج القادم."
   ],
   "en": [
-    "The TV guide now works for beIN, Alkass, MBC, Saudi, SSC, Rotana, Dubai, Abu Dhabi and more.",
-    "Under each channel: what's on now with the time left, and what's next.",
-    "The guide refreshes by itself every two hours and is light on the TV."
+    "The TV guide now shows on every quality of a channel (4K, UHD, HD), like the MBC channels.",
+    "Under each channel: what's on now with the time left, and what's next."
   ]
 }
