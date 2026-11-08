@@ -40,6 +40,6 @@ class GuideKeyTest {
         assertEquals(listOf("mbc1ksa", "mbc1"), GuideKey.candidates("MBC 1 KSA HD"))
         assertEquals(listOf("mbc2"), GuideKey.candidates("MBC 2 4K"))
         assertEquals(listOf("mbcbollywood"), GuideKey.candidates("MBC Bollywood"))
-        assertEquals(listOf("rotanacinemaksa"), GuideKey.candidates("Rotana Cinema KSA"))
+        assertEquals(listOf("rotanacinemaksa", "rotanacinema"), GuideKey.candidates("Rotana Cinema KSA"))
     }
 }
