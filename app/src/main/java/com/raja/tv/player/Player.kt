@@ -159,8 +159,8 @@ internal fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
     // A failed piece is fetched again quietly, several times, before the viewer sees anything.
     val sources = DefaultMediaSourceFactory(data)
         .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(if (live) 10 else 6))
-    // Starts at a modest quality and climbs as the line allows.
-    val meter = DefaultBandwidthMeter.Builder(context).setInitialBitrateEstimate(5_000_000L).build()
+    // Starts at a high quality (most home lines carry it) and only steps down if the line cannot keep up.
+    val meter = DefaultBandwidthMeter.Builder(context).setInitialBitrateEstimate(12_000_000L).build()
     return ExoPlayer.Builder(context)
         .setMediaSourceFactory(sources)
         .setLoadControl(load)
@@ -215,6 +215,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     // From the channel preview: the same stream goes on (no second connection to the server).
     val handed = remember { if (live) LiveHandoff.take() else null }
     val player = remember { handed?.first ?: buildPlayer(context, live) }
+    // Smooth motion: the TV's refresh follows the video (50 Hz for 25/50 fps channels).
+    DisplayRate.Follow(player)
     var adoptedUrl by remember { mutableStateOf(handed?.second) }
     val handedBack = remember { mutableStateOf(false) }
     val channels = (play as? LivePlay)?.channels ?: emptyList()
