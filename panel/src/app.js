@@ -462,6 +462,26 @@ export class PanelApp {
       return json({ ok: true }, 200, { "set-cookie": sessionCookie(token, SESSION_DAYS * 86400) });
     }
 
+    // Forgotten password: the owner puts a code of their own in the worker's secret ADMIN_RESET (Cloudflare),
+    // types it here with a new password, then deletes the secret. Customers and servers are untouched.
+    if (route === "reset" && method === "POST") {
+      if (!hasAdmin) return fail(409, "setup", "جهّز اللوحة أولاً.");
+      if (this.limited("admin:" + ip, ADMIN_LIMIT)) return fail(429, "too_many", "محاولات كثيرة. انتظر 10 دقائق.");
+      const want = str(this.env.ADMIN_RESET, 200);
+      if (!want) return fail(400, "no_code", "ما فيه رمز استرجاع: أضف السر ADMIN_RESET في Cloudflare أولاً.");
+      const b = await this.body(request);
+      if (str(b.code, 200) !== want) {
+        this.failed("admin:" + ip);
+        return fail(401, "wrong", "رمز الاسترجاع غير صحيح.");
+      }
+      const pw = str(b.password, 200);
+      if (pw.length < 8) return fail(400, "short", "كلمة السر لازم 8 أحرف أو أكثر.");
+      this.setMeta("admin", await hashPassword(pw));
+      this.db.all(`DELETE FROM sessions`);
+      const token = await this.newSession();
+      return json({ ok: true }, 200, { "set-cookie": sessionCookie(token, SESSION_DAYS * 86400) });
+    }
+
     if (!this.authed(request)) return fail(401, "auth", "سجّل الدخول.");
     // Writes must be JSON (a plain form from another site cannot send this).
     if (method !== "GET" && !(request.headers.get("content-type") || "").includes("application/json")) {

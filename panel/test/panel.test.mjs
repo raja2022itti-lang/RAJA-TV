@@ -280,3 +280,23 @@ test("app versions and rollback", async () => {
   cookie = "";
   assert.equal((await call(app, "POST", "/admin/api/rollback", { version: "1.0.29" })).status, 401);
 });
+
+test("forgotten admin password", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  let app = new PanelApp(db, {});
+  await call(app, "POST", "/admin/api/setup", { password: "old-password" });
+  await call(app, "POST", "/admin/api/servers", { name: "S", url: "http://s.com" });
+  cookie = "";
+  // No code set in Cloudflare: says how to set one.
+  assert.match((await call(app, "POST", "/admin/api/reset", { code: "x", password: "new-password" })).body.message, /ADMIN_RESET/);
+  app = new PanelApp(db, { ADMIN_RESET: "my-secret-code" });
+  assert.equal((await call(app, "POST", "/admin/api/reset", { code: "wrong", password: "new-password" })).status, 401);
+  assert.equal((await call(app, "POST", "/admin/api/reset", { code: "my-secret-code", password: "short" })).status, 400);
+  assert.equal((await call(app, "POST", "/admin/api/reset", { code: "my-secret-code", password: "new-password" })).status, 200);
+  assert.equal((await call(app, "GET", "/admin/api/data")).body.servers.length, 1);
+  cookie = "";
+  assert.equal((await call(app, "POST", "/admin/api/login", { password: "old-password" })).status, 401);
+  assert.equal((await call(app, "POST", "/admin/api/login", { password: "new-password" })).status, 200);
+});

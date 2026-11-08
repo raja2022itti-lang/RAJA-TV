@@ -80,7 +80,7 @@ function api(path, method, body){
   if (body !== undefined){ opt.headers["content-type"] = "application/json"; opt.body = JSON.stringify(body); }
   return fetch("/admin/api/" + path, opt).then(function(r){
     return r.json().catch(function(){ return { ok:false, message:"خطأ في الاتصال (" + r.status + ")" }; }).then(function(j){
-      if (r.status === 401 && path !== "login" && path !== "password"){ start(); throw new Error(j.message || "سجّل الدخول"); }
+      if (r.status === 401 && path !== "login" && path !== "password" && path !== "reset"){ start(); throw new Error(j.message || "سجّل الدخول"); }
       if (!j.ok) throw new Error(j.message || "صار خطأ");
       return j;
     });
@@ -102,8 +102,10 @@ function authScreen(title, sub, button, path){
     '<div class="muted">' + sub + '</div>' +
     '<div><label>' + title + '</label><input type="password" id="pw" autocomplete="current-password" required></div>' +
     (path === "setup" ? '<div><label>أعد كتابة كلمة السر</label><input type="password" id="pw2" required></div>' : '') +
-    '<div id="e"></div><button class="btn acc full">' + button + '</button></form></div>';
+    '<div id="e"></div><button class="btn acc full">' + button + '</button>' +
+    (path === "login" ? '<button type="button" class="btn full" id="forgot">نسيت كلمة السر؟</button>' : '') + '</form></div>';
   var f = document.getElementById("f");
+  if (path === "login") document.getElementById("forgot").onclick = showReset;
   f.onsubmit = function(ev){
     ev.preventDefault();
     var pw = document.getElementById("pw").value, e = document.getElementById("e");
@@ -114,6 +116,32 @@ function authScreen(title, sub, button, path){
     });
   };
   document.getElementById("pw").focus();
+}
+function showReset(){
+  app.innerHTML =
+    '<div class="wrap center"><form class="card stack" style="width:100%;max-width:420px" id="f">' +
+    '<div class="logo" style="font-size:28px">RAJA <b>Panel</b></div>' +
+    '<div class="muted">نسيت كلمة السر؟ اكتب رمز الاسترجاع اللي حطيته في Cloudflare باسم ADMIN_RESET، واختر كلمة سر جديدة. عملاؤك وسيرفراتك ما تتأثر.</div>' +
+    '<div><label>رمز الاسترجاع</label><input type="password" id="code" autocomplete="off" required></div>' +
+    '<div><label>كلمة السر الجديدة (8 أحرف أو أكثر)</label><input type="password" id="pw" autocomplete="new-password" required></div>' +
+    '<div><label>أعد كتابتها</label><input type="password" id="pw2" autocomplete="new-password" required></div>' +
+    '<div id="e"></div><button class="btn acc full">تغيير كلمة السر</button>' +
+    '<button type="button" class="btn full" id="back">رجوع</button></form></div>';
+  var f = document.getElementById("f");
+  document.getElementById("back").onclick = showLogin;
+  f.onsubmit = function(ev){
+    ev.preventDefault();
+    var pw = document.getElementById("pw").value, e = document.getElementById("e");
+    if (pw !== document.getElementById("pw2").value){ e.innerHTML = '<div class="err">كلمتا السر غير متطابقتين.</div>'; return; }
+    f.querySelector("button.acc").disabled = true;
+    api("reset", "POST", { code: document.getElementById("code").value.trim(), password: pw }).then(function(){
+      toast("تغيّرت كلمة السر. احذف ADMIN_RESET من Cloudflare الحين.");
+      return load();
+    }).catch(function(x){
+      e.innerHTML = '<div class="err">' + esc(x.message) + '</div>'; f.querySelector("button.acc").disabled = false;
+    });
+  };
+  document.getElementById("code").focus();
 }
 function showSetup(){ authScreen("كلمة سر المدير (8 أحرف أو أكثر)", "أول مرة: اختر كلمة سر للوحة. احفظها، ما تقدر تسترجعها.", "تجهيز اللوحة", "setup"); }
 function showLogin(){ authScreen("كلمة سر المدير", "سجّل الدخول لإدارة عملائك.", "دخول", "login"); }
