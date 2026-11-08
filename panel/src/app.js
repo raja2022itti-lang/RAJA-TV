@@ -241,6 +241,7 @@ export class PanelApp {
       if (path === "/api/login" && method === "POST") return await this.appLogin(request);
       if (path === "/api/found" && method === "POST") return await this.appFound(request);
       if (path === "/api/request" && method === "POST") return await this.appRequest(request);
+      if (path === "/api/lookup") return await this.lookup(url);
       if (path === "/api/requests" && method === "POST") return await this.appRequests(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
       if (path === "/api/version") return await this.version(url);
@@ -681,8 +682,9 @@ export class PanelApp {
       `INSERT INTO requests(customer_id, server_id, title, kind, norm, year, seasons, lang, created, updated)
        VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       c.id, c.server_id, title, kind, norm, year, seasons, lang, now, now);
-    // A poster for the supplier's form (and its WhatsApp preview), found by the title.
-    const poster = await this.findPoster(title, kind, year);
+    // A poster for the supplier's form (and its WhatsApp preview): the one the customer picked, or found by the title.
+    const picked = str(b.poster, 500);
+    const poster = /^https:\/\/(m\.media-amazon\.com|[a-z0-9]+\.mzstatic\.com)\//.test(picked) ? picked : await this.findPoster(title, kind, year);
     if (poster) r = this.db.one(`UPDATE requests SET poster = ? WHERE id = ? RETURNING *`, poster, r.id);
     return json({ ok: true, request: this.publicRequest(r) });
   }
@@ -721,20 +723,39 @@ export class PanelApp {
     }
   }
 
-  /** IMDb's own search box suggestions: title, type, year and poster. */
-  async imdbPoster(title, kind, year) {
+  /** IMDb's own search box suggestions: [{ id, title, year, kind, poster }] (films and series with a picture). */
+  async imdb(title) {
     try {
       const q = title.trim().toLowerCase().replace(/\s+/g, "_");
+      if (!q) return [];
       const first = /^[a-z0-9]/.test(q) ? q[0] : "x";
       const o = await this.getJson(`https://v3.sg.media-imdb.com/suggestion/${first}/${encodeURIComponent(q)}.json`);
-      const series = kind === "series";
-      const list = ((o && o.d) || []).filter((x) => x.i && x.i.imageUrl && /^tt/.test(x.id || "")
-        && (series ? /series/i.test(x.qid || x.q || "") : !/series|episode|game/i.test(x.qid || x.q || "")));
-      const pick = list.find((x) => year && String(x.y) === year) || list[0];
-      return pick ? String(pick.i.imageUrl).replace(/\._V1_.*\.jpg$/, "._V1_SX600.jpg") : "";
+      return ((o && o.d) || [])
+        .filter((x) => x.i && x.i.imageUrl && /^tt/.test(x.id || "") && !/episode|game|video|podcast/i.test(x.qid || x.q || ""))
+        .map((x) => ({
+          id: x.id,
+          title: String(x.l || ""),
+          year: x.y ? String(x.y) : "",
+          kind: /series/i.test(x.qid || x.q || "") ? "series" : "movie",
+          poster: String(x.i.imageUrl).replace(/\._V1_.*\.jpg$/, "._V1_SX600.jpg"),
+        }));
     } catch {
-      return "";
+      return [];
     }
+  }
+
+  async imdbPoster(title, kind, year) {
+    const list = (await this.imdb(title)).filter((x) => x.kind === kind);
+    const pick = list.find((x) => year && x.year === year) || list[0];
+    return pick ? pick.poster : "";
+  }
+
+  /** For the app's request screen: IMDb suggestions while the customer types (cached 1 day). */
+  async lookup(url) {
+    const q = str(url.searchParams.get("q"), 80);
+    if (q.length < 2) return json({ ok: true, results: [] });
+    const results = (await this.imdb(q)).slice(0, 8);
+    return json({ ok: true, results }, 200, { "cache-control": "public, max-age=86400" });
   }
 
   async applePoster(title, kind, year) {

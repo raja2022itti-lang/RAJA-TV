@@ -339,16 +339,21 @@ test("film and series requests", async () => {
   const bb = await call(app, "POST", "/api/request", { ...me, title: "Breaking Bad", kind: "series", year: "2008", seasons: "1-5", lang: "subtitled" });
   assert.deepEqual([bb.body.request.year, bb.body.request.seasons, bb.body.request.lang, bb.body.request.poster],
     ["2008", "1-5", "subtitled", "https://m.media-amazon.com/images/M/bb._V1_SX600.jpg"]);
+  // The app's suggestions while typing, and a poster the customer picked is kept.
+  const look = (await call(app, "GET", "/api/lookup?q=Breaking%20Bad")).body.results;
+  assert.deepEqual(look.map((x) => [x.title, x.year, x.kind]), [["El Camino", "2019", "movie"], ["Breaking Bad", "2008", "series"]]);
+  const chosen = await call(app, "POST", "/api/request", { ...me, title: "El Camino", kind: "movie", poster: look[0].poster });
+  assert.equal(chosen.body.request.poster, "https://m.media-amazon.com/images/M/film._V1_SX600.jpg");
   // Not on IMDb: Apple's catalogue.
   const rare = await call(app, "POST", "/api/request", { ...me, title: "فيلم نادر", kind: "movie" });
   assert.equal(rare.body.request.poster, "https://is1.mzstatic.com/a/600x600bb.jpg");
 
   // The panel shows the same title once, with who asked.
   let g = (await call(app, "GET", "/admin/api/requests")).body.groups;
-  assert.equal(g.length, 3);
+  assert.equal(g.length, 4);
   assert.deepEqual(g[0].customers.sort(), ["سارة", "علي"].sort());
   assert.equal(g.find((x) => x.kind === "series").usernames[0], "ali");
-  assert.equal((await call(app, "GET", "/admin/api/data")).body.requests_new, 3);
+  assert.equal((await call(app, "GET", "/admin/api/data")).body.requests_new, 4);
   await call(app, "POST", "/admin/api/requests/status", { ids: g[0].ids, status: "sent" });
 
   // The library search finds the film on the server; the series is not there.

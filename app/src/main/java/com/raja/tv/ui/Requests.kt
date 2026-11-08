@@ -5,6 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -57,6 +61,15 @@ fun RequestScreen(kind: String, title: String) {
     var year by remember { mutableStateOf("") }
     var seasons by remember { mutableStateOf("") }
     var lang by remember { mutableStateOf("subtitled") }
+    var picked by remember { mutableStateOf<Panel.Found?>(null) }
+    var found by remember { mutableStateOf<List<Panel.Found>>(emptyList()) }
+    // IMDb suggestions once the typing rests; a picked one fills the year, the type and the picture.
+    LaunchedEffect(name) {
+        if (picked != null && picked?.title == name) return@LaunchedEffect
+        picked = null
+        delay(700)
+        found = if (name.trim().length >= 2) runCatching { Panel.lookup(name) }.getOrDefault(emptyList()) else emptyList()
+    }
     var note by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var mine by remember { mutableStateOf<List<Panel.Ask>?>(null) }
@@ -76,8 +89,10 @@ fun RequestScreen(kind: String, title: String) {
         note = null
         scope.launch {
             note = try {
-                val (_, again) = Panel.request(name, type, year, if (type == "series") seasons else "", lang)
+                val (_, again) = Panel.request(name, type, year, if (type == "series") seasons else "", lang, picked?.poster.orEmpty())
                 name = ""
+                picked = null
+                found = emptyList()
                 year = ""
                 seasons = ""
                 mine = runCatching { Panel.requests() }.getOrNull() ?: mine
@@ -101,8 +116,9 @@ fun RequestScreen(kind: String, title: String) {
             Column(
                 Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .fillMaxHeight()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(S.RequestHint.t, style = txt(16, color = K.Text2))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -119,6 +135,21 @@ fun RequestScreen(kind: String, title: String) {
                         .fillMaxWidth()
                         .focusRequester(box)
                 )
+                picked?.let { p -> Text(S.RequestPicked.f(p.title + if (p.year.isNotBlank()) " (${p.year})" else ""), style = txt(14, true, K.Accent)) }
+                if (found.isNotEmpty() && picked == null) {
+                    Text(S.RequestPick.t, style = txt(14, color = K.Text2))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(found, key = { it.id }) { f ->
+                            TitleCard(f.title + if (f.year.isNotBlank()) " (${f.year})" else "", f.poster, 86.dp) {
+                                picked = f
+                                name = f.title
+                                year = f.year
+                                type = f.kind
+                                found = emptyList()
+                            }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = year,
@@ -166,6 +197,10 @@ fun RequestScreen(kind: String, title: String) {
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                if (r.poster.isNotBlank()) {
+                                    Picture(r.poster, Modifier.width(34.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(4.dp)))
+                                    Spacer(Modifier.width(10.dp))
+                                }
                                 Text(
                                     (if (r.kind == "series") "📺  " else "🎬  ") + r.title,
                                     style = txt(15),

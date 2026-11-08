@@ -66,7 +66,26 @@ object Panel {
     }
 
     /** A film or series the customer asked for, and where it stands (new, sent, available, rejected). */
-    class Ask(val id: Int, val title: String, val kind: String, val status: String, val found: String, val seen: Boolean)
+    class Ask(
+        val id: Int, val title: String, val kind: String, val status: String, val found: String, val seen: Boolean,
+        val poster: String = "",
+    )
+
+    /** A title from IMDb, suggested while the customer types. */
+    class Found(val id: String, val title: String, val year: String, val kind: String, val poster: String)
+
+    /** IMDb suggestions for [q] (through RAJA Panel). */
+    suspend fun lookup(q: String): List<Found> = withContext(Dispatchers.IO) {
+        val u = "$url/api/lookup?q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8")
+        quick.newCall(Request.Builder().url(u).build()).execute().use { r ->
+            if (!r.isSuccessful) return@withContext emptyList()
+            val list = JSONObject(r.body?.string().orEmpty()).optJSONArray("results") ?: return@withContext emptyList()
+            (0 until list.length()).map { i ->
+                val o = list.getJSONObject(i)
+                Found(o.optString("id"), o.optString("title"), o.optString("year"), o.optString("kind"), o.optString("poster"))
+            }
+        }
+    }
 
     private fun creds(): JSONObject {
         val a = Repo.store.account ?: throw PanelDenied("سجّل الدخول.", "auth")
@@ -74,7 +93,8 @@ object Panel {
     }
 
     private fun requestOf(o: JSONObject) = Ask(
-        o.optInt("id"), o.optString("title"), o.optString("kind"), o.optString("status"), o.optString("found"), o.optBoolean("seen")
+        o.optInt("id"), o.optString("title"), o.optString("kind"), o.optString("status"), o.optString("found"), o.optBoolean("seen"),
+        o.optString("poster")
     )
 
     private fun answer(code: Int, o: JSONObject): JSONObject {
@@ -83,9 +103,11 @@ object Panel {
     }
 
     /** Sends a request; the second value is true when the customer had already asked for it. */
-    suspend fun request(title: String, kind: String, year: String = "", seasons: String = "", lang: String = ""): Pair<Ask, Boolean> =
-        withContext(Dispatchers.IO) {
-        val body = creds().put("title", title.trim()).put("kind", kind).put("year", year.trim()).put("seasons", seasons.trim()).put("lang", lang)
+    suspend fun request(
+        title: String, kind: String, year: String = "", seasons: String = "", lang: String = "", poster: String = "",
+    ): Pair<Ask, Boolean> = withContext(Dispatchers.IO) {
+        val body = creds().put("title", title.trim()).put("kind", kind).put("year", year.trim()).put("seasons", seasons.trim())
+            .put("lang", lang).put("poster", poster)
         val (code, o) = post("/api/request", body)
         val ok = answer(code, o)
         requestOf(ok.getJSONObject("request")) to ok.optBoolean("again")
