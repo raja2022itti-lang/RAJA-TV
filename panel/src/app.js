@@ -705,18 +705,44 @@ export class PanelApp {
     };
   }
 
-  /** A poster picture for a title, from Apple's public film and TV catalogue (no key needed); "" if none. */
+  /** A poster for a title: from IMDb first, else Apple's film and TV catalogue (neither needs a key); "" if none. */
   async findPoster(title, kind, year) {
+    return (await this.imdbPoster(title, kind, year)) || (await this.applePoster(title, kind, year));
+  }
+
+  async getJson(url) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 4000);
     try {
-      const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), 4000);
+      const r = await this.http(url, { signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
+      return r.ok ? await r.json() : null;
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  /** IMDb's own search box suggestions: title, type, year and poster. */
+  async imdbPoster(title, kind, year) {
+    try {
+      const q = title.trim().toLowerCase().replace(/\s+/g, "_");
+      const first = /^[a-z0-9]/.test(q) ? q[0] : "x";
+      const o = await this.getJson(`https://v3.sg.media-imdb.com/suggestion/${first}/${encodeURIComponent(q)}.json`);
+      const series = kind === "series";
+      const list = ((o && o.d) || []).filter((x) => x.i && x.i.imageUrl && /^tt/.test(x.id || "")
+        && (series ? /series/i.test(x.qid || x.q || "") : !/series|episode|game/i.test(x.qid || x.q || "")));
+      const pick = list.find((x) => year && String(x.y) === year) || list[0];
+      return pick ? String(pick.i.imageUrl).replace(/\._V1_.*\.jpg$/, "._V1_SX600.jpg") : "";
+    } catch {
+      return "";
+    }
+  }
+
+  async applePoster(title, kind, year) {
+    try {
       const media = kind === "series" ? "tvShow" : "movie";
       const entity = kind === "series" ? "tvSeason" : "movie";
-      const u = `https://itunes.apple.com/search?media=${media}&entity=${entity}&limit=10&term=${encodeURIComponent(title)}`;
-      const r = await this.http(u, { signal: ctl.signal, headers: { "user-agent": "RAJA Panel" } });
-      clearTimeout(t);
-      if (!r.ok) return "";
-      const list = (await r.json()).results || [];
+      const o = await this.getJson(`https://itunes.apple.com/search?media=${media}&entity=${entity}&limit=10&term=${encodeURIComponent(title)}`);
+      const list = (o && o.results) || [];
       const pick = list.find((x) => year && String(x.releaseDate || "").startsWith(year)) || list[0];
       const art = pick && (pick.artworkUrl100 || pick.artworkUrl60);
       return art ? String(art).replace(/\/\d+x\d+bb\./, "/600x600bb.") : "";
