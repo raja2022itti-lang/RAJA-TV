@@ -62,9 +62,13 @@ export function migrate(db) {
   for (const c of ["year", "seasons", "lang", "poster", "reason"]) {
     if (!rcols.includes(c)) db.all(`ALTER TABLE requests ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`);
   }
+  // Team names in Arabic learnt from the AI (for the match schedule), kept so it is asked once per team.
+  db.all(`CREATE TABLE IF NOT EXISTS team_ar(en TEXT PRIMARY KEY, ar TEXT NOT NULL)`);
   db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
+
+import { LEAGUES, TEAM_AR, matchOf, channelsFor, riyadhDay } from "./matches.js";
 
 // ------------------------------------------------------------------ helpers
 
@@ -623,6 +627,7 @@ export class PanelApp {
     if (route === "requests" && method === "GET") return json({ ok: true, ...this.requestGroups() });
     if (route === "poster" && method === "GET") return await this.poster(new URL(request.url).searchParams.get("u"));
     if (route === "requests/status" && method === "POST") return this.setRequests(await this.body(request));
+    if (route === "matches" && method === "GET") return json({ ok: true, ...(await this.matches(new URL(request.url).searchParams.get("date"))) });
     if (route === "lines/refresh" && method === "POST") return json({ ok: true, checked: await this.refreshLines(60) });
     if (route === "requests/check" && method === "POST") return json({ ok: true, found: await this.checkLibraries(true) });
     if (route === "releases" && method === "GET") return await this.releases();
@@ -683,6 +688,73 @@ export class PanelApp {
     }
     if (!r.ok) return fail(502, "github", "GitHub ما قبل الطلب (" + r.status + ").");
     return json({ ok: true, version });
+  }
+
+  // ------------------------------------------------------------ match schedule (to share)
+
+  /** The day's matches (Riyadh time) in every competition of [LEAGUES], with Arabic names and channels. */
+  async matches(day) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) day = riyadhDay(Date.now());
+    this.matchCache = this.matchCache || new Map();
+    const hit = this.matchCache.get(day);
+    if (hit && Date.now() - hit.at < 10 * 60_000) return hit.data;
+    // ESPN's days are not Riyadh's: the day before and the day itself, then kept to the Riyadh day.
+    const range = day.replace(/-/g, "").slice(0, 8);
+    const before = new Date(Date.parse(day + "T00:00:00Z") - 86400_000).toISOString().slice(0, 10).replace(/-/g, "");
+    const lists = await Promise.all(LEAGUES.map(async ([code, ar]) => {
+      try {
+        const o = await this.getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${before}-${range}&limit=200`);
+        return ((o && o.events) || []).map((e) => matchOf(e, code, ar)).filter(Boolean);
+      } catch {
+        return [];
+      }
+    }));
+    const order = new Map(LEAGUES.map(([c], i) => [c, i]));
+    const seen = new Set();
+    const list = lists.flat()
+      .filter((m) => Number.isFinite(m.time) && riyadhDay(m.time) === day && !seen.has(m.id) && seen.add(m.id))
+      .sort((a, b) => a.time - b.time || order.get(a.league) - order.get(b.league));
+    await this.arabicTeams(list);
+    let guide = null;
+    try {
+      const r = await this.fetchGuide();
+      if (r.ok) guide = await r.json();
+    } catch {}
+    for (const m of list) m.channels = channelsFor(m, guide);
+    const data = { day, matches: list };
+    this.matchCache.set(day, { at: Date.now(), data });
+    if (this.matchCache.size > 20) this.matchCache.clear();
+    return data;
+  }
+
+  /** Puts the Arabic name on each team: the known list, then names learnt before, then the AI once. */
+  async arabicTeams(list) {
+    const teams = list.flatMap((m) => [m.home, m.away]);
+    const known = (t) => TEAM_AR[t.name] || TEAM_AR[t.short] || this.db.one(`SELECT ar FROM team_ar WHERE en = ?`, t.name)?.ar;
+    const missing = [...new Set(teams.filter((t) => !known(t)).map((t) => t.name))].slice(0, 60);
+    if (missing.length && this.env.AI) {
+      try {
+        const r = await Promise.race([
+          this.env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+            max_tokens: 900,
+            temperature: 0,
+            messages: [
+              { role: "system", content: "Translate football club and national team names into the Arabic names used by Arab sports media (beIN, Kooora). Answer ONLY a JSON object {\"English name\": \"الاسم العربي\"}." },
+              { role: "user", content: JSON.stringify(missing) },
+            ],
+          }),
+          new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000)),
+        ]);
+        const text = String((r && (r.response ?? r.result?.response)) || "");
+        const m = text.match(/\{[\s\S]*\}/);
+        const got = m ? JSON.parse(m[0]) : {};
+        for (const en of missing) {
+          const ar = typeof got[en] === "string" ? got[en].trim().slice(0, 60) : "";
+          if (ar && /[\u0600-\u06FF]/.test(ar)) this.db.all(`INSERT OR REPLACE INTO team_ar(en, ar) VALUES(?, ?)`, en, ar);
+        }
+      } catch {}
+    }
+    for (const t of teams) t.ar = known(t) || t.short || t.name;
   }
 
   // ------------------------------------------------------------ devices and connection quality

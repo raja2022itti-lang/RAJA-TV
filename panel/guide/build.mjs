@@ -82,6 +82,7 @@ export function build(parsed) {
   const keys = {};
   const lists = [];
   const ids = []; // the source channel of each list (to check a match)
+  const names = []; // its display name ("beIN SPORTS 1"), for the match schedule
   const arabic = new Set();
   for (const { channels, programmes } of parsed) {
     for (const [id, list] of programmes) {
@@ -89,6 +90,7 @@ export function build(parsed) {
       list.sort((x, y) => x[0] - y[0]);
       const n = lists.push(list.slice(0, PER_CHANNEL)) - 1;
       ids.push(id);
+      names.push(((channels.get(id) || [])[0] || id).trim());
       const isAr = /(_ar\b|_ar\.|^ar:|[؀-ۿ])/i.test(id) || (channels.get(id) || []).some((d) => /[؀-ۿ]/.test(d));
       for (const name of [id, ...(channels.get(id) || [])]) {
         const k = key(name);
@@ -100,7 +102,7 @@ export function build(parsed) {
       }
     }
   }
-  return { at: Date.now(), keys, p: lists, ids };
+  return { at: Date.now(), keys, p: lists, ids, names };
 }
 
 async function main() {

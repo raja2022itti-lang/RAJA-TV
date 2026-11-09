@@ -174,7 +174,7 @@ function ago(ms){
 
 function render(){
   var nreq = S.data.requests_new || 0;
-  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
   app.innerHTML =
     '<header><div class="wrap"><div class="logo">RAJA <b>Panel</b></div><div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
@@ -184,7 +184,118 @@ function render(){
     }).join("") + '</nav>';
   app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
   var main = document.getElementById("main");
-  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, servers: viewServers, settings: viewSettings })[S.tab](main);
+  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, servers: viewServers, settings: viewSettings })[S.tab](main);
+}
+
+// ------------------------------------------------------------ match schedule (images to share)
+// Each team is a circle in its own colours with its short name (no club crests).
+var M = { day: null, data: null, images: [] };
+var PER_IMAGE = 7;
+function dayStr(add){ var d = new Date(Date.now() + 3 * 3600000 + add * 86400000); return d.toISOString().slice(0, 10); }
+function arDate(day){
+  try { return new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(day + "T12:00:00Z")); }
+  catch (e) { return day; }
+}
+function arTime(ms){
+  var d = new Date(ms + 3 * 3600000), h = d.getUTCHours(), m = d.getUTCMinutes();
+  var pm = h >= 12, hh = h % 12 || 12;
+  return hh + ":" + (m < 10 ? "0" : "") + m + (pm ? " م" : " ص");
+}
+function viewMatches(main){
+  main.innerHTML = '<h2>جدول المباريات</h2><div class="small muted">صورة جاهزة بمباريات اليوم والقنوات الناقلة من سيرفراتك، وتحتها «RAJA TV لن تفوتك مباراة». اضغط «نشر» وتختار واتساب أو الستوري.</div>' +
+    '<div class="row" style="margin-top:10px"><button class="btn sm" data-d="0">اليوم</button><button class="btn sm" data-d="1">بكرة</button><span class="sp"></span><span class="small muted" id="mday"></span></div>' +
+    '<div id="mres" class="stack" style="margin-top:12px"><div class="card muted">جاري تجهيز الجدول…</div></div>';
+  main.querySelectorAll("button[data-d]").forEach(function(b){ b.onclick = function(){ loadMatches(dayStr(+b.dataset.d)); }; });
+  loadMatches(M.day || dayStr(0));
+}
+function loadMatches(day){
+  M.day = day;
+  var box = document.getElementById("mres");
+  document.getElementById("mday").textContent = arDate(day);
+  box.innerHTML = '<div class="card muted">جاري تجهيز الجدول…</div>';
+  api("matches?date=" + day).then(function(r){
+    M.data = r;
+    if (!document.getElementById("mres")) return;
+    if (!r.matches.length){ box.innerHTML = '<div class="card muted">ما فيه مباريات في البطولات الكبيرة ' + (day === dayStr(0) ? "اليوم" : "هذا اليوم") + '.</div>'; return; }
+    var logo = new Image();
+    logo.onload = logo.onerror = function(){
+      var pages = [];
+      for (var i = 0; i < r.matches.length; i += PER_IMAGE) pages.push(r.matches.slice(i, i + PER_IMAGE));
+      M.images = pages.map(function(list, i){ return drawSchedule(list, day, i + 1, pages.length, logo.complete && logo.naturalWidth ? logo : null); });
+      box.innerHTML = '<button class="btn acc full" id="mshare">📤 نشر (' + M.images.length + (M.images.length > 1 ? " صور" : " صورة") + ')</button>' +
+        '<div class="small muted">' + r.matches.length + ' مباراة. القناة تطلع إذا لقيناها في دليل البرامج.</div>' +
+        M.images.map(function(c){ return '<img src="' + c.toDataURL("image/png") + '" style="width:100%;border-radius:14px;border:1px solid var(--line)">'; }).join("");
+      document.getElementById("mshare").onclick = shareSchedule;
+    };
+    logo.src = "/icon.png";
+  }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+}
+function shareSchedule(){
+  var files = M.images.map(function(c, i){
+    var b64 = c.toDataURL("image/png").split(",")[1], bin = atob(b64), arr = new Uint8Array(bin.length);
+    for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
+    return new File([arr], "RAJA-TV-matches-" + M.day + (M.images.length > 1 ? "-" + (i + 1) : "") + ".png", { type: "image/png" });
+  });
+  var text = "لن تفوتك مباراة مع RAJA TV ⚽";
+  try {
+    if (navigator.canShare && navigator.canShare({ files: files })){ navigator.share({ files: files, text: text }).catch(function(){}); return; }
+  } catch (e) {}
+  // No share sheet: download them.
+  files.forEach(function(f){ var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
+}
+function roundRect(x, c, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function lum(hex){ var n = parseInt(String(hex).slice(1), 16); return ((n >> 16 & 255) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000; }
+function badge(c, x, y, r, t){
+  var fill = t.color || "#3a3a3a", ring = t.alt && t.alt.toLowerCase() !== fill.toLowerCase() ? t.alt : "#FFD000";
+  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill();
+  c.lineWidth = 5; c.strokeStyle = ring; c.stroke();
+  c.fillStyle = lum(fill) > 150 ? "#111" : "#fff"; c.font = "800 " + Math.round(r * 0.62) + "px -apple-system, system-ui, sans-serif";
+  c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "ltr";
+  c.fillText((t.abbr || t.short || "?").slice(0, 3).toUpperCase(), x, y + 2);
+}
+function fit(c, text, max, size, weight){
+  var s = size;
+  do { c.font = weight + " " + s + "px -apple-system, \"SF Arabic\", \"Geeza Pro\", system-ui, sans-serif"; s -= 2; } while (c.measureText(text).width > max && s > 18);
+}
+function drawSchedule(list, day, page, pages, logo){
+  var W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  var c = cv.getContext("2d"), Y = "#FFD000";
+  c.fillStyle = "#070708"; c.fillRect(0, 0, W, H);
+  var g = c.createRadialGradient(W * 0.85, -60, 40, W * 0.85, -60, 900); g.addColorStop(0, "rgba(255,208,0,0.22)"); g.addColorStop(1, "rgba(255,208,0,0)");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // Header
+  if (logo) c.drawImage(logo, W - 64 - 120, 52, 120, 120);
+  c.direction = "rtl"; c.textAlign = "right"; c.textBaseline = "alphabetic";
+  c.fillStyle = "#fff"; fit(c, "مباريات اليوم", 700, 72, "900"); c.fillText(day === dayStr(0) ? "مباريات اليوم" : "مباريات " + arDate(day).split("،")[0], W - 64 - 140, 120);
+  c.fillStyle = Y; c.font = "700 36px -apple-system, \"SF Arabic\", \"Geeza Pro\", system-ui, sans-serif"; c.fillText(arDate(day), W - 64 - 140, 172);
+  if (pages > 1){ c.textAlign = "left"; c.fillStyle = "#9a9a9a"; c.font = "700 28px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText(page + " / " + pages, 64, 120); c.direction = "rtl"; }
+  // Rows
+  var rowH = 138, gap = 14, x0 = 48, w = W - 96;
+  // The rows sit in the middle of the space between the title and the footer.
+  var used = list.length * rowH + (list.length - 1) * gap, top = 230 + Math.max(0, (H - 140 - 30 - 230 - used) / 2);
+  list.forEach(function(m, i){
+    var y = top + i * (rowH + gap);
+    roundRect(x0, c, y, w, rowH, 26); c.fillStyle = "#121214"; c.fill(); c.lineWidth = 2; c.strokeStyle = "rgba(255,208,0,0.28)"; c.stroke();
+    var cx = W / 2;
+    // Home on the right, away on the left (Arabic order).
+    badge(c, x0 + w - 70, y + rowH / 2, 44, m.home);
+    badge(c, x0 + 70, y + rowH / 2, 44, m.away);
+    c.fillStyle = "#fff"; c.textBaseline = "middle";
+    c.direction = "rtl"; c.textAlign = "right"; fit(c, m.home.ar, 250, 38, "800"); c.fillText(m.home.ar, x0 + w - 130, y + rowH / 2);
+    c.textAlign = "left"; fit(c, m.away.ar, 250, 38, "800"); c.fillText(m.away.ar, x0 + 130, y + rowH / 2);
+    // Middle: time (or score), competition, channel
+    c.textAlign = "center"; c.direction = "rtl";
+    var mid = m.state === "pre" ? arTime(m.time) : (m.home.score != null ? m.home.score + " - " + m.away.score : arTime(m.time));
+    c.fillStyle = Y; c.font = "900 44px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText(mid, cx, y + 44);
+    c.fillStyle = "#b9b9b9"; fit(c, m.league_ar, 300, 24, "700"); c.fillText(m.league_ar, cx, y + 84);
+    if (m.channels && m.channels.length){ c.fillStyle = "#fff"; fit(c, "📺 " + m.channels.join(" · "), 330, 24, "800"); c.fillText("📺 " + m.channels.join(" · "), cx, y + 116); }
+  });
+  // Footer
+  var fy = H - 120;
+  roundRect(48, c, fy, W - 96, 84, 24); c.fillStyle = Y; c.fill();
+  c.fillStyle = "#171300"; c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "rtl";
+  c.font = "900 40px -apple-system, \"SF Arabic\", \"Geeza Pro\", system-ui, sans-serif"; c.fillText("RAJA TV  |  لن تفوتك مباراة  ⚽", W / 2, fy + 44);
+  return cv;
 }
 
 // ------------------------------------------------------------ film and series requests
