@@ -538,5 +538,32 @@ test("today's matches: Riyadh day, Arabic names, channel from the guide", async 
   // Learnt names are kept; the day is kept for 10 minutes.
   assert.equal(d.prepare("SELECT ar FROM team_ar WHERE en = ?").get("Kawkab Club").ar, "الكوكب");
   await call(app, "GET", "/admin/api/matches?date=2026-11-08");
-  assert.equal(espnCalls, 1);
+  assert.equal(espnCalls, 2); // the day before and the day, asked once
+});
+
+test("the Mudarraj schedule: Arabic names, regions, open to the app", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  let asked = [];
+  const AI = { run: async (m, input) => {
+    asked.push(input.messages[1].content);
+    return { response: input.messages[0].content.includes("competition") ? '{"Some Cup": "كأس ما"}' : '{"Kawkab Club": "الكوكب"}' };
+  } };
+  const app = new PanelApp(db, { AI });
+  const ko = Date.now() + 3600_000;
+  app.fetchSchedule = async () => Response.json({ at: 1, leagues: { "esp.1": { n: "LaLiga", r: "eu" }, "xyz.cup": { n: "Some Cup", r: "world" } }, m: [
+    { id: "1", l: "esp.1", ko, h: { n: "Barcelona", s: "Barcelona", a: "BAR", c: "004d98" }, a: { n: "Kawkab Club", s: "", a: "KAW", c: "" }, st: "pre", d: "", hs: "", as: "", v: "Camp Nou", r: "" },
+  ] });
+  app.fetchGuide = async () => Response.json({ names: ["beIN SPORTS 3 HD"], ids: ["x"], p: [[[ko - 600_000, ko + 6e6, "برشلونة × الكوكب"]]] });
+  const r = await app.fetch(new Request("https://p.example/api/schedule"));
+  assert.equal(r.headers.get("access-control-allow-origin"), "*");
+  const b = await r.json();
+  assert.deepEqual(b.comps.find((c) => c.id === "esp.1"), { id: "esp.1", cat: "eu", name: "الدوري الإسباني", tag: "إسبانيا" });
+  assert.deepEqual([b.m[0].h.n, b.m[0].a.n, b.m[0].h.c, b.m[0].v], ["برشلونة", "الكوكب", "#004d98", "Camp Nou"]);
+  assert.deepEqual(b.m[0].ch, ["beIN SPORTS 3 HD"]);
+  // Competition names are learnt by the alarm.
+  await app.learnScheduleNames();
+  const b2 = await (await app.fetch(new Request("https://p.example/api/schedule"))).json();
+  assert.equal(b2.comps.find((c) => c.id === "xyz.cup").name, "كأس ما");
 });

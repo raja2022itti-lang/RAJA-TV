@@ -14,6 +14,11 @@ test("competitions by region; women's and youth left out", () => {
   assert.equal(regionOf("eng.w.1"), null);
   assert.equal(regionOf("uefa.u21"), null);
   assert.equal(regionOf("usa.1"), null);
+  for (const c of ["uefa.wchampions", "fifa.wworldq.uefa", "esp.copa_de_la_reina", "fifa.friendly_u21", "uefa.euro_u21_qual"]) {
+    assert.equal(regionOf(c), null, c);
+  }
+  assert.equal(regionOf("eng.5"), "eu");
+  assert.equal(regionOf("ksa.kings.cup"), "sa");
 });
 
 test("an ESPN event in the schedule's short form", () => {

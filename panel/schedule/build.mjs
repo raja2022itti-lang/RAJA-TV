@@ -16,7 +16,7 @@ export const REGIONS = {
 export function regionOf(code) {
   const c = String(code).toLowerCase();
   // Women's, youth and reserve competitions are left out.
-  if (/(^|\.)w(\.|$)|wwc|women|wom|\bu\d{2}|youth|reserve|\.res\b|futsal|beach/.test(c)) return null;
+  if (/(^|\.)w(\.|$)|\.w(champions|world|wc|euro|nations|friendly|cup|league)|wwc|women|wom|reina|feminin|frauen|(^|[._])u\d{2}|youth|reserve|\.res\b|futsal|beach/.test(c)) return null;
   const head = c.split(".")[0];
   for (const [r, list] of Object.entries(REGIONS)) if (list.includes(head)) return r;
   return null;

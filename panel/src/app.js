@@ -704,8 +704,10 @@ export class PanelApp {
     const before = new Date(Date.parse(day + "T00:00:00Z") - 86400_000).toISOString().slice(0, 10).replace(/-/g, "");
     const lists = await Promise.all(LEAGUES.map(async ([code, ar]) => {
       try {
-        const o = await this.getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${before}-${range}&limit=200`);
-        return ((o && o.events) || []).map((e) => matchOf(e, code, ar)).filter(Boolean);
+        // One day per request (the source refuses ranges): the day before and the day itself.
+        const both = await Promise.all([before, range].map((d) =>
+          this.getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${d}`).catch(() => null)));
+        return both.flatMap((o) => ((o && o.events) || []).map((e) => matchOf(e, code, ar)).filter(Boolean));
       } catch {
         return [];
       }
