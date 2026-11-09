@@ -258,8 +258,10 @@ export class PanelApp {
         return new Response(PAGE, {
           headers: {
             "content-type": "text/html; charset=utf-8",
-            "cache-control": "no-store",
+            "cache-control": "no-store, max-age=0",
             "x-frame-options": "DENY",
+            // Which panel this is (to check that a deploy reached it).
+            "x-panel-look": "raja-yellow",
             "referrer-policy": "no-referrer",
           },
         });

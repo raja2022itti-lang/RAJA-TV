@@ -1,4 +1,4 @@
-// The admin page (one file, no outside scripts). Keep it free of backticks and dollar-brace.
+// The admin page (one file, no outside scripts), in RAJA TV's black and yellow. Keep it free of backticks and dollar-brace.
 export const PAGE = String.raw`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
