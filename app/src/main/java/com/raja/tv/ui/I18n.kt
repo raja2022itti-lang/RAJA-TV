@@ -269,6 +269,8 @@ enum class S(val ar: String, val en: String) {
     MixSame("✓ نفس المباراة:", "✓ Same match:"),
     MixOn("التعليق من %s", "Commentary from %s"),
     MixSync("ضبط التزامن", "Sync"),
+    MixPreview("قناة الصوت: %s", "Sound from: %s"),
+    MixPreviewNo("جهازك ما يقدر يعرض القناتين مع بعض. اضبط بالسمع.", "This device can't show both channels at once. Sync by ear."),
     MixSyncHint("اضغط لين يتطابق صوت المعلّق مع اللقطة. يتحفظ لهذي القناتين.", "Press until the commentary matches the picture. Kept for these two channels."),
     MixLater("الصوت متأخر %s ث", "Sound %s s later"),
     MixEarlier("الصوت مبكر %s ث", "Sound %s s earlier"),

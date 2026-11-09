@@ -2,6 +2,10 @@ package com.raja.tv.player
 
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -254,6 +258,72 @@ internal fun CommentarySync(offsetMs: Long, modifier: Modifier, onEarlier: () ->
             Btn(S.MixSoundEarlier.t, modifier = Modifier.focusRequester(focus)) { onEarlier() }
             Btn(S.MixSoundLater.t) { onLater() }
             Btn(S.Done.t, primary = true) { onDone() }
+        }
+    }
+}
+
+/**
+ * While syncing: the commentary channel's own picture in a small box, so the customer matches the two by eye.
+ * Its picture is decoded only while the box is shown; a device that cannot play two pictures at once
+ * gets its sound back alone and [onUnsupported] is told.
+ */
+@Composable
+internal fun CommentaryPreview(audio: ExoPlayer?, name: String, modifier: Modifier, onUnsupported: () -> Unit) {
+    var failed by remember(audio) { mutableStateOf(false) }
+    Column(
+        modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color(0xF00A0D1F))
+            .border(2.dp, K.Accent, RoundedCornerShape(14.dp))
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(S.MixPreview.f(name), style = txt(13, true, K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .width(360.dp)
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            if (audio == null || failed) {
+                Text(if (failed) S.MixPreviewNo.t else S.Loading.t, style = txt(13, color = K.Text2))
+            } else {
+                val view = remember { mutableStateOf<android.view.TextureView?>(null) }
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { ctx -> android.view.TextureView(ctx).also { view.value = it } },
+                    modifier = Modifier.fillMaxSize()
+                )
+                DisposableEffect(audio, view.value) {
+                    val tv = view.value ?: return@DisposableEffect onDispose { }
+                    audio.setVideoTextureView(tv)
+                    audio.trackSelectionParameters = audio.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                        .build()
+                    val listener = object : Player.Listener {
+                        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                            // Two pictures at once are too much for this device: sound only again.
+                            failed = true
+                            audio.trackSelectionParameters = audio.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                                .build()
+                            audio.prepare()
+                            audio.play()
+                            onUnsupported()
+                        }
+                    }
+                    audio.addListener(listener)
+                    onDispose {
+                        audio.removeListener(listener)
+                        audio.clearVideoTextureView(tv)
+                        // Back to sound only: no second picture decoded while watching.
+                        audio.trackSelectionParameters = audio.trackSelectionParameters.buildUpon()
+                            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
+                            .build()
+                    }
+                }
+            }
         }
     }
 }

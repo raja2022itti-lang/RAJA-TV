@@ -862,6 +862,15 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 },
                 onDone = { closePanel() }
             )
+            // The commentary channel's picture in a small box while syncing; gone with "Done".
+            if (m != null) {
+                CommentaryPreview(
+                    mixHold, m.name,
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 28.dp, end = 28.dp)
+                ) { show(S.MixPreviewNo.t) }
+            }
         }
     }
 }
