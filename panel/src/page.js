@@ -4,23 +4,29 @@ export const PAGE = String.raw`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0d1f">
+<meta name="theme-color" content="#070708">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
 <meta name="robots" content="noindex">
 <title>RAJA Panel</title>
 <style>
-:root{--bg:#0a0d1f;--s1:#141a36;--s2:#1e2548;--line:#2a3260;--acc:#00c8aa;--on-acc:#02201b;--t1:#f2f4fa;--t2:#a9b0c8;--t3:#6e7593;--red:#ff5470;--gold:#ffc94a;--r:14px}
+/* RAJA TV's look: black and yellow, like the app. */
+:root{--bg:#070708;--s1:#121214;--s2:#1d1c1a;--line:#2e2a1a;--acc:#FFD000;--on-acc:#171300;--t1:#f2f4fa;--t2:#cbcbcb;--t3:#8a8a86;--red:#ff5a5f;--gold:#ffb340;--green:#3ddc84;--r:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--t1);font:16px/1.5 -apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif}
 body{padding:0 0 calc(84px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 .wrap{max-width:760px;margin:0 auto;padding:16px}
-header{position:sticky;top:0;z-index:5;background:rgba(10,13,31,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:5;background:rgba(7,7,8,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;gap:10px;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}
-.logo{font-weight:800;font-size:20px;letter-spacing:.5px}.logo b{color:var(--acc)}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px;display:flex;align-items:center;gap:8px;direction:ltr}.logo b{color:var(--acc)}
+.logo img{height:34px;width:auto}
+.brand{display:block;width:200px;max-width:70%;margin:0 auto 4px}
+body{background:radial-gradient(900px 500px at 90% -10%,rgba(255,208,0,.10),transparent 60%) var(--bg) fixed}
 .sp{flex:1}
 h2{font-size:18px;margin:22px 0 10px}
 .muted{color:var(--t2)}.small{font-size:13px}.dim{color:var(--t3)}
-.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card{background:var(--s1);border:1px solid rgba(255,208,0,.16);border-radius:var(--r);padding:14px}
 .stack>*+*{margin-top:10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 label{display:block;font-size:13px;color:var(--t2);margin:0 0 4px}
@@ -37,25 +43,25 @@ textarea{min-height:150px;resize:vertical;font-family:ui-monospace,Menlo,monospa
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:center}
 .stat b{display:block;font-size:24px}
-.stat.g b{color:var(--acc)}.stat.r b{color:var(--red)}
+.stat.g b{color:var(--green)}.stat.r b{color:var(--red)}
 .cust{display:flex;flex-direction:column;gap:8px}
 .cust .top{display:flex;align-items:center;gap:8px}
 .cust .nm{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--s2);color:var(--t2);white-space:nowrap}
-.chip.ok{background:rgba(0,200,170,.15);color:var(--acc)}
+.chip.ok{background:rgba(61,220,132,.15);color:var(--green)}
 .chip.off{background:rgba(255,84,112,.15);color:var(--red)}
 .chip.soon{background:rgba(255,201,74,.15);color:var(--gold)}
 .kv{font-size:14px;color:var(--t2);display:flex;gap:12px;flex-wrap:wrap}
 .kv code{color:var(--t1);font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:embed}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(20,26,54,.97);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(14,14,15,.97);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 nav.tabs button{flex:1;background:none;border:0;padding:8px 2px;border-radius:10px;color:var(--t2);font-size:13px;font-weight:600;cursor:pointer}
 nav.tabs button i{display:block;font-style:normal;font-size:20px;line-height:1.2}
-nav.tabs button.on{color:var(--acc);background:rgba(0,200,170,.08)}
+nav.tabs button.on{color:var(--acc);background:rgba(255,208,0,.10)}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--s1);border-radius:20px 20px 0 0;width:100%;max-width:760px;max-height:92vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--t1);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:30;max-width:90vw;text-align:center}
 .err{background:rgba(255,84,112,.12);border:1px solid rgba(255,84,112,.4);color:#ffd5dc;border-radius:12px;padding:10px 12px;font-size:14px}
-.ok{background:rgba(0,200,170,.12);border:1px solid rgba(0,200,170,.4);border-radius:12px;padding:10px 12px;font-size:14px}
+.ok{background:rgba(61,220,132,.10);border:1px solid rgba(61,220,132,.4);border-radius:12px;padding:10px 12px;font-size:14px}
 .center{min-height:80vh;display:flex;align-items:center;justify-content:center}
 .toggle{display:flex;align-items:center;gap:10px;font-size:15px}
 .toggle input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
@@ -98,7 +104,7 @@ function start(){
 function authScreen(title, sub, button, path){
   app.innerHTML =
     '<div class="wrap center"><form class="card stack" style="width:100%;max-width:420px" id="f">' +
-    '<div class="logo" style="font-size:28px">RAJA <b>Panel</b></div>' +
+    '<img class="brand" src="/logo.webp" alt="RAJA TV"><div class="logo" style="font-size:24px;justify-content:center">RAJA <b>Panel</b></div>' +
     '<div class="muted">' + sub + '</div>' +
     '<div><label>' + title + '</label><input type="password" id="pw" autocomplete="current-password" required></div>' +
     (path === "setup" ? '<div><label>أعد كتابة كلمة السر</label><input type="password" id="pw2" required></div>' : '') +
@@ -120,7 +126,7 @@ function authScreen(title, sub, button, path){
 function showReset(){
   app.innerHTML =
     '<div class="wrap center"><form class="card stack" style="width:100%;max-width:420px" id="f">' +
-    '<div class="logo" style="font-size:28px">RAJA <b>Panel</b></div>' +
+    '<img class="brand" src="/logo.webp" alt="RAJA TV"><div class="logo" style="font-size:24px;justify-content:center">RAJA <b>Panel</b></div>' +
     '<div class="muted">نسيت كلمة السر؟ اكتب رمز الاسترجاع اللي حطيته في Cloudflare باسم ADMIN_RESET، واختر كلمة سر جديدة. عملاؤك وسيرفراتك ما تتأثر.</div>' +
     '<div><label>رمز الاسترجاع</label><input type="password" id="code" autocomplete="off" required></div>' +
     '<div><label>كلمة السر الجديدة (8 أحرف أو أكثر)</label><input type="password" id="pw" autocomplete="new-password" required></div>' +
@@ -176,7 +182,7 @@ function render(){
   var nreq = S.data.requests_new || 0;
   var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
   app.innerHTML =
-    '<header><div class="wrap"><div class="logo">RAJA <b>Panel</b></div><div class="sp"></div>' +
+    '<header><div class="wrap"><div class="logo"><img src="/mark.webp" alt="">RAJA <b>Panel</b></div><div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
     '<main class="wrap" id="main"></main>' +
     '<nav class="tabs">' + tabs.map(function(t){

@@ -10,6 +10,7 @@
 
 import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
+import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
 
 export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
 /** The Downloader app's short code for the download link (changeable in the panel's settings). */
@@ -249,6 +250,10 @@ export class PanelApp {
       if (path === "/") return await this.site();
       if (path === "/app.apk" || path === "/apk" || path === "/download" || path === "/d") return await this.apk(url, method);
       if (path === "/icon.png" || path === "/favicon.ico") return this.icon();
+      if (path === "/logo.webp" || path === "/mark.webp") {
+        const bytes = Uint8Array.from(atob(path === "/logo.webp" ? LOGO_WEBP_B64 : MARK_WEBP_B64), (c) => c.charCodeAt(0));
+        return new Response(bytes, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
+      }
       if (path === "/admin") {
         return new Response(PAGE, {
           headers: {
