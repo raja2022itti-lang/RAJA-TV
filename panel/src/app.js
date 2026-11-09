@@ -68,7 +68,7 @@ export function migrate(db) {
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
 
-import { LEAGUES, TEAM_AR, matchOf, channelsFor, riyadhDay } from "./matches.js";
+import { LEAGUES, TEAM_AR, COMP_AR, TAG_AR, matchOf, channelsFor, riyadhDay } from "./matches.js";
 
 // ------------------------------------------------------------------ helpers
 
@@ -268,6 +268,7 @@ export class PanelApp {
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
       if (path === "/api/version") return await this.version(url);
       if (path === "/api/guide") return await this.guide();
+      if (path === "/api/schedule") return await this.schedule();
       if (path.startsWith("/admin/api/")) return await this.admin(request, path.slice("/admin/api/".length), method);
       return fail(404, "not_found", "Not found");
     } catch (e) {
@@ -725,6 +726,105 @@ export class PanelApp {
     this.matchCache.set(day, { at: Date.now(), data });
     if (this.matchCache.size > 20) this.matchCache.clear();
     return data;
+  }
+
+  // ------------------------------------------------------------ the Mudarraj app's month schedule
+
+  fetchSchedule() {
+    return this.http("https://github.com/raja2022itti-lang/-Download/releases/download/schedule/schedule.json", { redirect: "follow" });
+  }
+
+  /** The built schedule file (every 6 hours by GitHub Actions), kept here for 10 minutes. */
+  async scheduleFile() {
+    if (this.sched && Date.now() - this.sched.at < 10 * 60_000) return this.sched.file;
+    const r = await this.fetchSchedule();
+    if (!r.ok) return this.sched ? this.sched.file : null;
+    const file = await r.json();
+    this.sched = { at: Date.now(), file };
+    return file;
+  }
+
+  /** An Arabic name, from the lists, then what the AI gave before ([kind] keeps teams and competitions apart). */
+  arName(name, kind = "") {
+    if (!name) return "";
+    if (!kind && TEAM_AR[name]) return TEAM_AR[name];
+    return this.db.one(`SELECT ar FROM team_ar WHERE en = ?`, kind + name)?.ar || "";
+  }
+
+  /** Asks the AI for the Arabic names still missing (one batch, a few seconds at most); kept for next time. */
+  async learnArabic(names, kind = "") {
+    const missing = [...new Set(names.filter((n) => n && !this.arName(n, kind)))].slice(0, 80);
+    if (!missing.length || !this.env.AI) return 0;
+    try {
+      const what = kind ? "football competition names (leagues and cups)" : "football club and national team names";
+      const r = await Promise.race([
+        this.env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+          max_tokens: 1800,
+          temperature: 0,
+          messages: [
+            { role: "system", content: `Translate these ${what} into the Arabic names used by Arab sports media (beIN, Kooora). Answer ONLY a JSON object {"English name": "الاسم العربي"}.` },
+            { role: "user", content: JSON.stringify(missing) },
+          ],
+        }),
+        new Promise((_, no) => setTimeout(() => no(new Error("slow")), 9000)),
+      ]);
+      const text = String((r && (r.response ?? r.result?.response)) || "");
+      const m = text.match(/\{[\s\S]*\}/);
+      const got = m ? JSON.parse(m[0]) : {};
+      let n = 0;
+      for (const en of missing) {
+        const ar = typeof got[en] === "string" ? got[en].trim().slice(0, 80) : "";
+        if (ar && /[\u0600-\u06FF]/.test(ar)) {
+          this.db.all(`INSERT OR REPLACE INTO team_ar(en, ar) VALUES(?, ?)`, kind + en, ar);
+          n++;
+        }
+      }
+      return n;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Teaches the Arabic names of a whole schedule, a batch at a time (run by the half-hourly alarm). */
+  async learnScheduleNames() {
+    const f = await this.scheduleFile();
+    if (!f) return 0;
+    const comps = Object.entries(f.leagues || {}).filter(([c]) => !COMP_AR[c]).map(([, l]) => l.n);
+    let n = await this.learnArabic(comps, "L|");
+    const teams = (f.m || []).flatMap((m) => [m.h.n, m.a.n]);
+    for (let i = 0; i < 3; i++) n += await this.learnArabic(teams);
+    return n;
+  }
+
+  /**
+   * For the Mudarraj app: 30 days of matches with Arabic names, each competition's region (sa, gulf, eu,
+   * world) and country, and the channel for matches in the next hours (from the TV guide). Open to any app.
+   */
+  async schedule() {
+    const f = await this.scheduleFile();
+    const cors = { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" };
+    if (!f) return json({ ok: false, error: "schedule", message: "الجدول يتجهز، جرّب بعد شوي." }, 503, cors);
+    // A few names learnt on the way when some are still missing (the alarm learns the rest).
+    await this.learnArabic((f.m || []).flatMap((m) => [m.h.n, m.a.n]));
+    let guide = null;
+    try {
+      const r = await this.fetchGuide();
+      if (r.ok) guide = await r.json();
+    } catch {}
+    const comps = Object.entries(f.leagues || {}).map(([id, l]) => ({
+      id, cat: l.r, name: COMP_AR[id] || this.arName(l.n, "L|") || l.n, tag: TAG_AR[id.split(".")[0]] || "",
+    }));
+    const now = Date.now();
+    const team = (t) => ({ n: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n, en: t.n, a: t.a, c: t.c ? "#" + t.c : "" });
+    const m = (f.m || []).map((x) => {
+      const out = { id: x.id, c: x.l, ko: x.ko, h: team(x.h), a: team(x.a), st: x.st, d: x.d, hs: x.hs, as: x.as, v: x.v, r: x.r };
+      // The guide covers the next hours only.
+      if (guide && x.ko > now - 3 * 3600_000 && x.ko < now + 12 * 3600_000) {
+        out.ch = channelsFor({ time: x.ko, home: { name: x.h.n, short: x.h.s, ar: out.h.n }, away: { name: x.a.n, short: x.a.s, ar: out.a.n } }, guide);
+      }
+      return out;
+    });
+    return json({ ok: true, at: f.at, comps, m }, 200, cors);
   }
 
   /** Puts the Arabic name on each team: the known list, then names learnt before, then the AI once. */

@@ -25,6 +25,8 @@ export class Panel extends DurableObject {
       await this.app.checkLibraries();
       // Expiry dates and device counts kept fresh from the servers.
       await this.app.refreshLines(60);
+      // Arabic names for the Mudarraj schedule, a batch each time.
+      await this.app.learnScheduleNames();
     } finally {
       await this.ctx.storage.setAlarm(Date.now() + 30 * 60_000);
     }

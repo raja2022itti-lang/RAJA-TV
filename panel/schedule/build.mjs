@@ -34,13 +34,22 @@ export const BASE = [
 
 const UA = { "user-agent": "Mozilla/5.0 (RAJA TV schedule)" };
 
+/** Why the first few requests failed, printed for checking. */
+const problems = [];
+
 async function getJson(url) {
   for (let i = 0; i < 3; i++) {
     try {
       const r = await fetch(url, { headers: UA });
-      if (r.status === 404 || r.status === 400) return null;
+      if (r.status === 404 || r.status === 400) {
+        if (problems.length < 6) problems.push(`${r.status} ${url}`);
+        return null;
+      }
       if (r.ok) return await r.json();
-    } catch {}
+      if (problems.length < 6) problems.push(`${r.status} ${url}`);
+    } catch (e) {
+      if (problems.length < 6) problems.push(`${e.message} ${url}`);
+    }
     await new Promise((ok) => setTimeout(ok, 800 * (i + 1)));
   }
   return null;
@@ -95,7 +104,9 @@ export async function build(now = Date.now()) {
   const from = codes.length ? "catalogue" : "built-in list";
   if (!codes.length) codes = BASE;
   for (const c of BASE) if (!codes.includes(c)) codes.push(c);
-  const range = `${day(now - 2 * 86400_000)}-${day(now + 31 * 86400_000)}`;
+  // A week at a time: long ranges are cut short by the source.
+  const ranges = [];
+  for (let d = -2; d < 31; d += 7) ranges.push(`${day(now + d * 86400_000)}-${day(now + Math.min(d + 6, 31) * 86400_000)}`);
   const leagues = {};
   const matches = [];
   const counts = [];
@@ -103,10 +114,15 @@ export async function build(now = Date.now()) {
   async function worker() {
     while (queue.length) {
       const code = queue.shift();
-      const o = await getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${range}&limit=1000`);
-      const evs = ((o && o.events) || []).map((e) => eventOf(e, code)).filter(Boolean);
+      let evs = [], lg = null;
+      for (const range of ranges) {
+        const o = await getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${range}&limit=500`);
+        if (!o) { if (range === ranges[0]) break; else continue; }
+        lg = lg || (o.leagues || [])[0] || {};
+        evs.push(...((o.events || []).map((e) => eventOf(e, code)).filter(Boolean)));
+      }
       if (!evs.length) continue;
-      const lg = (o.leagues || [])[0] || {};
+      lg = lg || {};
       leagues[code] = { n: lg.name || code, s: lg.abbreviation || "", r: regionOf(code) || "world" };
       matches.push(...evs);
       counts.push(`${code}:${evs.length}`);
@@ -122,6 +138,7 @@ export async function build(now = Date.now()) {
 async function main() {
   const out = process.argv[2] || "schedule.json";
   const s = await build();
+  for (const p of problems) console.log(`::warning::${p}`);
   if (!s.m.length) throw new Error("Empty schedule");
   const { counts, ...file } = s;
   fs.writeFileSync(out, JSON.stringify(file));
