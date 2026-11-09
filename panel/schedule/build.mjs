@@ -16,7 +16,7 @@ export const REGIONS = {
 export function regionOf(code) {
   const c = String(code).toLowerCase();
   // Women's, youth and reserve competitions are left out.
-  if (/(^|\.)w(\.|$)|women|wom|\bu\d{2}|youth|reserve|\.res\b|futsal|beach/.test(c)) return null;
+  if (/(^|\.)w(\.|$)|wwc|women|wom|\bu\d{2}|youth|reserve|\.res\b|futsal|beach/.test(c)) return null;
   const head = c.split(".")[0];
   for (const [r, list] of Object.entries(REGIONS)) if (list.includes(head)) return r;
   return null;
@@ -110,13 +110,32 @@ export async function build(now = Date.now()) {
   const leagues = {};
   const matches = [];
   const counts = [];
+  // Which way of asking the source accepts (it has refused some): logged, then used for every competition.
+  const probe = "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard";
+  const ways = [
+    (r) => `?dates=${r}`,
+    (r) => `?dates=${r}&limit=100`,
+    (r) => `?dates=${r.slice(0, 8)}`,
+  ];
+  let way = null;
+  for (const [i, w] of ways.entries()) {
+    const r = await fetch(probe + w(ranges[0]), { headers: UA }).catch(() => null);
+    console.log(`::notice::probe ${i}: ${r ? r.status : "no answer"}`);
+    if (r && r.ok && way == null) way = i;
+  }
+  if (way === 2) {
+    // Day by day only: every day of the window.
+    ranges.length = 0;
+    for (let d = -2; d <= 31; d++) ranges.push(`${day(now + d * 86400_000)}`);
+  }
+  const query = ways[way ?? 0];
   const queue = codes.slice();
   async function worker() {
     while (queue.length) {
       const code = queue.shift();
       let evs = [], lg = null;
       for (const range of ranges) {
-        const o = await getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${range}&limit=500`);
+        const o = await getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard${query(range)}`);
         if (!o) { if (range === ranges[0]) break; else continue; }
         lg = lg || (o.leagues || [])[0] || {};
         evs.push(...((o.events || []).map((e) => eventOf(e, code)).filter(Boolean)));
