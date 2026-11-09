@@ -301,6 +301,11 @@ internal fun CommentaryPreview(audio: ExoPlayer?, name: String, modifier: Modifi
                     audio.trackSelectionParameters = audio.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
                         .build()
+                    // Started again with its picture on: switched on mid-stream, the picture waited for a
+                    // starting frame that never came (black box). The stall is made up on the main picture.
+                    audio.stop()
+                    audio.prepare()
+                    audio.play()
                     val listener = object : Player.Listener {
                         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                             // Two pictures at once are too much for this device: sound only again.

@@ -167,7 +167,10 @@ internal fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
         .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(if (live) 10 else 6))
     // Starts at a modest quality and climbs as the line allows.
     val meter = DefaultBandwidthMeter.Builder(context).setInitialBitrateEstimate(5_000_000L).build()
-    return ExoPlayer.Builder(context)
+    // A second picture at once (the commentary preview): when the device's main video decoder is busy,
+    // another one it has is used instead of failing.
+    val renderers = androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)
+    return ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(sources)
         .setLoadControl(load)
         .setBandwidthMeter(meter)
