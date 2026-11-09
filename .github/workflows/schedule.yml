@@ -1,0 +1,37 @@
+# The match schedule for the Mudarraj app: every 6 hours, 30 days of matches in every competition covered
+# (panel/schedule/build.mjs), published as one file. RAJA Panel serves it, with Arabic names, at /api/schedule.
+name: Match schedule
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["panel/schedule/**", ".github/workflows/schedule.yml"]
+
+concurrency:
+  group: schedule
+  cancel-in-progress: true
+
+jobs:
+  schedule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: node --test panel/test/schedule.test.mjs
+      - run: mkdir -p out && node panel/schedule/build.mjs out/schedule.json
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          R=raja2022itti-lang/-Download
+          # Its own pre-release, so the app's download link (latest release) is never this one.
+          if ! gh release view schedule -R "$R" > /dev/null 2>&1; then
+            gh release create schedule -R "$R" --prerelease --latest=false --title "Match schedule (Mudarraj)" --notes "Updated every 6 hours."
+          fi
+          gh release upload schedule out/schedule.json -R "$R" --clobber
+          echo "::notice::Schedule published"

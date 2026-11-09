@@ -1,0 +1,31 @@
+// node --test panel/test/schedule.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { regionOf, eventOf } from "../schedule/build.mjs";
+
+test("competitions by region; women's and youth left out", () => {
+  assert.equal(regionOf("ksa.1"), "sa");
+  assert.equal(regionOf("ksa.kings_cup"), "sa");
+  assert.equal(regionOf("uae.1"), "gulf");
+  assert.equal(regionOf("egy.1"), "gulf");
+  assert.equal(regionOf("esp.copa_del_rey"), "eu");
+  assert.equal(regionOf("uefa.champions"), "eu");
+  assert.equal(regionOf("fifa.worldq.afc"), "world");
+  assert.equal(regionOf("eng.w.1"), null);
+  assert.equal(regionOf("uefa.u21"), null);
+  assert.equal(regionOf("usa.1"), null);
+});
+
+test("an ESPN event in the schedule's short form", () => {
+  const e = eventOf({ id: 7, date: "2026-11-08T20:00Z", competitions: [{
+    venue: { fullName: "Riyadh Air Metropolitano" }, notes: [{ headline: "Matchday 12" }],
+    status: { type: { state: "in", shortDetail: "67'" } },
+    competitors: [
+      { homeAway: "home", score: "1", team: { displayName: "Atlético Madrid", shortDisplayName: "Atlético", abbreviation: "ATM", color: "cb3524" } },
+      { homeAway: "away", score: "2", team: { displayName: "Barcelona", abbreviation: "BAR", color: "zzz" } },
+    ] }] }, "esp.1");
+  assert.deepEqual(e, { id: "7", l: "esp.1", ko: Date.parse("2026-11-08T20:00Z"),
+    h: { n: "Atlético Madrid", s: "Atlético", a: "ATM", c: "cb3524" }, a: { n: "Barcelona", s: "", a: "BAR", c: "" },
+    st: "in", d: "67'", hs: "1", as: "2", v: "Riyadh Air Metropolitano", r: "Matchday 12" });
+  assert.equal(eventOf({ id: 1, competitions: [{ competitors: [] }] }, "x"), null);
+});

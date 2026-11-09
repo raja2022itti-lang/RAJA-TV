@@ -11,6 +11,13 @@ on:
     paths-ignore:
       - "panel/**"
       - "**.md"
+      # The other apps and jobs in this repo do not rebuild RAJA TV.
+      - "mudarraj/**"
+      - ".github/workflows/schedule.yml"
+      - ".github/workflows/guide.yml"
+      - ".github/workflows/panel.yml"
+      - ".github/workflows/mudarraj.yml"
+      - ".github/workflows/rollback.yml"
   workflow_dispatch:
 
 permissions:
