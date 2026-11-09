@@ -693,41 +693,36 @@ export class PanelApp {
 
   // ------------------------------------------------------------ match schedule (to share)
 
-  /** The day's matches (Riyadh time) in every competition of [LEAGUES], with Arabic names and channels. */
+  /**
+   * The day's matches (Riyadh time) for the shareable schedule: from the month schedule (every competition),
+   * leaving out lower divisions and club friendlies; Arabic names, team colours and the channel from the guide.
+   */
   async matches(day) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) day = riyadhDay(Date.now());
-    this.matchCache = this.matchCache || new Map();
-    const hit = this.matchCache.get(day);
-    if (hit && Date.now() - hit.at < 10 * 60_000) return hit.data;
-    // ESPN's days are not Riyadh's: the day before and the day itself, then kept to the Riyadh day.
-    const range = day.replace(/-/g, "").slice(0, 8);
-    const before = new Date(Date.parse(day + "T00:00:00Z") - 86400_000).toISOString().slice(0, 10).replace(/-/g, "");
-    const lists = await Promise.all(LEAGUES.map(async ([code, ar]) => {
-      try {
-        // One day per request (the source refuses ranges): the day before and the day itself.
-        const both = await Promise.all([before, range].map((d) =>
-          this.getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${code}/scoreboard?dates=${d}`).catch(() => null)));
-        return both.flatMap((o) => ((o && o.events) || []).map((e) => matchOf(e, code, ar)).filter(Boolean));
-      } catch {
-        return [];
-      }
-    }));
+    const f = await this.scheduleFile();
+    if (!f) return { day, matches: [] };
+    const minor = /^(eng\.[3-9]|eng\.trophy|eng\.national|club\.friendly|.*\.(3|4|5)$)/;
     const order = new Map(LEAGUES.map(([c], i) => [c, i]));
-    const seen = new Set();
-    const list = lists.flat()
-      .filter((m) => Number.isFinite(m.time) && riyadhDay(m.time) === day && !seen.has(m.id) && seen.add(m.id))
-      .sort((a, b) => a.time - b.time || order.get(a.league) - order.get(b.league));
-    await this.arabicTeams(list);
+    const list = (f.m || []).filter((x) => riyadhDay(x.ko) === day && !minor.test(x.l) && (f.leagues || {})[x.l]);
+    await this.learnArabic(list.flatMap((x) => [x.h.n, x.a.n]));
     let guide = null;
     try {
       const r = await this.fetchGuide();
       if (r.ok) guide = await r.json();
     } catch {}
-    for (const m of list) m.channels = channelsFor(m, guide);
-    const data = { day, matches: list };
-    this.matchCache.set(day, { at: Date.now(), data });
-    if (this.matchCache.size > 20) this.matchCache.clear();
-    return data;
+    const team = (t) => ({
+      name: t.n, short: t.s || t.n, abbr: t.a, ar: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n,
+      color: t.c ? "#" + t.c : "#3a3a3a", alt: "#ffffff",
+    });
+    const matches = list.map((x) => {
+      const m = {
+        id: x.id, league: x.l, league_ar: COMP_AR[x.l] || this.arName(f.leagues[x.l].n, "L|") || f.leagues[x.l].n,
+        time: x.ko, home: { ...team(x.h), score: x.hs }, away: { ...team(x.a), score: x.as }, state: x.st, detail: x.d,
+      };
+      m.channels = channelsFor(m, guide);
+      return m;
+    }).sort((a, b) => a.time - b.time || (order.get(a.league) ?? 99) - (order.get(b.league) ?? 99));
+    return { day, matches };
   }
 
   // ------------------------------------------------------------ the Mudarraj app's month schedule

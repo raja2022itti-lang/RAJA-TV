@@ -502,43 +502,29 @@ test("today's matches: Riyadh day, Arabic names, channel from the guide", async 
   const d = new DatabaseSync(":memory:");
   const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
   const ko = Date.parse("2026-11-08T20:00:00Z"); // 23:00 Riyadh
-  const ev = (id, date, h, a) => ({ id, date, competitions: [{ competitors: [
-    { homeAway: "home", score: "0", team: { displayName: h, shortDisplayName: h, abbreviation: h.slice(0, 3).toUpperCase(), color: "cb3524" } },
-    { homeAway: "away", score: "0", team: { displayName: a, shortDisplayName: a, abbreviation: a.slice(0, 3).toUpperCase(), color: "004d98", alternateColor: "a50044" } },
-  ], status: { type: { state: "pre", shortDetail: "11/8 - 3:00 PM EST" } } }] });
-  let espnCalls = 0;
-  const http = async (url) => {
-    if (url.includes("/soccer/esp.1/")) {
-      espnCalls++;
-      return Response.json({ events: [
-        ev("1", "2026-11-08T20:00Z", "Atlético Madrid", "Barcelona"),
-        ev("2", "2026-11-08T22:30Z", "Sevilla", "Girona"), // 01:30 on the 9th in Riyadh: not this day
-      ] });
-    }
-    if (url.includes("/soccer/ksa.1/")) return Response.json({ events: [ev("3", "2026-11-08T15:00Z", "Al Hilal", "Kawkab Club")] });
-    return Response.json({ events: [] });
-  };
+  const t = (n, a, c) => ({ n, s: n, a, c });
   const AI = { run: async () => ({ response: '{"Kawkab Club": "الكوكب"}' }) };
-  const app = new PanelApp(db, { http, AI });
-  app.fetchGuide = async () => Response.json({ keys: {}, ids: ["beIN.Sports.1.HD.qa", "beIN.Sports.1.4K.qa", "SSC.1.sa"],
-    names: ["beIN SPORTS 1 HD", "beIN SPORTS 1 4K", "SSC 1"], p: [
+  const app = new PanelApp(db, { AI });
+  app.fetchSchedule = async () => Response.json({ at: 1, leagues: {
+    "esp.1": { n: "LaLiga", r: "eu" }, "ksa.1": { n: "Saudi Pro League", r: "sa" }, "eng.4": { n: "League Two", r: "eu" } }, m: [
+    { id: "3", l: "ksa.1", ko: Date.parse("2026-11-08T15:00Z"), h: t("Al Hilal", "HIL", "1d4ed8"), a: t("Kawkab Club", "KAW", ""), st: "pre", hs: "", as: "" },
+    { id: "1", l: "esp.1", ko, h: t("Atlético Madrid", "ATM", "cb3524"), a: t("Barcelona", "BAR", "004d98"), st: "pre", hs: "", as: "" },
+    { id: "2", l: "esp.1", ko: Date.parse("2026-11-08T22:30Z"), h: t("Sevilla", "SEV", ""), a: t("Girona", "GIR", ""), st: "pre", hs: "", as: "" }, // the 9th in Riyadh
+    { id: "4", l: "eng.4", ko, h: t("Crewe", "CRE", ""), a: t("Barnet", "BAR", ""), st: "pre", hs: "", as: "" }, // lower division: left out
+  ] });
+  app.fetchGuide = async () => Response.json({ keys: {}, ids: ["beIN.Sports.1.HD.qa", "beIN.Sports.1.4K.qa"],
+    names: ["beIN SPORTS 1 HD", "beIN SPORTS 1 4K"], p: [
       [[ko - 600_000, ko + 6_000_000, "الدوري الإسباني: أتلتيكو مدريد × برشلونة"]],
       [[ko - 600_000, ko + 6_000_000, "LaLiga: Atletico Madrid v Barcelona"]],
-      [[ko - 600_000, ko + 6_000_000, "Al Ahli v Al Fateh"]],
     ] });
   await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
   const r = (await call(app, "GET", "/admin/api/matches?date=2026-11-08")).body;
   assert.equal(r.day, "2026-11-08");
   assert.deepEqual(r.matches.map((m) => [m.home.ar, m.away.ar, m.league_ar]),
     [["الهلال", "الكوكب", "دوري روشن السعودي"], ["أتلتيكو مدريد", "برشلونة", "الدوري الإسباني"]]);
-  const atm = r.matches[1];
-  assert.deepEqual(atm.channels, ["beIN SPORTS 1 HD"]); // one per channel family (no 4K twice)
-  assert.deepEqual([atm.home.color, atm.away.color, atm.away.alt], ["#cb3524", "#004d98", "#a50044"]);
+  assert.deepEqual(r.matches[1].channels, ["beIN SPORTS 1 HD"]); // one per channel family (no 4K twice)
+  assert.deepEqual([r.matches[1].home.color, r.matches[1].away.color], ["#cb3524", "#004d98"]);
   assert.deepEqual(r.matches[0].channels, []);
-  // Learnt names are kept; the day is kept for 10 minutes.
-  assert.equal(d.prepare("SELECT ar FROM team_ar WHERE en = ?").get("Kawkab Club").ar, "الكوكب");
-  await call(app, "GET", "/admin/api/matches?date=2026-11-08");
-  assert.equal(espnCalls, 2); // the day before and the day, asked once
 });
 
 test("the Mudarraj schedule: Arabic names, regions, open to the app", async () => {
