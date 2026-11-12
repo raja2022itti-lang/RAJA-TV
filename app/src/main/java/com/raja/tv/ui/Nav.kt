@@ -55,6 +55,9 @@ class HomeState {
     /** Which bottom button had focus on the home screen (focus comes back to it). */
     var homeButton by mutableIntStateOf(0)
 
+    /** On a phone: which tab is open (الرئيسية, القنوات, أفلام, مسلسلات). */
+    var phoneTab by mutableIntStateOf(0)
+
     var liveCat by mutableStateOf(ALL)
     /** Channels: false = categories with their channels; true = the list with the live preview. */
     var liveOpen by mutableStateOf(false)

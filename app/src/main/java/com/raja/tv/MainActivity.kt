@@ -40,12 +40,19 @@ class MainActivity : ComponentActivity() {
         // Release builds: the player writes nothing to the TV's logs (its errors can name stream addresses).
         if (!BuildConfig.DEBUG) quietPlayerLogs()
         Repo.init(this)
+        // A phone gets its own upright screens; a TV (or a tablet) stays as it was, on its side.
+        com.raja.tv.ui.Device.init(this)
+        requestedOrientation = if (com.raja.tv.ui.Device.phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         Lang.init(Repo.store)
         Ui.init(Repo.store)
         setContent {
             val nav = remember { Nav(if (Repo.store.account == null) Screen.Login else Screen.Splash) }
             val home = remember { HomeState() }
             BackHandler(enabled = nav.canGoBack) { nav.back() }
+            val phone = com.raja.tv.ui.Device.phone
+            val top = nav.top
+            LaunchedEffect(top) { com.raja.tv.ui.Device.orient(this@MainActivity, top) }
             // Arabic right-to-left, English left-to-right, on every screen.
             CompositionLocalProvider(LocalLayoutDirection provides Lang.direction, LocalNav provides nav) {
                 Box(
@@ -59,7 +66,7 @@ class MainActivity : ComponentActivity() {
                             nav.reset(Screen.Home)
                             if (openLast != null) nav.go(Screen.Player(openLast))
                         }
-                        Screen.Home -> HomeScreen(home)
+                        Screen.Home -> if (phone) com.raja.tv.ui.PhoneShell(home) else HomeScreen(home)
                         Screen.Channels -> ChannelsScreen(home)
                         Screen.Movies -> MoviesScreen(home)
                         Screen.Series -> SeriesScreen(home)
@@ -68,11 +75,13 @@ class MainActivity : ComponentActivity() {
                         Screen.AddUser -> LoginScreen(adding = true) { nav.reset(Screen.Splash) }
                         is Screen.Request -> RequestScreen(s.kind, s.title)
                         Screen.Matches -> com.raja.tv.ui.MatchesScreen()
-                        is Screen.MovieDetail -> MovieScreen(s.movie)
-                        is Screen.ShowDetail -> ShowScreen(s.show)
+                        is Screen.MovieDetail -> if (phone) com.raja.tv.ui.PhoneMovieScreen(s.movie) else MovieScreen(s.movie)
+                        is Screen.ShowDetail -> if (phone) com.raja.tv.ui.PhoneShowScreen(s.show) else ShowScreen(s.show)
                         // The video itself keeps the usual left-to-right timeline in both languages.
                         is Screen.Player -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            PlayerScreen(s.play) { nav.back() }
+                            if (phone) com.raja.tv.ui.PhonePlayerFrame(s.play is com.raja.tv.player.LivePlay, { nav.back() }) {
+                                PlayerScreen(s.play) { nav.back() }
+                            } else PlayerScreen(s.play) { nav.back() }
                         }
                     }
                 }

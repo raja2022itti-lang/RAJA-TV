@@ -376,7 +376,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
 
 /** The small live picture (the screen's one player; tries again if the server refuses for a moment). */
 @Composable
-private fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, modifier: Modifier) {
+internal fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, modifier: Modifier) {
     var loading by remember { mutableStateOf(true) }
     var adopted by remember { mutableStateOf(playingUrl) }
     var failed by remember { mutableStateOf(false) }
