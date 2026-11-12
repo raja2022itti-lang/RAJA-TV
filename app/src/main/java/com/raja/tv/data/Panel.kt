@@ -90,7 +90,7 @@ object Panel {
     )
 
     /** A team: Arabic name (or as the source gives it), short code and colour for its badge, score once played. */
-    class Side(val name: String, val code: String, val color: String, val score: String, val en: String = "")
+    class Side(val name: String, val code: String, val color: String, val score: String, val en: String = "", val logo: String = "")
 
     private val SKIP = setOf("club", "united", "city", "real", "sporting", "athletic", "atletico", "fc", "cf", "ac", "as", "sc",
         "afc", "saudi", "the", "and", "de", "al", "ال", "نادي", "يونايتد", "سيتي", "ريال")
@@ -157,7 +157,9 @@ object Panel {
             // Small clubs' friendlies fill the list without anyone watching them.
             if (m.optString("c") == "club.friendly") continue
             fun side(s: JSONObject?, score: String) = Side(
-                s?.optString("n").orEmpty(), s?.optString("a").orEmpty(), s?.optString("c").orEmpty(), score, s?.optString("en").orEmpty()
+                s?.optString("n").orEmpty(), s?.optString("a").orEmpty(), s?.optString("c").orEmpty(), score, s?.optString("en").orEmpty(),
+                // The team's logo as ESPN serves it (https, ESPN's image host only).
+                s?.optString("lg").orEmpty().takeIf { it.startsWith("https://a.espncdn.com/") }.orEmpty()
             )
             val ch = m.optJSONArray("ch")
             out += Fixture(

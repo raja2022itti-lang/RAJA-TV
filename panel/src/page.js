@@ -233,7 +233,7 @@ function loadMatches(day){
         M.images.map(function(c){ return '<img src="' + c.toDataURL("image/png") + '" style="width:100%;border-radius:14px;border:1px solid var(--line)">'; }).join("");
       document.getElementById("mshare").onclick = shareSchedule;
     };
-    logo.src = "/icon.png";
+    loadCrests(r.matches).then(function(){ logo.src = "/icon.png"; });
   }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 function shareSchedule(){
@@ -252,12 +252,33 @@ function shareSchedule(){
 function roundRect(x, c, y, w, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 function lum(hex){ var n = parseInt(String(hex).slice(1), 16); return ((n >> 16 & 255) * 299 + (n >> 8 & 255) * 587 + (n & 255) * 114) / 1000; }
 function badge(c, x, y, r, t){
+  var img = t.logo && CRESTS[t.logo];
+  if (img && img.ok){
+    c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = "#ffffff"; c.fill();
+    c.lineWidth = 4; c.strokeStyle = "#FFD000"; c.stroke();
+    var s = r * 1.45; c.drawImage(img, x - s / 2, y - s / 2, s, s);
+    return;
+  }
   var fill = t.color || "#3a3a3a", ring = t.alt && t.alt.toLowerCase() !== fill.toLowerCase() ? t.alt : "#FFD000";
   c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill();
   c.lineWidth = 5; c.strokeStyle = ring; c.stroke();
   c.fillStyle = lum(fill) > 150 ? "#111" : "#fff"; c.font = "800 " + Math.round(r * 0.62) + "px -apple-system, system-ui, sans-serif";
   c.textAlign = "center"; c.textBaseline = "middle"; c.direction = "ltr";
   c.fillText((t.abbr || t.short || "?").slice(0, 3).toUpperCase(), x, y + 2);
+}
+// Team logos, loaded once (from this panel, so the picture can still be shared).
+var CRESTS = {};
+function loadCrests(list){
+  return Promise.all(list.flatMap(function(m){ return [m.home.logo, m.away.logo]; }).filter(Boolean).map(function(u){
+    if (CRESTS[u]) return CRESTS[u].wait;
+    var img = new Image(); CRESTS[u] = img;
+    img.wait = new Promise(function(done){
+      img.onload = function(){ img.ok = true; done(); }; img.onerror = function(){ done(); };
+      setTimeout(done, 6000);
+    });
+    img.src = u;
+    return img.wait;
+  }));
 }
 function fit(c, text, max, size, weight){
   var s = size;

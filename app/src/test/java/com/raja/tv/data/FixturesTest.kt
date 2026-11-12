@@ -12,8 +12,8 @@ class FixturesTest {
     private val json = """
     {"ok":true,"comps":[{"id":"esp.1","name":"الدوري الإسباني"},{"id":"uefa.nations","name":"دوري الأمم"}],
      "m":[
-      {"id":"b","c":"esp.1","ko":${noon + 9 * 3600_000L},"h":{"n":"برشلونة","en":"Barcelona","a":"BAR","c":"#a50044"},
-       "a":{"n":"أتلتيكو مدريد","a":"ATM","c":"#cb3524"},"st":"pre","d":"","hs":"","as":"","v":"Spotify Camp Nou","ch":["beIN SPORTS 1"]},
+      {"id":"b","c":"esp.1","ko":${noon + 9 * 3600_000L},"h":{"n":"برشلونة","en":"Barcelona","a":"BAR","c":"#a50044","lg":"http://evil.example/x.png"},
+       "a":{"n":"أتلتيكو مدريد","a":"ATM","c":"#cb3524","lg":"https://a.espncdn.com/i/teamlogos/soccer/500/1068.png"},"st":"pre","d":"","hs":"","as":"","v":"Spotify Camp Nou","ch":["beIN SPORTS 1"]},
       {"id":"a","c":"uefa.nations","ko":${noon - 4 * 3600_000L},"h":{"n":"التشيك","a":"CZE","c":""},
        "a":{"n":"إسبانيا","a":"ESP","c":"#c60b1e"},"st":"post","d":"FT","hs":"1","as":"3","v":""},
       {"id":"tomorrow","c":"esp.1","ko":${noon + 13 * 3600_000L},"h":{"n":"x"},"a":{"n":"y"}},
@@ -31,6 +31,9 @@ class FixturesTest {
         assertEquals("الدوري الإسباني", b.competition)
         assertEquals("برشلونة", b.home.name)
         assertEquals("ATM", b.away.code)
+        assertEquals("https://a.espncdn.com/i/teamlogos/soccer/500/1068.png", b.away.logo)
+        // Only ESPN's https host: anything else is left out (the badge shows instead).
+        assertEquals("", b.home.logo)
         assertEquals("#a50044", b.home.color)
         assertEquals("Spotify Camp Nou", b.venue)
         assertEquals(listOf("beIN SPORTS 1"), b.channels)

@@ -73,6 +73,12 @@ async function catalogue() {
 const day = (ms) => new Date(ms).toISOString().slice(0, 10).replace(/-/g, "");
 
 /** One ESPN event in the schedule's short form. */
+/** ESPN's logo link for a team: https on ESPN's own image host only. */
+export function logoOf(team) {
+  const url = String((team && (team.logo || (team.logos && team.logos[0] && team.logos[0].href))) || "");
+  return /^https:\/\/a\.espncdn\.com\/[\w\/.\-]+\.png$/i.test(url) ? url : "";
+}
+
 export function eventOf(ev, code) {
   const comp = (ev.competitions || [])[0] || {};
   const teams = comp.competitors || [];
@@ -83,6 +89,9 @@ export function eventOf(ev, code) {
     s: t.team.shortDisplayName || "",
     a: (t.team.abbreviation || "").slice(0, 4),
     c: /^[0-9a-f]{6}$/i.test(t.team.color || "") ? t.team.color : "",
+    i: String(t.team.id || ""),
+    // The team's logo as ESPN serves it (a link, not a copy).
+    lg: logoOf(t.team),
   });
   const st = (comp.status || ev.status || {}).type || {};
   const ko = Date.parse(ev.date || comp.date || "");

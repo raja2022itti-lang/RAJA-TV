@@ -252,6 +252,8 @@ export class PanelApp {
       if (path === "/") return await this.site();
       if (path === "/app.apk" || path === "/apk" || path === "/download" || path === "/d") return await this.apk(url, method);
       if (path === "/icon.png" || path === "/favicon.ico") return this.icon();
+      // A team logo from ESPN's image host, kept at the edge (the shared match pictures need it from here).
+      if (path === "/crest") return await this.crest(url.searchParams.get("u"));
       if (path === "/logo.webp" || path === "/mark.webp") {
         const bytes = Uint8Array.from(atob(path === "/logo.webp" ? LOGO_WEBP_B64 : MARK_WEBP_B64), (c) => c.charCodeAt(0));
         return new Response(bytes, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
@@ -290,6 +292,15 @@ export class PanelApp {
   }
 
   // ------------------------------------------------------------ the public site
+
+  async crest(u) {
+    if (!/^https:\/\/a\.espncdn\.com\/[\w\/.\-]+\.png$/i.test(String(u || ""))) return fail(400, "url", "Not a team logo");
+    const r = await this.http(u, { cf: { cacheTtl: 30 * 86400, cacheEverything: true } });
+    if (!r.ok) return fail(404, "not_found", "No logo");
+    return new Response(r.body, {
+      headers: { "content-type": "image/png", "cache-control": "public, max-age=604800", "access-control-allow-origin": "*" },
+    });
+  }
 
   /** The newest app version's tag ("v1.0.23"), or "" when GitHub does not answer. */
   async latestTag() {
@@ -727,6 +738,7 @@ export class PanelApp {
     const team = (t) => ({
       name: t.n, short: t.s || t.n, abbr: t.a, ar: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n,
       color: t.c ? "#" + t.c : "#3a3a3a", alt: "#ffffff",
+      logo: t.lg ? "/crest?u=" + encodeURIComponent(t.lg) : "",
     });
     const matches = list.map((x) => {
       const m = {
@@ -827,7 +839,7 @@ export class PanelApp {
       id, cat: l.r, name: COMP_AR[id] || this.arName(l.n, "L|") || l.n, tag: TAG_AR[id.split(".")[0]] || "",
     }));
     const now = Date.now();
-    const team = (t) => ({ n: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n, en: t.n, a: t.a, c: t.c ? "#" + t.c : "" });
+    const team = (t) => ({ n: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n, en: t.n, a: t.a, c: t.c ? "#" + t.c : "", lg: t.lg || "" });
     const m = (f.m || []).map((x) => {
       const out = { id: x.id, c: x.l, ko: x.ko, h: team(x.h), a: team(x.a), st: x.st, d: x.d, hs: x.hs, as: x.as, v: x.v, r: x.r };
       // The guide covers the next hours only.
