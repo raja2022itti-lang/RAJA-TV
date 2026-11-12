@@ -86,7 +86,7 @@ function api(path, method, body){
   if (body !== undefined){ opt.headers["content-type"] = "application/json"; opt.body = JSON.stringify(body); }
   return fetch("/admin/api/" + path, opt).then(function(r){
     return r.json().catch(function(){ return { ok:false, message:"خطأ في الاتصال (" + r.status + ")" }; }).then(function(j){
-      if (r.status === 401 && path !== "login" && path !== "password" && path !== "reset"){ start(); throw new Error(j.message || "سجّل الدخول"); }
+      if (r.status === 401 && path !== "login" && path !== "password" && path !== "reset" && path !== "copy-from"){ start(); throw new Error(j.message || "سجّل الدخول"); }
       if (!j.ok) throw new Error(j.message || "صار خطأ");
       return j;
     });
@@ -764,7 +764,12 @@ function viewServers(main){
 
 // ------------------------------------------------------------ settings
 function viewSettings(main){
-  main.innerHTML = '<h2>إصدارات التطبيق</h2><div class="card stack" id="rel"><div class="small muted">جاري التحميل…</div></div>' +
+  main.innerHTML = '<h2>نقل البيانات من اللوحة القديمة</h2><div class="card stack" id="mv">' +
+    '<div class="small muted">ينسخ السيرفرات والعملاء وربط الاشتراكات وكود Downloader من اللوحة القديمة لهذي اللوحة. ما يحذف ولا يغيّر شي موجود هنا، ولو ضغطته مرتين ما يكرر أحد. كلمة السر تستخدم مرة وحدة وما تنحفظ.</div>' +
+    '<div><label>رابط اللوحة القديمة</label><input name="url" dir="ltr" value="https://raja-tv.ctcnvzw6kj.workers.dev"></div>' +
+    '<div><label>كلمة سر أدمن اللوحة القديمة</label><input type="password" name="password"></div>' +
+    '<div id="me"></div><button class="btn acc full" id="mgo">انقل البيانات</button></div>' +
+    '<h2>إصدارات التطبيق</h2><div class="card stack" id="rel"><div class="small muted">جاري التحميل…</div></div>' +
     '<h2>كود Downloader</h2><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
     '<input name="downloader_code" dir="ltr" inputmode="numeric" value="' + esc(S.data.downloader_code) + '"><div id="de"></div><button class="btn acc full" id="dgo">حفظ الكود</button></div>' +
     '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
@@ -773,6 +778,17 @@ function viewSettings(main){
     '<div><label>الجديدة (8 أحرف أو أكثر)</label><input type="password" name="next"></div><div id="pe"></div><button class="btn acc full" id="pgo">تغيير</button></div>' +
     '<h2>الجلسة</h2><button class="btn red full" id="out">تسجيل الخروج</button>';
   document.getElementById("cp").onclick = function(){ copy(S.data.download); };
+  document.getElementById("mgo").onclick = function(){
+    var b = this, out = document.getElementById("me");
+    b.disabled = true; out.innerHTML = '<div class="small muted">جاري النقل…</div>';
+    api("copy-from", "POST", readForm(document.getElementById("mv"))).then(function(r){
+      document.querySelector('#mv input[name=password]').value = "";
+      out.innerHTML = '<div class="chip ok">✓ تم: ' + r.added + ' عميل جديد، ' + r.kept + ' موجودين من قبل، ' +
+        r.newServers + ' سيرفر جديد (من ' + r.customers + ' عميل و' + r.servers + ' سيرفر في القديمة)</div>';
+      toast("انتقلت البيانات"); return load();
+    }).catch(function(e){ out.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; })
+      .then(function(){ b.disabled = false; });
+  };
   document.getElementById("dgo").onclick = function(){
     var v = document.querySelector("#dl input").value.trim();
     api("settings", "POST", { downloader_code: v }).then(function(){ S.data.downloader_code = v; toast("انحفظ الكود"); })

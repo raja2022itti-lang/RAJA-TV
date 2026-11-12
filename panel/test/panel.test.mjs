@@ -553,3 +553,44 @@ test("the Mudarraj schedule: Arabic names, regions, open to the app", async () =
   const b2 = await (await app.fetch(new Request("https://p.example/api/schedule"))).json();
   assert.equal(b2.comps.find((c) => c.id === "xyz.cup").name, "كأس ما");
 });
+
+test("copy everything from the old panel", async () => {
+  // The old panel, with servers, customers, a linked second line and a Downloader code.
+  cookie = "";
+  const old = newApp();
+  await call(old, "POST", "/admin/api/setup", { password: "old-secret-1" });
+  await call(old, "POST", "/admin/api/import", { text:
+    "http://x.com:8080/get.php?username=ali&password=111 Ali\nhttp://y.tv/get.php?username=ali2&password=222 Ali second\nhttp://x.com:8080/get.php?username=sara&password=333 Sara" });
+  let d = (await call(old, "GET", "/admin/api/data")).body;
+  const ali = d.customers.find((c) => c.username === "ali"), ali2 = d.customers.find((c) => c.username === "ali2");
+  assert.equal((await call(old, "POST", `/admin/api/customers/${ali.id}/link`, { other_id: ali2.id })).status, 200);
+  await call(old, "POST", "/admin/api/settings", { downloader_code: "777123" });
+  // A disabled one stays disabled.
+  const sara = d.customers.find((c) => c.username === "sara");
+  assert.equal((await call(old, "PUT", `/admin/api/customers/${sara.id}`, { ...sara, enabled: false })).status, 200);
+
+  // The new panel reaches the old one through its http.
+  const d2 = new DatabaseSync(":memory:");
+  const db2 = { all: (q, ...a) => d2.prepare(q).all(...a), one: (q, ...a) => d2.prepare(q).all(...a)[0] ?? null };
+  const neu = new PanelApp(db2, { http: (url, init) => old.fetch(new Request(url, { ...init, headers: { ...(init?.headers || {}), "cf-connecting-ip": "9.9.9.9" } })) });
+  cookie = "";
+  await call(neu, "POST", "/admin/api/setup", { password: "new-secret-1" });
+  assert.equal((await call(neu, "POST", "/admin/api/copy-from", { password: "nope" })).status, 401);
+  let r = await call(neu, "POST", "/admin/api/copy-from", { password: "old-secret-1" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.added, 3); assert.equal(r.body.newServers, 2); assert.equal(r.body.links, 2); // linked both ways
+  const n = (await call(neu, "GET", "/admin/api/data")).body;
+  assert.equal(n.downloader_code, "777123");
+  const nAli = n.customers.find((c) => c.username === "ali"), nAli2 = n.customers.find((c) => c.username === "ali2");
+  assert.equal(nAli.link_id, nAli2.id);
+  assert.equal(n.customers.find((c) => c.username === "sara").enabled, 0);
+  // Twice: nothing added twice.
+  r = await call(neu, "POST", "/admin/api/copy-from", { password: "old-secret-1" });
+  assert.equal(r.body.added, 0); assert.equal(r.body.kept, 3);
+  // The customer's TV signs in on the new panel with nothing to do (and gets its commentary line).
+  const login = await call(neu, "POST", "/api/login", { username: "ali", password: "111" });
+  assert.equal(login.status, 200); assert.equal(login.body.link.username, "ali2");
+  // Not without the new panel's own admin login.
+  cookie = "";
+  assert.equal((await call(neu, "POST", "/admin/api/copy-from", { password: "old-secret-1" })).status, 401);
+});

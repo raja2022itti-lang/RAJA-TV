@@ -14,6 +14,8 @@ import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
 
 export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
 /** The Downloader app's short code for the download link (changeable in the panel's settings). */
+// The first panel (its Cloudflare account is not reachable any more): where «نقل البيانات» reads from.
+export const OLD_PANEL = "https://raja-tv.ctcnvzw6kj.workers.dev";
 export const DOWNLOADER_CODE = "1150841";
 
 const SESSION_DAYS = 30;
@@ -636,6 +638,7 @@ export class PanelApp {
       return json({ ok: true, reached: info.auth !== null, valid: info.auth, customer: fresh });
     }
     if (route === "import" && method === "POST") return this.importLines(await this.body(request));
+    if (route === "copy-from" && method === "POST") return await this.copyFrom(await this.body(request));
     if (route === "requests" && method === "GET") return json({ ok: true, ...this.requestGroups() });
     if (route === "poster" && method === "GET") return await this.poster(new URL(request.url).searchParams.get("u"));
     if (route === "requests/status" && method === "POST") return this.setRequests(await this.body(request));
@@ -1396,6 +1399,101 @@ export class PanelApp {
   }
 
   /** Many customers at once: one per line, a full link or "user pass [name]" (with a chosen server). */
+/**
+   * Moves a panel: signs in to the old panel with its admin password (typed by the owner here, never kept),
+   * reads its servers, customers and their links, and adds what is missing here. Nothing here is removed or
+   * overwritten; running it twice adds nothing twice. Customers keep their usernames and passwords, so
+   * their TVs sign in on this panel without doing anything.
+   */
+  async copyFrom(b) {
+    let from;
+    try {
+      from = new URL(str(b.url, 300) || OLD_PANEL);
+    } catch {
+      return fail(400, "url", "رابط اللوحة القديمة غير صحيح.");
+    }
+    if (from.protocol !== "https:") return fail(400, "url", "رابط اللوحة القديمة لازم يبدأ بـ https://");
+    const base = from.origin;
+    const pw = str(b.password, 200);
+    if (!pw) return fail(400, "password", "اكتب كلمة سر أدمن اللوحة القديمة.");
+    let login;
+    try {
+      login = await this.http(base + "/admin/api/login", {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: pw }),
+      });
+    } catch {
+      return fail(502, "unreachable", "ما قدرنا نوصل للوحة القديمة.");
+    }
+    if (login.status === 401) return fail(401, "wrong", "كلمة سر اللوحة القديمة غير صحيحة.");
+    if (login.status === 429) return fail(429, "too_many", "اللوحة القديمة قفلت المحاولات 10 دقائق. جرّب بعدها.");
+    const cookie = (login.headers.get("set-cookie") || "").split(";")[0];
+    if (!login.ok || !cookie) return fail(502, "login", `اللوحة القديمة ما قبلت الدخول (HTTP ${login.status}).`);
+    let old;
+    try {
+      const r = await this.http(base + "/admin/api/data", { headers: { cookie } });
+      old = await r.json();
+      if (!r.ok || !old || !Array.isArray(old.customers) || !Array.isArray(old.servers)) throw new Error("bad");
+    } catch {
+      return fail(502, "data", "اللوحة القديمة ما أعطت بياناتها.");
+    } finally {
+      this.http(base + "/admin/api/logout", { method: "POST", headers: { cookie } }).catch(() => {});
+    }
+
+    const serverIds = new Map(); // old id -> id here
+    let newServers = 0;
+    for (const sv of old.servers) {
+      const url = normalizeServer(sv.url);
+      if (!url) continue;
+      let here = this.serverByUrl(url);
+      if (!here) {
+        here = this.createServer(url, str(sv.name, 80));
+        newServers++;
+      }
+      const wa = normPhone(sv.whatsapp);
+      if (wa && !here.whatsapp) this.db.all(`UPDATE servers SET whatsapp = ? WHERE id = ?`, wa, here.id);
+      serverIds.set(sv.id, here.id);
+    }
+
+    const customerIds = new Map(); // old id -> id here
+    let added = 0, kept = 0;
+    // Oldest first, so the list keeps its order.
+    for (const c of [...old.customers].sort((x, y) => x.id - y.id)) {
+      const sid = serverIds.get(c.server_id);
+      const username = str(c.username, 120), password = str(c.password, 120);
+      if (!sid || !username || !password) continue;
+      const have = this.db.one(`SELECT id FROM customers WHERE server_id = ? AND username = ?`, sid, username);
+      if (have) {
+        customerIds.set(c.id, have.id);
+        kept++;
+        continue;
+      }
+      const row = this.db.one(
+        `INSERT INTO customers(server_id, username, password, name, note, enabled, expires, created, last_login, logins,
+           server_exp, server_status, server_created, max_cons, active_cons, trial, checked_at)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+        sid, username, password, str(c.name, 120), str(c.note, 500), c.enabled ? 1 : 0, str(c.expires, 10),
+        c.created ?? Date.now(), c.last_login ?? null, +c.logins || 0, str(c.server_exp, 20), str(c.server_status, 40),
+        str(c.server_created, 20), c.max_cons ?? null, c.active_cons ?? null, c.trial ? 1 : 0, +c.checked_at || 0);
+      customerIds.set(c.id, row.id);
+      added++;
+    }
+    // A customer's second line (commentary), once both are here.
+    let links = 0;
+    for (const c of old.customers) {
+      if (!c.link_id) continue;
+      const a = customerIds.get(c.id), l = customerIds.get(c.link_id);
+      if (!a || !l) continue;
+      const cur = this.db.one(`SELECT link_id FROM customers WHERE id = ?`, a);
+      if (cur && !cur.link_id) {
+        this.db.all(`UPDATE customers SET link_id = ? WHERE id = ?`, l, a);
+        links++;
+      }
+    }
+    const code = str(old.downloader_code, 20);
+    if (code && /^\d{3,12}$/.test(code) && this.meta("downloader_code") == null) this.setMeta("downloader_code", code);
+    return json({ ok: true, from: base, servers: old.servers.length, newServers, customers: old.customers.length, added, kept, links });
+  }
+
   importLines(b) {
     const text = typeof b.text === "string" ? b.text.slice(0, 500000) : "";
     const fallback = b.server_id ? this.db.one(`SELECT * FROM servers WHERE id = ?`, Number(b.server_id)) : null;
