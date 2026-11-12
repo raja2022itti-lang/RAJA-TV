@@ -37,6 +37,8 @@ import com.raja.tv.ui.Ui
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Release builds: the player writes nothing to the TV's logs (its errors can name stream addresses).
+        if (!BuildConfig.DEBUG) quietPlayerLogs()
         Repo.init(this)
         Lang.init(Repo.store)
         Ui.init(Repo.store)
@@ -86,4 +88,10 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun quietPlayerLogs() {
+    androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
+    androidx.media3.common.util.Log.setLogStackTraces(false)
 }

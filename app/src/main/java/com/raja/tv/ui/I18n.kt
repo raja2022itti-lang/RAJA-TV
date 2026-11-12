@@ -278,6 +278,7 @@ enum class S(val ar: String, val en: String) {
     MixSoundEarlier("◀ الصوت أبكر", "◀ Sound earlier"),
     MixSoundLater("الصوت أتأخر ▶", "Sound later ▶"),
     Done("تم", "Done"),
+    SignInAgain("لحماية بياناتك، سجّل دخولك مرة ثانية.", "To keep your details safe, please sign in again."),
     RequestPick("اختر العمل من IMDb (يعبّي السنة والصورة):", "Pick it from IMDb (fills the year and picture):"),
     RequestPicked("✓ من IMDb: %s", "✓ From IMDb: %s"),
     RequestYear("سنة الإنتاج (اختياري)", "Year (optional)"),

@@ -87,7 +87,7 @@ object Panel {
     /** IMDb suggestions for [q] (through RAJA Panel). */
     suspend fun lookup(q: String): List<Found> = withContext(Dispatchers.IO) {
         val u = "$url/api/lookup?q=" + java.net.URLEncoder.encode(q.trim(), "UTF-8")
-        quick.newCall(Request.Builder().url(u).build()).execute().use { r ->
+        Repo.secureHttp.newCall(Request.Builder().url(u).build()).execute().use { r ->
             if (!r.isSuccessful) return@withContext emptyList()
             val list = JSONObject(r.body?.string().orEmpty()).optJSONArray("results") ?: return@withContext emptyList()
             (0 until list.length()).map { i ->
@@ -134,7 +134,8 @@ object Panel {
     private fun post(path: String, json: JSONObject): Pair<Int, JSONObject> {
         val body = json.put("app", "RAJA TV ${BuildConfig.VERSION_NAME}").toString().toRequestBody("application/json".toMediaType())
         val req = Request.Builder().url("$url$path").post(body).build()
-        Repo.http.newCall(req).execute().use { r ->
+        // Logins go to the panel over HTTPS only (see Repo.secureHttp).
+        Repo.secureHttp.newCall(req).execute().use { r ->
             val text = r.body?.string().orEmpty()
             val o = try {
                 JSONObject(text)

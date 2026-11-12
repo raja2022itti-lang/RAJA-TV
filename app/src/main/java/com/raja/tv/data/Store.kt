@@ -18,22 +18,31 @@ data class Resume(
     val showId: String? = null
 )
 
-/** What the app keeps on the TV: the account, favourites, where each film stopped, settings. */
+/**
+ * What the app keeps on the TV: the account, favourites, where each film stopped, settings.
+ * Accounts (passwords), the commentary line and watch links (they carry the login) are kept encrypted
+ * ([SecretStore]: AES-256-GCM, key in the Android Keystore); settings stay as they were.
+ */
 class Store(context: Context) {
     private val sp = context.applicationContext.getSharedPreferences("raja", Context.MODE_PRIVATE)
+    private val kv = PrefsKv(sp)
+
+    /** Seals the secrets, and the cached catalogue (every channel link carries the login). */
+    val box = SecureBox(kv, KeystoreWrap())
+    private val secrets = SecretStore(kv, box, SECRETS)
+
+    /** A saved account could not be opened (lost key, damaged data): the login screen asks to sign in again. */
+    val signInAgain: Boolean get() = secrets.signInAgain
+    fun clearSignInAgain() = secrets.clearSignInAgain()
 
     var account: Account?
-        get() = sp.getString("account", null)?.let { accountFrom(it) }
-        set(a) {
-            val e = sp.edit()
-            if (a == null) e.remove("account") else e.putString("account", accountJson(a).toString())
-            e.apply()
-        }
+        get() = secrets.get("account")?.let { accountFrom(it) }
+        set(a) = secrets.set("account", a?.let { accountJson(it).toString() })
 
     /** Every user signed in on this TV (newest first), to sign in again with one press. */
     var accounts: List<Account>
         get() {
-            val s = sp.getString("accounts", null) ?: return emptyList()
+            val s = secrets.get("accounts") ?: return emptyList()
             return try {
                 val a = JSONArray(s)
                 (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { accountFrom(it.toString()) } }
@@ -44,7 +53,7 @@ class Store(context: Context) {
         set(list) {
             val a = JSONArray()
             list.take(MAX_ACCOUNTS).forEach { a.put(accountJson(it)) }
-            sp.edit().putString("accounts", a.toString()).apply()
+            secrets.set("accounts", a.toString())
         }
 
     /** Keeps [a] at the top of the saved users (a panel user moved to another server stays one entry). */
@@ -58,12 +67,8 @@ class Store(context: Context) {
 
     /** The customer's second line from RAJA Panel (commentary from its channels), or null. */
     var mixLink: Account?
-        get() = sp.getString("mix_link", null)?.let { accountFrom(it) }
-        set(a) {
-            val e = sp.edit()
-            if (a == null) e.remove("mix_link") else e.putString("mix_link", accountJson(a).toString())
-            e.apply()
-        }
+        get() = secrets.get("mix_link")?.let { accountFrom(it) }
+        set(a) = secrets.set("mix_link", a?.let { accountJson(it).toString() })
 
     /** Whether this customer may play two streams at once (a linked line, or a line for two devices). */
     var mixAllowed: Boolean
@@ -130,7 +135,7 @@ class Store(context: Context) {
     /** Most recent first. */
     var resumes: List<Resume>
         get() {
-            val s = sp.getString("resume", null) ?: return emptyList()
+            val s = secrets.get("resume") ?: return emptyList()
             return try {
                 val a = JSONArray(s)
                 (0 until a.length()).mapNotNull { i ->
@@ -154,7 +159,7 @@ class Store(context: Context) {
                         .put("show", r.showId ?: "")
                 )
             }
-            sp.edit().putString("resume", a.toString()).apply()
+            secrets.set("resume", a.toString())
         }
 
     fun resumeOf(key: String): Resume? = resumes.firstOrNull { it.key == key }
@@ -170,6 +175,9 @@ class Store(context: Context) {
     companion object {
         private const val MAX_RESUMES = 40
         private const val MAX_ACCOUNTS = 20
+
+        /** The values that carry logins: kept sealed. */
+        val SECRETS = listOf("account", "accounts", "mix_link", "resume")
 
         /** The same user: by name for panel users (the panel picks the server), else by server and name. */
         fun sameUser(a: Account, b: Account): Boolean =

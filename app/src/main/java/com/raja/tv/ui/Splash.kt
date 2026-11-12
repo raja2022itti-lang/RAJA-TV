@@ -67,9 +67,9 @@ fun SplashScreen(onDone: (Play?) -> Unit) {
                 onDone(null)
             }
         } catch (e: PanelDenied) {
-            error = panelMessage(e.code, e.message)
+            error = panelMessage(e.code, com.raja.tv.data.Redact.of(e))
         } catch (e: Exception) {
-            error = S.LoadFailed.f(e.message ?: S.Error.t)
+            error = S.LoadFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

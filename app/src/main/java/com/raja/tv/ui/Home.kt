@@ -98,7 +98,7 @@ fun HomeScreen(state: HomeState) {
                 runCatching { Repo.refreshGuide(0) }
                 S.RefreshDone.t
             } catch (e: Exception) {
-                S.RefreshFailed.f(e.message ?: S.Error.t)
+                S.RefreshFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
             }
         }
     }
@@ -206,7 +206,7 @@ fun HomeScreen(state: HomeState) {
                                 note = try {
                                     if (Updater.install(context, v) == Updater.Result.NEEDS_PERMISSION) S.UpdateAllow.t else null
                                 } catch (e: Exception) {
-                                    S.UpdateFailed.f(e.message ?: S.Error.t)
+                                    S.UpdateFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
                                 }
                             }
                         }
@@ -645,7 +645,7 @@ fun SettingsScreen() {
                             Repo.refresh()
                             S.RefreshDone.t
                         } catch (e: Exception) {
-                            S.RefreshFailed.f(e.message ?: S.Error.t)
+                            S.RefreshFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
                         }
                     }
                 }
@@ -655,7 +655,7 @@ fun SettingsScreen() {
                             Repo.refreshGuide(0)
                             S.GuideDone.t
                         } catch (e: Exception) {
-                            S.GuideFailed.f(e.message ?: S.Error.t)
+                            S.GuideFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
                         }
                     }
                 }
@@ -692,7 +692,7 @@ fun SettingsScreen() {
                                 else -> null
                             }
                         } catch (e: Exception) {
-                            S.UpdateFailed.f(e.message ?: S.Error.t)
+                            S.UpdateFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
                         }
                     }
                 }

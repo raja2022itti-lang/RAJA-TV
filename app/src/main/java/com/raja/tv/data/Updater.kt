@@ -43,7 +43,7 @@ object Updater {
         if (checked && !force) return@withContext available.value
         checked = true
         val req = Request.Builder().url("${Panel.url}/api/version").build()
-        Repo.http.newCall(req).execute().use { r ->
+        Repo.secureHttp.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val o = JSONObject(r.body?.string().orEmpty())
             val notes = o.optJSONObject("notes")
@@ -84,7 +84,8 @@ object Updater {
 
     /** For the update file: a line that stops sending for 20 s is dropped and tried again. */
     private val client by lazy {
-        Repo.http.newBuilder().readTimeout(20, java.util.concurrent.TimeUnit.SECONDS).build()
+        // The APK only over HTTPS (it installs as the app).
+        Repo.secureHttp.newBuilder().readTimeout(20, java.util.concurrent.TimeUnit.SECONDS).build()
     }
 
     /**

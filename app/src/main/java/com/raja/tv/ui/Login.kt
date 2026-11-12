@@ -69,9 +69,9 @@ suspend fun signInWith(a: Account) {
 
 /** The reason a sign-in failed, in the viewer's language. */
 fun signInError(e: Exception): String = when (e) {
-    is PanelDenied -> panelMessage(e.code, e.message)
-    is PanelTemporary -> panelMessage(e.code, e.message)
-    else -> S.ErrSignIn.f(e.message ?: S.Error.t)
+    is PanelDenied -> panelMessage(e.code, com.raja.tv.data.Redact.of(e))
+    is PanelTemporary -> panelMessage(e.code, com.raja.tv.data.Redact.of(e))
+    else -> S.ErrSignIn.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
 }
 
 /**
@@ -136,6 +136,8 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
                 Text(S.AddUserTitle.t, style = txt(22, true, K.Accent))
             }
             Text(S.LoginHint.t, style = txt(16, color = K.Text2))
+            // A saved account could not be opened safely (lost key or damaged data): nothing of it is shown.
+            if (Repo.store.signInAgain) Text(S.SignInAgain.t, style = txt(15, true, K.Accent))
             Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
             PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
             ShowPasswordBox(showPass) { showPass = !showPass }

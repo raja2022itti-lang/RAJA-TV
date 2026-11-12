@@ -31,6 +31,21 @@ object Repo {
 
     const val USER_AGENT = "RAJA TV/1.0 (Linux; Android)"
 
+    /**
+     * For RAJA Panel and app updates (logins, the APK): HTTPS only, certificates checked by the system,
+     * and never sent on over plain HTTP by a redirect. The IPTV servers keep [http]: most only speak HTTP.
+     */
+    val secureHttp: OkHttpClient by lazy {
+        http.newBuilder()
+            .followSslRedirects(false)
+            // Every hop, redirects included, must be HTTPS.
+            .addNetworkInterceptor { chain ->
+                if (!chain.request().isHttps) throw IOException("Refused: not HTTPS")
+                chain.proceed(chain.request())
+            }
+            .build()
+    }
+
     /** Work that outlives a screen (refreshing in the background). */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -55,6 +70,41 @@ object Repo {
     }
 
     private val catalogFile get() = File(dir, "catalog.tsv")
+
+    /**
+     * The kept catalogue, sealed (every channel and film link carries the customer's login). A file written
+     * in clear by an earlier version is read, then written again sealed (checked before the clear one goes).
+     */
+    private fun readCatalogFile(): Catalog? {
+        val f = catalogFile.takeIf { it.exists() } ?: return null
+        val sealed = f.inputStream().use { i -> ByteArray(SecureBox.MAGIC.size).also { i.read(it) } }.contentEquals(SecureBox.MAGIC)
+        if (sealed) {
+            return store.box.openStream(f.inputStream().buffered(), "catalog").bufferedReader().use { Cache.readCatalog(it) }
+        }
+        val c = f.bufferedReader().use { Cache.readCatalog(it) } ?: return null
+        if (store.box.ready) runCatching { writeCatalogFile(c) }
+        return c
+    }
+
+    /** Written to a side file, read back whole, and only then put in place of the old one. */
+    private fun writeCatalogFile(c: Catalog) {
+        val tmp = File(dir, "catalog.tmp")
+        if (store.box.ready) {
+            store.box.sealStream(tmp.outputStream().buffered(), "catalog").bufferedWriter().use { Cache.writeCatalog(c, it) }
+            val back = store.box.openStream(tmp.inputStream().buffered(), "catalog").bufferedReader().use { Cache.readCatalog(it) }
+            if (back == null || back.channels.size != c.channels.size || back.movies.size != c.movies.size) {
+                tmp.delete()
+                throw IOException("Catalogue not kept")
+            }
+        } else {
+            // No working Keystore on this TV: kept as before rather than not at all.
+            tmp.bufferedWriter().use { Cache.writeCatalog(c, it) }
+        }
+        if (!tmp.renameTo(catalogFile)) {
+            catalogFile.delete()
+            tmp.renameTo(catalogFile)
+        }
+    }
     private val guideFile get() = File(dir, "guide.tsv")
 
     fun xtream(): Xtream? = store.account?.takeIf { it.isXtream }?.let { Xtream(http, it) }
@@ -74,8 +124,9 @@ object Repo {
     /** What was kept from the last run (instant). */
     suspend fun loadCached(): Boolean = withContext(Dispatchers.IO) {
         val c = try {
-            catalogFile.takeIf { it.exists() }?.bufferedReader()?.use { Cache.readCatalog(it) }
+            readCatalogFile()
         } catch (e: Exception) {
+            // Damaged, cut, or sealed with a lost key: loaded again from the server.
             null
         }
         if (c != null) catalog.value = c
@@ -110,9 +161,7 @@ object Repo {
             }
             catalog.value = c
             try {
-                val tmp = File(dir, "catalog.tmp")
-                tmp.bufferedWriter().use { Cache.writeCatalog(c, it) }
-                tmp.renameTo(catalogFile)
+                writeCatalogFile(c)
             } catch (e: Exception) {
                 // Not kept: loaded again next time.
             }
@@ -142,7 +191,7 @@ object Repo {
 
     /** The panel's guide (a few programmes per channel), for this subscription's channels, by [guideKey]. */
     private fun panelGuide(channels: List<Channel>, now: Long): Map<String, List<Programme>> {
-        val o = http.newCall(Request.Builder().url("${Panel.url}/api/guide").build()).execute().use { r ->
+        val o = secureHttp.newCall(Request.Builder().url("${Panel.url}/api/guide").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             org.json.JSONObject(r.body?.string().orEmpty())
         }
@@ -230,6 +279,7 @@ object Repo {
     }
 
     fun signIn(account: Account) {
+        store.clearSignInAgain()
         store.account = account
         store.rememberAccount(account)
         catalog.value = Catalog.EMPTY

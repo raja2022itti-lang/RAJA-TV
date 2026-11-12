@@ -98,7 +98,7 @@ fun RequestScreen(kind: String, title: String) {
                 mine = runCatching { Panel.requests() }.getOrNull() ?: mine
                 if (again) S.RequestAgain.t else S.RequestSent.t
             } catch (e: Exception) {
-                e.message ?: S.Error.t
+                com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t }
             }
             sending = false
         }
