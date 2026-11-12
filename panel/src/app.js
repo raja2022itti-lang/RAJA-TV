@@ -276,6 +276,10 @@ export class PanelApp {
       if (path === "/api/version") return await this.version(url);
       if (path === "/api/guide") return await this.guide();
       if (path === "/api/schedule") return await this.schedule();
+      // The app's «جدول المباريات» channel: the day's matches, ready to show (no login needed: public fixtures).
+      if (path === "/api/today") {
+        return json({ ok: true, ...(await this.matches(url.searchParams.get("day"))) }, 200, { "cache-control": "public, max-age=300" });
+      }
       if (path.startsWith("/admin/api/")) return await this.admin(request, path.slice("/admin/api/".length), method);
       return fail(404, "not_found", "Not found");
     } catch (e) {
@@ -725,6 +729,7 @@ export class PanelApp {
       const m = {
         id: x.id, league: x.l, league_ar: COMP_AR[x.l] || this.arName(f.leagues[x.l].n, "L|") || f.leagues[x.l].n,
         time: x.ko, home: { ...team(x.h), score: x.hs }, away: { ...team(x.a), score: x.as }, state: x.st, detail: x.d,
+        venue: x.v || "",
       };
       m.channels = channelsFor(m, guide);
       return m;

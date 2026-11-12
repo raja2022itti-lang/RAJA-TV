@@ -45,6 +45,18 @@ export const TEAM_AR = {
   // Germany
   "Bayern Munich": "بايرن ميونخ", "Borussia Dortmund": "بوروسيا دورتموند", "RB Leipzig": "لايبزيغ",
   "Bayer Leverkusen": "باير ليفركوزن", "Eintracht Frankfurt": "آينتراخت فرانكفورت", "VfB Stuttgart": "شتوتغارت",
+  // National teams
+  "Saudi Arabia": "السعودية", "United Arab Emirates": "الإمارات", "Qatar": "قطر", "Kuwait": "الكويت", "Oman": "عُمان",
+  "Bahrain": "البحرين", "Iraq": "العراق", "Jordan": "الأردن", "Egypt": "مصر", "Morocco": "المغرب", "Tunisia": "تونس",
+  "Algeria": "الجزائر", "Spain": "إسبانيا", "France": "فرنسا", "England": "إنجلترا", "Germany": "ألمانيا", "Italy": "إيطاليا",
+  "Portugal": "البرتغال", "Netherlands": "هولندا", "Belgium": "بلجيكا", "Croatia": "كرواتيا", "Czechia": "التشيك",
+  "Türkiye": "تركيا", "Turkey": "تركيا", "Brazil": "البرازيل", "Argentina": "الأرجنتين", "Japan": "اليابان",
+  "South Korea": "كوريا الجنوبية", "Senegal": "السنغال", "Ivory Coast": "كوت ديفوار", "Cameroon": "الكاميرون",
+  "Ghana": "غانا", "Nigeria": "نيجيريا", "Sudan": "السودان", "Libya": "ليبيا", "Palestine": "فلسطين", "Syria": "سوريا",
+  "Lebanon": "لبنان", "Yemen": "اليمن", "Uzbekistan": "أوزبكستان", "Russia": "روسيا", "India": "الهند",
+  "New Zealand": "نيوزيلندا", "Albania": "ألبانيا", "Finland": "فنلندا", "Armenia": "أرمينيا", "Cyprus": "قبرص",
+  "Montenegro": "الجبل الأسود", "Latvia": "لاتفيا", "San Marino": "سان مارينو", "Belarus": "بيلاروسيا", "Malta": "مالطا",
+  "Lithuania": "ليتوانيا", "Guinea": "غينيا", "Congo DR": "الكونغو الديمقراطية", "Somalia": "الصومال",
   // France
   "Paris Saint-Germain": "باريس سان جيرمان", "Marseille": "مارسيليا", "Lyon": "ليون", "AS Monaco": "موناكو", "Monaco": "موناكو",
   "Lille": "ليل", "Nice": "نيس",
@@ -167,7 +179,8 @@ export const COMP_AR = {
   "uefa.nations": "دوري الأمم الأوروبية", "uefa.euroq": "تصفيات كأس أمم أوروبا", "uefa.super_cup": "كأس السوبر الأوروبي",
   "afc.champions": "دوري أبطال آسيا للنخبة", "afc.cup": "دوري أبطال آسيا 2", "afc.asian.cup": "كأس آسيا", "afc.asian.cupq": "تصفيات كأس آسيا",
   "fifa.worldq.afc": "تصفيات كأس العالم - آسيا", "fifa.worldq.uefa": "تصفيات كأس العالم - أوروبا", "fifa.friendly": "مباريات دولية ودية",
-  "fifa.cwc": "كأس العالم للأندية", "fifa.world": "كأس العالم", "fifa.arab": "كأس العرب", "caf.champions": "دوري أبطال أفريقيا",
+  "fifa.cwc": "كأس العالم للأندية", "caf.nations_qual": "تصفيات كأس أمم أفريقيا", "concacaf.nations.league": "دوري أمم الكونكاكاف",
+  "afc.saff.championship": "بطولة جنوب آسيا", "uefa.euro_qual": "تصفيات كأس أمم أوروبا", "fifa.world": "كأس العالم", "fifa.arab": "كأس العرب", "caf.champions": "دوري أبطال أفريقيا",
   "caf.nations": "كأس أمم أفريقيا", "conmebol.libertadores": "كأس ليبرتادوريس", "conmebol.america": "كوبا أمريكا",
 };
 

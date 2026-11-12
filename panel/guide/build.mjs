@@ -15,6 +15,10 @@ export const EXCLUDE = [/^KSA\.sports\./i, /^Alkass\..*\.ae$/i];
 
 const WINDOW_MS = 10 * 3600 * 1000; // programmes starting within the next 10 hours
 const PER_CHANNEL = 5;
+// Sports channels: the whole day ahead, so the match schedule finds the channel of tonight's matches too.
+const SPORTS_WINDOW_MS = 24 * 3600 * 1000;
+const SPORTS_PER_CHANNEL = 18;
+export const SPORTS = /bein|ssc|ksa.?sport|ad.?sport|abu.?dhabi.?sport|dubai.?sport|alkass|al.?kass|sharjah.?sport|on.?time.?sport|starz.?play.?sport|thmanyah|ثمانية|رياضي|سبورت/i;
 
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 export function decode(s) {
@@ -68,7 +72,7 @@ export function parse(xml, now) {
     const ch = /channel="([^"]+)"/.exec(a)?.[1];
     const start = time(/start="([^"]+)"/.exec(a)?.[1]);
     const end = time(/stop="([^"]+)"/.exec(a)?.[1]) || start + 30 * 60000;
-    if (!ch || !start || end <= now || start > now + WINDOW_MS) continue;
+    if (!ch || !start || end <= now || start > now + SPORTS_WINDOW_MS) continue;
     const title = decode(/<title[^>]*>([^<]*)<\/title>/.exec(m[2])?.[1] ?? "").trim();
     if (!title) continue;
     if (!programmes.has(ch)) programmes.set(ch, []);
@@ -78,7 +82,7 @@ export function parse(xml, now) {
 }
 
 /** All sources -> the file the app reads: { at, keys: { key: n }, p: [ [[start, end, title], ...], ... ], ids: [source id per list] }. */
-export function build(parsed) {
+export function build(parsed, now = Date.now()) {
   const keys = {};
   const lists = [];
   const ids = []; // the source channel of each list (to check a match)
@@ -88,7 +92,9 @@ export function build(parsed) {
     for (const [id, list] of programmes) {
       if (EXCLUDE.some((r) => r.test(id))) continue;
       list.sort((x, y) => x[0] - y[0]);
-      const n = lists.push(list.slice(0, PER_CHANNEL)) - 1;
+      const sports = [id, ...(channels.get(id) || [])].some((n) => SPORTS.test(n));
+      const keep = sports ? list.slice(0, SPORTS_PER_CHANNEL) : list.filter((x) => x[0] <= now + WINDOW_MS).slice(0, PER_CHANNEL);
+      const n = lists.push(keep) - 1;
       ids.push(id);
       names.push(((channels.get(id) || [])[0] || id).trim());
       const isAr = /(_ar\b|_ar\.|^ar:|[؀-ۿ])/i.test(id) || (channels.get(id) || []).some((d) => /[؀-ۿ]/.test(d));
@@ -121,7 +127,7 @@ async function main() {
       console.log(`::warning::${url}: ${e.message}`);
     }
   }
-  const guide = build(parsed);
+  const guide = build(parsed, now);
   if (!Object.keys(guide.keys).length) throw new Error("Empty guide");
   fs.writeFileSync(out, JSON.stringify(guide));
   console.log(`::notice::Guide: ${Object.keys(guide.keys).length} names, ${guide.p.length} channels, ${fs.statSync(out).size} bytes`);
