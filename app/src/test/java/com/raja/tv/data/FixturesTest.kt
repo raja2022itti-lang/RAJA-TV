@@ -47,3 +47,38 @@ class FixturesTest {
         assertTrue(Panel.parseFixtures(JSONObject("""{"m":[null, 3, {"id":"z"}]}"""), noon).isEmpty())
     }
 }
+
+/** Channels found in the app's own guide: both teams named, near kick-off; replays later in the night left out. */
+class GuideChannelsTest {
+    private val ko = 1_794_512_700_000L // Italy v France, 22:45 Riyadh
+    private fun side(n: String, en: String, a: String) = Panel.Side(n, a, "", "", en)
+    private val f = Panel.Fixture("1", "دوري الأمم", ko, side("إيطاليا", "Italy", "ITA"), side("فرنسا", "France", "FRA"), "pre", "", "San Siro", emptyList())
+    private fun p(key: String, start: Long, title: String) = Programme(key, start, start + 7_200_000L, title, null)
+
+    @Test fun findsTheCustomersChannelsOnly() {
+        val guide = mapOf(
+            "bein1" to listOf(p("bein1", ko + 85 * 60_000L, "Italy vs France")),
+            "bein2" to listOf(p("bein2", ko - 30 * 60_000L, "إيطاليا × فرنسا")),
+            "replay" to listOf(p("replay", ko + 10 * 3_600_000L, "Italy vs France")),
+            "other" to listOf(p("other", ko, "England vs Croatia")),
+            "notmine" to listOf(p("notmine", ko, "Italy vs France")),
+        )
+        val names = mapOf("bein1" to "AR| beIN SPORTS 1 HD", "bein2" to "beIN SPORTS 2", "replay" to "beIN 9", "other" to "beIN 3")
+        val got = Panel.channelsFromGuide(f, guide, { names[it] })
+        assertEquals(setOf("AR| beIN SPORTS 1 HD", "beIN SPORTS 2"), got.toSet())
+    }
+
+    @Test fun oneTeamNamedIsNotEnough() {
+        val guide = mapOf("k" to listOf(p("k", ko, "Italy: the road to 2026")))
+        assertTrue(Panel.channelsFromGuide(f, guide, { "x" }).isEmpty())
+    }
+}
+
+class GuideAliasTest {
+    @Test fun frenchNameInTheGuide() {
+        val ko = 1_794_510_000_000L
+        val f = Panel.Fixture("2", "", ko, Panel.Side("ساحل العاج", "CIV", "", "", "Ivory Coast"), Panel.Side("غامبيا", "GAM", "", "", "Gambia"), "pre", "", "", emptyList())
+        val guide = mapOf("b5" to listOf(Programme("b5", ko + 110 * 60_000L, ko + 4 * 3_600_000L, "Côte d'Ivoire vs Gambia", null)))
+        assertEquals(listOf("beIN 5"), Panel.channelsFromGuide(f, guide, { "beIN 5" }))
+    }
+}

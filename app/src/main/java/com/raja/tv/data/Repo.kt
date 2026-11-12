@@ -234,7 +234,7 @@ object Repo {
     }
 
     /** Where a channel's programmes are kept: its guide id, or its name when it has none. */
-    private fun guideKey(ch: Channel): String = ch.epgId?.lowercase()?.takeIf { it.isNotBlank() } ?: "n:" + GuideKey.of(ch.name)
+    fun guideKey(ch: Channel): String = ch.epgId?.lowercase()?.takeIf { it.isNotBlank() } ?: "n:" + GuideKey.of(ch.name)
 
     fun programmes(channel: Channel): List<Programme>? = guide.value[guideKey(channel)]
 

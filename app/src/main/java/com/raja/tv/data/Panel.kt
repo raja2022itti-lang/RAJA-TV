@@ -82,7 +82,7 @@ object Panel {
     }
 
     /** One match of the day for the «جدول المباريات» channel. Empty texts: not known (shown as «غير متوفر»). */
-    class Fixture(
+    data class Fixture(
         val id: String, val competition: String, val time: Long,
         val home: Side, val away: Side,
         /** "pre", "in" or "post". */
@@ -90,7 +90,46 @@ object Panel {
     )
 
     /** A team: Arabic name (or as the source gives it), short code and colour for its badge, score once played. */
-    class Side(val name: String, val code: String, val color: String, val score: String)
+    class Side(val name: String, val code: String, val color: String, val score: String, val en: String = "")
+
+    private val SKIP = setOf("club", "united", "city", "real", "sporting", "athletic", "atletico", "fc", "cf", "ac", "as", "sc",
+        "afc", "saudi", "the", "and", "de", "al", "ال", "نادي", "يونايتد", "سيتي", "ريال")
+
+    /** Lowercase, no accents, one spelling of the Arabic letters (as plain() in the panel). */
+    private fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKD)
+        .replace(Regex("[\\u0300-\\u036f]"), "").lowercase()
+        .replace(Regex("[\\u064B-\\u0670\\u065F\\u0640]"), "")
+        .replace(Regex("[أإآٱ]"), "ا").replace('ى', 'ي').replace('ة', 'ه')
+
+    /** Other names the TV guides use for teams the schedule names in English (as ALIASES in the panel). */
+    private val ALIASES = mapOf(
+        "ivory coast" to "cote d'ivoire", "congo dr" to "rd congo", "dr congo" to "rd congo", "turkiye" to "turkey",
+        "south korea" to "korea republic", "usa" to "united states", "czechia" to "czech republic",
+    )
+
+    private fun words(t: Side) = listOf(t.name, t.en, t.code, ALIASES[plain(t.en)].orEmpty()).flatMap { plain(it).split(Regex("[^\\p{L}\\p{N}]+")) }
+        .filter { it.length >= 3 && it !in SKIP }.toSet()
+
+    /**
+     * The customer's own channels showing [f], from the TV guide the app already has: a programme starting
+     * near kick-off whose title names both teams. [nameOf] gives the customer's channel for a guide key
+     * (null: not in the subscription, left out). Replays hours later do not count.
+     */
+    fun channelsFromGuide(f: Fixture, guide: Map<String, List<Programme>>, nameOf: (String) -> String?, max: Int = 3): List<String> {
+        val hw = words(f.home)
+        val aw = words(f.away)
+        if (hw.isEmpty() || aw.isEmpty()) return emptyList()
+        val out = LinkedHashSet<String>()
+        for ((key, list) in guide) {
+            val hit = list.any { p ->
+                p.start >= f.time - 75 * 60_000L && p.start <= f.time + 150 * 60_000L && plain(p.title).let { t ->
+                    hw.any { t.contains(it) } && aw.any { t.contains(it) }
+                }
+            }
+            if (hit) nameOf(key)?.let { out += it }
+        }
+        return out.sortedBy { if (it.contains("bein", true)) 0 else if (Regex("ssc|ksa|saudi|thmanyah|ثمانية", RegexOption.IGNORE_CASE).containsMatchIn(it)) 1 else 2 }.take(max)
+    }
 
     /**
      * The day's matches (Riyadh time) from RAJA Panel's schedule: every competition the source covers,
@@ -115,8 +154,10 @@ object Panel {
             val m = list.optJSONObject(i) ?: continue
             val ko = m.optLong("ko")
             if ((ko + riyadh) / 86_400_000L != day) continue
+            // Small clubs' friendlies fill the list without anyone watching them.
+            if (m.optString("c") == "club.friendly") continue
             fun side(s: JSONObject?, score: String) = Side(
-                s?.optString("n").orEmpty(), s?.optString("a").orEmpty(), s?.optString("c").orEmpty(), score
+                s?.optString("n").orEmpty(), s?.optString("a").orEmpty(), s?.optString("c").orEmpty(), score, s?.optString("en").orEmpty()
             )
             val ch = m.optJSONArray("ch")
             out += Fixture(

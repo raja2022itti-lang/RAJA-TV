@@ -110,10 +110,16 @@ export function plain(s) {
 const SKIP = new Set(["club", "united", "city", "real", "sporting", "athletic", "atletico", "fc", "cf", "ac", "as", "sc",
   "afc", "saudi", "the", "and", "de", "al", "ال", "نادي", "يونايتد", "سيتي", "ريال"]);
 
+/** Other names the TV guides use (French or local spellings) for teams the schedule names in English. */
+export const ALIASES = {
+  "ivory coast": "cote d'ivoire", "congo dr": "rd congo", "dr congo": "rd congo", "turkiye": "turkey",
+  "south korea": "korea republic", "usa": "united states", "czechia": "czech republic",
+};
+
 /** The words that name a team in a programme title (English and Arabic). */
 export function teamWords(t) {
   const words = new Set();
-  for (const name of [t.name, t.short, t.ar]) {
+  for (const name of [t.name, t.short, t.ar, ALIASES[plain(t.name)]]) {
     for (const w of plain(name).split(/[^\p{L}\p{N}]+/u)) {
       if (w.length >= 3 && !SKIP.has(w)) words.add(w);
     }
@@ -124,7 +130,10 @@ export function teamWords(t) {
 /** The display name of each guide channel ("beIN SPORTS 1"), from the guide file. */
 function channelName(guide, n) {
   const raw = (guide.names && guide.names[n]) || (guide.ids && guide.ids[n]) || "";
-  return raw.replace(/\.(qa|sa|ae|ar|us|uk|tr|eg|fr)$/i, "").replace(/[._]+/g, " ").replace(/\s+/g, " ").trim();
+  return raw.replace(/\.(qa|sa|ae|ar|us|uk|tr|eg|fr)$/i, "").replace(/[._]+/g, " ")
+    // Guide-source words that mean nothing to a viewer: "beIN_SPORTS1_DIGITAL_Mono_AR" -> "beIN SPORTS 1".
+    .replace(/\blogos-\s*/i, "").replace(/\b(digital|mono(-d-\d+)?)\b/gi, " ").replace(/\s(AR|EN)$/i, "")
+    .replace(/\bbein\s*sports?(\d+)/i, "beIN SPORTS $1").replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -138,7 +147,8 @@ export function channelsFor(m, guide, max = 2) {
   const out = [], seen = new Set();
   guide.p.forEach((list, n) => {
     const hit = (list || []).some(([start, end, title]) => {
-      if (!(start <= m.time + 45 * 60_000 && end >= m.time)) return false;
+      // Starting near kick-off (the guide's beIN times run up to two hours late); replays later at night left out.
+      if (!(start >= m.time - 75 * 60_000 && start <= m.time + 150 * 60_000 && end >= m.time)) return false;
       const t = plain(title);
       return hw.some((w) => t.includes(w)) && aw.some((w) => t.includes(w));
     });

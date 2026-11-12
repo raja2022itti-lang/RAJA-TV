@@ -34,10 +34,28 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.raja.tv.data.Panel
+import com.raja.tv.data.Repo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.TimeZone
+
+/**
+ * The channels from the customer's own list where the guide shows the match (their names, so they find them
+ * in the list); the panel's channels when none of theirs does.
+ */
+private suspend fun withOwnChannels(list: List<Panel.Fixture>): List<Panel.Fixture> = withContext(Dispatchers.Default) {
+    val guide = Repo.guide.value
+    if (guide.isEmpty()) return@withContext list
+    val names = HashMap<String, String>()
+    for (ch in Repo.catalog.value.channels) names.putIfAbsent(Repo.guideKey(ch), ch.name)
+    list.map { f ->
+        val mine = runCatching { Panel.channelsFromGuide(f, guide, { names[it] }) }.getOrDefault(emptyList())
+        if (mine.isEmpty()) f else f.copy(channels = mine)
+    }
+}
 
 private val RIYADH: TimeZone = TimeZone.getTimeZone("Asia/Riyadh")
 private fun riyadhDay(now: Long) = (now + 3 * 3600_000L) / 86_400_000L
@@ -58,7 +76,7 @@ fun MatchesScreen() {
         error = null
         while (true) {
             try {
-                list = Panel.fixtures()
+                list = withOwnChannels(Panel.fixtures())
                 error = null
             } catch (e: Exception) {
                 // An old list stays on screen; with none, the message and the retry button.
