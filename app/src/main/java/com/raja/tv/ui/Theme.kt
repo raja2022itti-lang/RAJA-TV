@@ -33,6 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -187,15 +189,50 @@ fun Poster(title: String, url: String?, note: String?, modifier: Modifier = Modi
     }
 }
 
+/**
+ * A channel's logo. When the server gives none (or it does not load), a tile with the channel's own short
+ * name ("beIN 1", "SSC 2") instead of an empty box.
+ */
 @Composable
-fun Logo(url: String?, size: Dp) {
-    Picture(
-        url,
+fun Logo(url: String?, size: Dp, name: String = "") {
+    var shown by remember(url) { mutableStateOf(false) }
+    Box(
         Modifier
             .size(size)
-            .clip(RoundedCornerShape(8.dp)),
-        crop = false
-    )
+            .clip(RoundedCornerShape(8.dp))
+            .background(K.Surface2),
+        contentAlignment = Alignment.Center
+    ) {
+        if (!shown && name.isNotBlank()) {
+            Text(
+                logoText(name),
+                style = txt((size.value * 0.26f).toInt().coerceAtLeast(8), true, K.Accent),
+                textAlign = TextAlign.Center, maxLines = 2,
+                lineHeight = (size.value * 0.30f).sp
+            )
+        }
+        if (!url.isNullOrBlank()) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                onSuccess = { shown = true },
+                onError = { shown = false },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+/** A channel's name cut down to fit a small tile: its words' starts and its number ("beIN SP 1 ULTRA 4K" → "beIN 1"). */
+fun logoText(name: String): String {
+    val clean = name.replace(Regex("^[A-Za-z]{2,3}\\s*[|:\\-]\\s*"), "")
+        .replace(Regex("\\b(ULTRA|UHD|FHD|HD|SD|4K|HEVC|H265|MULTI|AUDIO|LOW)\\b", RegexOption.IGNORE_CASE), " ").trim()
+    val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }
+    if (words.isEmpty()) return name.take(4)
+    val num = words.lastOrNull { it.all(Char::isDigit) }
+    val first = words.first().take(5)
+    return if (num != null && num != words.first()) "$first\n$num" else if (words.size > 1) "$first\n${words[1].take(5)}" else first
 }
 
 @Composable

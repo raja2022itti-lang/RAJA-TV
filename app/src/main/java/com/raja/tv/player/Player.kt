@@ -722,6 +722,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             } else Modifier.fillMaxSize()
         )
 
+        if (live && rememberStartCover(player)) Box(Modifier.fillMaxSize().background(Color.Black))
         if (live && com.raja.tv.ui.ScheduleChannel.isIt(channels.getOrNull(index))) {
             com.raja.tv.ui.ScheduleBroadcast(Modifier.fillMaxSize())
         }
@@ -908,7 +909,7 @@ private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifie
             .padding(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Logo(ch.logo, 72.dp)
+        Logo(ch.logo, 72.dp, ch.name)
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1054,7 +1055,7 @@ private fun ChannelList(channels: List<Channel>, current: Int, modifier: Modifie
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("${ch.num}", style = txt(14, color = K.Text3), modifier = Modifier.width(48.dp))
-                Logo(ch.logo, 40.dp)
+                Logo(ch.logo, 40.dp, ch.name)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(ch.name, style = txt(16, i == current), maxLines = 1, overflow = TextOverflow.Ellipsis)

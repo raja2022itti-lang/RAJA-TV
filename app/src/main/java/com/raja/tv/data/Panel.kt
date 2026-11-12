@@ -177,11 +177,31 @@ object Panel {
      * Arabic names, venues, and the channels found in the TV guide. Public data: no login sent.
      */
     suspend fun fixtures(now: Long = System.currentTimeMillis()): List<Fixture> = withContext(Dispatchers.IO) {
-        Repo.secureHttp.newCall(Request.Builder().url("$url/api/schedule").build()).execute().use { r ->
+        // Only the days around today (a small answer), and no longer than 20 seconds.
+        val quick = Repo.secureHttp.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
+        val list = quick.newCall(Request.Builder().url("$url/api/schedule?days=2").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-            parseFixtures(JSONObject(r.body?.string().orEmpty()), now)
+            val text = r.body?.string().orEmpty()
+            parseFixtures(JSONObject(text), now).also { if (it.isNotEmpty()) Repo.writePrivate(FIXTURES_FILE, text) }
         }
+        lastFixtures = list
+        lastFixturesAt = now
+        list
     }
+
+    private const val FIXTURES_FILE = "fixtures.json"
+
+    /** The day's matches as last loaded: shown at once while they are loaded again. */
+    @Volatile var lastFixtures: List<Fixture>? = null
+        private set
+    @Volatile var lastFixturesAt = 0L
+        private set
+
+    /** The matches kept from the last time (for when the panel does not answer), for the day of [now] only. */
+    fun keptFixtures(now: Long = System.currentTimeMillis()): List<Fixture>? = lastFixtures?.takeIf { sameRiyadhDay(lastFixturesAt, now) }
+        ?: runCatching { parseFixtures(JSONObject(Repo.readPrivate(FIXTURES_FILE) ?: return null), now) }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+    private fun sameRiyadhDay(a: Long, b: Long) = (a + 3 * 3600_000L) / 86_400_000L == (b + 3 * 3600_000L) / 86_400_000L
 
     /** The day of [now] in Riyadh, from the schedule's JSON (kept apart to be tested). */
     fun parseFixtures(o: JSONObject, now: Long): List<Fixture> {

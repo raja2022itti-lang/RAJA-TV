@@ -279,7 +279,7 @@ export class PanelApp {
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
       if (path === "/api/version") return await this.version(url);
       if (path === "/api/guide") return await this.guide();
-      if (path === "/api/schedule") return await this.schedule();
+      if (path === "/api/schedule") return await this.schedule(url.searchParams.get("days"));
       // The app's «جدول المباريات» channel: the day's matches, ready to show (no login needed: public fixtures).
       if (path === "/api/today") {
         return json({ ok: true, ...(await this.matches(url.searchParams.get("day"))) }, 200, { "cache-control": "public, max-age=300" });
@@ -818,6 +818,9 @@ export class PanelApp {
     let n = await this.learnArabic(comps, "L|");
     const teams = (f.m || []).flatMap((m) => [m.h.n, m.a.n]);
     for (let i = 0; i < 3; i++) n += await this.learnArabic(teams);
+    // Stadiums and cities of the next two days.
+    const soon = (f.m || []).filter((m) => m.ko > Date.now() - 6 * 3600_000 && m.ko < Date.now() + 48 * 3600_000);
+    n += await this.learnArabic(soon.flatMap((m) => [m.v, m.vc]), "V|");
     return n;
   }
 
@@ -825,15 +828,17 @@ export class PanelApp {
    * For the Mudarraj app: 30 days of matches with Arabic names, each competition's region (sa, gulf, eu,
    * world) and country, and the channel for matches in the next hours (from the TV guide). Open to any app.
    */
-  async schedule() {
+  /** The schedule; with [days], only the matches within that many days of now (the TV asks for 2: a small answer). */
+  async schedule(days) {
     const f = await this.scheduleFile();
     const cors = { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" };
     if (!f) return json({ ok: false, error: "schedule", message: "الجدول يتجهز، جرّب بعد شوي." }, 503, cors);
     // A few names learnt on the way when some are still missing (the alarm learns the rest).
-    await this.learnArabic((f.m || []).flatMap((m) => [m.h.n, m.a.n]));
-    // The stadiums and cities of the matches around today, in Arabic (asked once each, then kept).
+    // Names still missing are learnt behind the answer (the AI can take seconds: the TV must not wait for it);
+    // they are in the next answer. The half-hourly alarm learns the rest.
     const near = (x) => Math.abs(x.ko - Date.now()) < 36 * 3600_000;
-    await this.learnArabic((f.m || []).filter(near).flatMap((m) => [m.v, m.vc]), "V|");
+    this.learnArabic((f.m || []).filter(near).flatMap((m) => [m.h.n, m.a.n]))
+      .then(() => this.learnArabic((f.m || []).filter(near).flatMap((m) => [m.v, m.vc]), "V|")).catch(() => {});
     let guide = null;
     try {
       const r = await this.fetchGuide();
@@ -844,7 +849,8 @@ export class PanelApp {
     }));
     const now = Date.now();
     const team = (t) => ({ n: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n, en: t.n, a: t.a, c: t.c ? "#" + t.c : "", lg: t.lg || "" });
-    const m = (f.m || []).map((x) => {
+    const span = Math.min(40, Math.max(0, parseFloat(days) || 0)) * 86_400_000;
+    const m = (f.m || []).filter((x) => !span || Math.abs(x.ko - now) < span).map((x) => {
       const out = { id: x.id, c: x.l, ko: x.ko, h: team(x.h), a: team(x.a), st: x.st, d: x.d, hs: x.hs, as: x.as, v: x.v, r: x.r };
       // Arabic for the stadium and its city when learnt; the source's own spelling otherwise (never made up).
       if (x.v) out.va = this.arName(x.v, "V|");

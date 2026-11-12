@@ -325,6 +325,7 @@ enum class S(val ar: String, val en: String) {
     PaperChannel("القناة الناقلة", "Channel"),
     PaperVenue("الملعب", "Stadium"),
     PaperTime("موعد المباراة", "Kick-off"),
+    OpeningChannel("جاري فتح القناة…", "Opening the channel…"),
     TodayMatches("مباريات اليوم", "Today's matches"),
     ScheduleNext("باقي مباريات اليوم", "More matches today"),
     ScheduleRetrying("نعيد المحاولة تلقائيًا خلال ثواني…", "Trying again in a few seconds…"),

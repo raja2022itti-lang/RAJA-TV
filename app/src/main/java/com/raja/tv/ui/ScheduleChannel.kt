@@ -59,7 +59,9 @@ import coil.compose.AsyncImage
 import com.raja.tv.R
 import com.raja.tv.data.Channel
 import com.raja.tv.data.Panel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -106,6 +108,12 @@ class FixtureFeed {
 fun rememberFixtureFeed(): FixtureFeed {
     val feed = remember { FixtureFeed() }
     val now = rememberNow()
+    // What was loaded before, at once (no waiting when moving between the preview and the full screen).
+    LaunchedEffect(Unit) {
+        if (feed.list == null) withContext(Dispatchers.IO) { runCatching { Panel.keptFixtures() }.getOrNull() }?.let { kept ->
+            if (feed.list == null) feed.list = runCatching { withOwnChannels(kept) }.getOrDefault(kept)
+        }
+    }
     val day = (now + 3 * 3600_000L) / 86_400_000L
     LaunchedEffect(feed.attempt, day) {
         while (true) {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -258,7 +259,7 @@ private fun ChannelRow(ch: Channel, sub: String?, playing: Boolean, modifier: Mo
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("${ch.num}", style = txt(15, true, K.Text2), modifier = Modifier.width(52.dp))
-        Logo(ch.logo, 42.dp)
+        Logo(ch.logo, 42.dp, ch.name)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(ch.name, style = txt(16, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -293,7 +294,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
     }
     // Moving through the list: the preview follows once the selection rests (quick scrolling stays smooth).
     LaunchedEffect(state.liveIndex) {
-        delay(700)
+        delay(400)
         previewIndex = state.liveIndex.coerceIn(0, channels.lastIndex)
     }
     val ch = channels.getOrNull(previewIndex)
@@ -333,7 +334,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
             }
             if (ch != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Logo(ch.logo, 34.dp)
+                    Logo(ch.logo, 34.dp, ch.name)
                     Spacer(Modifier.width(10.dp))
                     Text("${ch.num}  ${ch.name}", style = txt(17, true), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Btn(S.FullScreen.t, primary = true) { fullScreen(previewIndex) }
@@ -454,15 +455,18 @@ private fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, m
             },
             modifier = Modifier.fillMaxSize()
         )
+        val cover = com.raja.tv.player.rememberStartCover(player)
+        if (cover) Box(Modifier.fillMaxSize().background(Color.Black))
         if (failed) {
             Text(S.PreviewFailed.t, style = txt(15, true), modifier = Modifier.align(Alignment.Center))
-        } else if (loading) {
-            CircularProgressIndicator(
-                color = K.Accent,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(40.dp)
-            )
+        } else if ((loading || cover) && ch != null && !isAppChannel(ch)) {
+            // Not a dead black box while the server opens the channel: its name, and that it is opening.
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                CircularProgressIndicator(color = K.Accent, modifier = Modifier.size(34.dp))
+                Spacer(Modifier.height(10.dp))
+                Text(ch.name, style = txt(15, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(S.OpeningChannel.t, style = txt(12, color = K.Text2))
+            }
         }
     }
 }

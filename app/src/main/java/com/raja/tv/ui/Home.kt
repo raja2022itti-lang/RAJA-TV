@@ -342,7 +342,7 @@ fun ChannelCard(ch: Channel, onClick: () -> Unit) {
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Logo(ch.logo, 90.dp)
+        Logo(ch.logo, 90.dp, ch.name)
         Spacer(Modifier.height(8.dp))
         Text(ch.name, style = txt(15, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
