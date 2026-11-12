@@ -114,7 +114,7 @@ private fun KeepFeedFresh() {
  * memory or an old Android gets the light version: no 3D turn, no moving light, plain fades).
  */
 @Composable
-private fun rememberLite(): Boolean {
+internal fun rememberLite(): Boolean {
     val context = LocalContext.current
     val weak = remember {
         val am = context.getSystemService(ActivityManager::class.java)

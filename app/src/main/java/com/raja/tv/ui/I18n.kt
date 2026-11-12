@@ -322,6 +322,8 @@ enum class S(val ar: String, val en: String) {
     AgoHours("قبل %d ساعة", "%d h ago"),
     AgoYesterday("أمس", "Yesterday"),
     AgoDays("قبل %d يوم", "%d days ago"),
+    TodayMatches("مباريات اليوم", "Today's matches"),
+    ScheduleNext("باقي مباريات اليوم", "More matches today"),
     ScheduleRetrying("نعيد المحاولة تلقائيًا خلال ثواني…", "Trying again in a few seconds…"),
     ReqNew("قيد الطلب", "Requested"),
     ReqSent("أُرسل للمزوّد", "Sent to the provider"),
