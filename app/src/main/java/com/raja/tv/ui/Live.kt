@@ -211,6 +211,8 @@ private fun BrowseChannels(state: HomeState, items: List<CatItem>, channels: Lis
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    // A channel of the app's own: today's matches (a screen, not a stream; never in the player's list).
+                    item(key = "schedule") { ScheduleRow { nav.go(Screen.Matches) } }
                     itemsIndexed(channels, key = { i, c -> "$i:${c.id}" }) { i, ch ->
                         val on = remember(guide, ch, now) { Guide.nowAndNext(Repo.programmes(ch), now).first }
                         ChannelRow(ch, on?.let { "${it.title}  ·  ${leftText(it.end, now)}" }, playing = false) {
@@ -220,6 +222,30 @@ private fun BrowseChannels(state: HomeState, items: List<CatItem>, channels: Lis
                     }
                 }
             }
+        }
+    }
+}
+
+/** «جدول المباريات» at the top of the channel list, in RAJA TV's yellow. */
+@Composable
+private fun ScheduleRow(onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .tvClick(RoundedCornerShape(12.dp), lift = false, onClick = onClick)
+            .background(K.Surface)
+            .border(1.dp, K.Accent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⚽", style = txt(18, true, K.Accent), modifier = Modifier.width(52.dp))
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(K.Accent), contentAlignment = Alignment.Center) {
+            Text("📅", style = txt(20))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(S.Schedule.t, style = txt(16, true, K.Accent), maxLines = 1)
+            Text(S.ScheduleRowSub.t, style = txt(13, color = K.Text2), maxLines = 1)
         }
     }
 }

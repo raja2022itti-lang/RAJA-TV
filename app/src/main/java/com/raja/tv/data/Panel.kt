@@ -81,6 +81,54 @@ object Panel {
         post("/api/heartbeat", body)
     }
 
+    /** One match of the day for the «جدول المباريات» channel. Empty texts: not known (shown as «غير متوفر»). */
+    class Fixture(
+        val id: String, val competition: String, val time: Long,
+        val home: Side, val away: Side,
+        /** "pre", "in" or "post". */
+        val state: String, val detail: String, val venue: String, val channels: List<String>,
+    )
+
+    /** A team: Arabic name (or as the source gives it), short code and colour for its badge, score once played. */
+    class Side(val name: String, val code: String, val color: String, val score: String)
+
+    /**
+     * The day's matches (Riyadh time) from RAJA Panel's schedule: every competition the source covers,
+     * Arabic names, venues, and the channels found in the TV guide. Public data: no login sent.
+     */
+    suspend fun fixtures(now: Long = System.currentTimeMillis()): List<Fixture> = withContext(Dispatchers.IO) {
+        Repo.secureHttp.newCall(Request.Builder().url("$url/api/schedule").build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            parseFixtures(JSONObject(r.body?.string().orEmpty()), now)
+        }
+    }
+
+    /** The day of [now] in Riyadh, from the schedule's JSON (kept apart to be tested). */
+    fun parseFixtures(o: JSONObject, now: Long): List<Fixture> {
+        val riyadh = 3 * 3600_000L
+        val day = (now + riyadh) / 86_400_000L
+        val comps = HashMap<String, String>()
+        o.optJSONArray("comps")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { comps[it.optString("id")] = it.optString("name") } }
+        val out = ArrayList<Fixture>()
+        val list = o.optJSONArray("m") ?: return out
+        for (i in 0 until list.length()) {
+            val m = list.optJSONObject(i) ?: continue
+            val ko = m.optLong("ko")
+            if ((ko + riyadh) / 86_400_000L != day) continue
+            fun side(s: JSONObject?, score: String) = Side(
+                s?.optString("n").orEmpty(), s?.optString("a").orEmpty(), s?.optString("c").orEmpty(), score
+            )
+            val ch = m.optJSONArray("ch")
+            out += Fixture(
+                m.optString("id"), comps[m.optString("c")] ?: "", ko,
+                side(m.optJSONObject("h"), m.optString("hs")), side(m.optJSONObject("a"), m.optString("as")),
+                m.optString("st"), m.optString("d"), m.optString("v"),
+                (0 until (ch?.length() ?: 0)).map { ch!!.optString(it) }.filter { it.isNotBlank() }
+            )
+        }
+        return out.sortedBy { it.time }
+    }
+
     /** A title from IMDb, suggested while the customer types. */
     class Found(val id: String, val title: String, val year: String, val kind: String, val poster: String)
 
