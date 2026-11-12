@@ -46,7 +46,7 @@ import java.util.TimeZone
  * The channels from the customer's own list where the guide shows the match (their names, so they find them
  * in the list); the panel's channels when none of theirs does.
  */
-private suspend fun withOwnChannels(list: List<Panel.Fixture>): List<Panel.Fixture> = withContext(Dispatchers.Default) {
+internal suspend fun withOwnChannels(list: List<Panel.Fixture>): List<Panel.Fixture> = withContext(Dispatchers.Default) {
     val guide = Repo.guide.value
     if (guide.isEmpty()) return@withContext list
     val names = HashMap<String, String>()
@@ -217,18 +217,18 @@ private fun TeamSide(t: Panel.Side, modifier: Modifier, start: Boolean) {
 }
 
 @Composable
-private fun Badge(t: Panel.Side) {
+internal fun Badge(t: Panel.Side, size: androidx.compose.ui.unit.Dp = 46.dp) {
     // The team's logo when it loads (kept by the image cache); its colour and short name until then or without one.
     var shown by remember(t.logo) { mutableStateOf(false) }
     val bg = if (shown) Color.White else colorOf(t.color) ?: K.Surface2
     val light = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) > 0.6f
     Box(
-        Modifier.size(46.dp).clip(CircleShape).background(bg),
+        Modifier.size(size).clip(CircleShape).background(bg),
         contentAlignment = Alignment.Center
     ) {
         if (!shown) Text(
             t.code.ifBlank { t.name.take(3) }.take(4).uppercase(),
-            style = txt(13, true, if (light) Color.Black else Color.White),
+            style = txt((size.value * 0.28f).toInt(), true, if (light) Color.Black else Color.White),
             maxLines = 1
         )
         if (t.logo.isNotBlank()) coil.compose.AsyncImage(
@@ -237,7 +237,7 @@ private fun Badge(t: Panel.Side) {
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             onSuccess = { shown = true },
             onError = { shown = false },
-            modifier = Modifier.size(34.dp)
+            modifier = Modifier.size(size * 0.74f)
         )
     }
 }

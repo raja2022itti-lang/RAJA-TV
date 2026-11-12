@@ -299,6 +299,7 @@ enum class S(val ar: String, val en: String) {
     ScheduleEnded("انتهت", "Full time"),
     ScheduleKsaTime("بتوقيت السعودية", "Saudi time"),
     NotAvailable("غير متوفر", "Not available"),
+    ScheduleRetrying("نعيد المحاولة تلقائيًا خلال ثواني…", "Trying again in a few seconds…"),
     ReqNew("قيد الطلب", "Requested"),
     ReqSent("أُرسل للمزوّد", "Sent to the provider"),
     ReqAvailable("متوفر ✓", "Available ✓"),

@@ -85,3 +85,13 @@ class GuideAliasTest {
         assertEquals(listOf("beIN 5"), Panel.channelsFromGuide(f, guide, { "beIN 5" }))
     }
 }
+
+class ScheduleChannelTest {
+    @Test fun showsInSportsCategoriesOnly() {
+        assertTrue(com.raja.tv.ui.ScheduleChannel.belongsIn("AR| beIN SPORTS"))
+        assertTrue(com.raja.tv.ui.ScheduleChannel.belongsIn("رياضة"))
+        assertTrue(com.raja.tv.ui.ScheduleChannel.belongsIn("SSC KSA"))
+        assertTrue(!com.raja.tv.ui.ScheduleChannel.belongsIn("أفلام"))
+        assertTrue(!com.raja.tv.ui.ScheduleChannel.belongsIn("Kids"))
+    }
+}
