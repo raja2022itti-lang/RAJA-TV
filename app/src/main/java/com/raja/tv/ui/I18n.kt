@@ -328,7 +328,6 @@ enum class S(val ar: String, val en: String) {
     PhoneHome("الرئيسية", "Home"),
     PhoneNewSub("أحدث ما انضاف لسيرفر اشتراكك", "The newest on your server"),
     NowLabel("الآن:", "Now:"),
-    NextLabel("التالي:", "Next:"),
     PhoneNoEpisodes("ما قدرنا نجيب الحلقات. جرّب بعد شوي.", "Couldn't load the episodes. Try again shortly."),
     PhoneSeason("الموسم %d", "Season %d"),
     PhoneEpisode("الحلقة %d", "Episode %d"),

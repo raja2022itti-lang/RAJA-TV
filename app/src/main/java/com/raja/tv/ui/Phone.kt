@@ -312,7 +312,7 @@ private fun PhoneChannels(state: HomeState) {
                     Text(ch.name, style = txt(15, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val (on, next) = remember(guide, ch, now) { Guide.nowAndNext(Repo.programmes(ch), now) }
                     if (on != null) Text(
-                        S.NowLabel.t + " " + on.title + (next?.let { "  ·  " + S.NextLabel.t + " " + it.title } ?: ""),
+                        S.NowLabel.t + " " + on.title + (next?.let { "  ·  " + S.NextLabel.f(it.title) } ?: ""),
                         style = txt(12, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
