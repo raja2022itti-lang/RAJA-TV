@@ -52,11 +52,14 @@ import java.util.TimeZone
  * «جدول المباريات» as a channel of the list: it plays like the others (preview, full screen, up/down), but its
  * picture is drawn by the app from today's schedule instead of a stream. Nothing reaches the video player.
  */
+/** The app's logo as a picture link, for the app's own channels in the lists, the guide bar and the player. */
+val APP_LOGO = "android.resource://com.raja.tv/${R.mipmap.ic_launcher}"
+
 object ScheduleChannel {
     const val ID = "*schedule"
     const val URL = "raja:schedule"
 
-    fun channel() = Channel(ID, S.Schedule.t, "${Panel.url}/icon.png", "*", URL, null, 0)
+    fun channel() = Channel(ID, S.Schedule.t, APP_LOGO, "*", URL, null, 0)
 
     fun isIt(ch: Channel?) = ch?.url == URL
 

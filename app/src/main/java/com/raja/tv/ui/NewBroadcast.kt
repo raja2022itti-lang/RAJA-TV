@@ -68,7 +68,7 @@ object NewChannel {
     const val ID = "*new"
     const val URL = "raja:new"
 
-    fun channel() = Channel(ID, S.NewArrivals.t, "${com.raja.tv.data.Panel.url}/icon.png", "*", URL, null, 0)
+    fun channel() = Channel(ID, S.NewArrivals.t, APP_LOGO, "*", URL, null, 0)
 
     fun isIt(ch: Channel?) = ch?.url == URL
 }

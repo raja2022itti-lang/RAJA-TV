@@ -143,7 +143,13 @@ fun CategoryColumn(
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppIcon(c.icon ?: R.drawable.ic_dot, if (on) K.OnAccent else K.Accent, if (c.icon != null) 20.dp else 10.dp)
+                if (c.id == HomeState.RAJA) {
+                    // The app's own channels: the app's logo in its colours.
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(R.mipmap.ic_launcher), null,
+                        Modifier.size(24.dp).clip(RoundedCornerShape(6.dp))
+                    )
+                } else AppIcon(c.icon ?: R.drawable.ic_dot, if (on) K.OnAccent else K.Accent, if (c.icon != null) 20.dp else 10.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
                     c.name,
