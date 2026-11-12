@@ -174,7 +174,8 @@ class Xtream(private val http: OkHttpClient, private val account: Account) {
                 if (id.isBlank()) continue
                 val info = ep.optJSONObject("info")
                 val season = ep.optString("season").toIntOrNull() ?: seasonKey
-                val number = ep.optString("episode_num").toIntOrNull() ?: (i + 1)
+                val given = ep.optString("episode_num").toIntOrNull()
+                val number = given ?: (i + 1)
                 out.add(
                     Episode(
                         id = id,
@@ -183,7 +184,9 @@ class Xtream(private val http: OkHttpClient, private val account: Account) {
                         number = number,
                         url = episodeUrl(id, ep.optString("container_extension")),
                         plot = info?.optString("plot")?.ifBlank { null },
-                        image = info?.optString("movie_image")?.ifBlank { null }
+                        image = info?.optString("movie_image")?.ifBlank { null },
+                        added = ep.optString("added").toLongOrNull() ?: 0L,
+                        numbered = given != null
                     )
                 )
             }

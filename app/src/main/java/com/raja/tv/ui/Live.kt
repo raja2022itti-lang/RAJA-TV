@@ -229,10 +229,8 @@ private fun BrowseChannels(state: HomeState, items: List<CatItem>, channels: Lis
                     itemsIndexed(channels, key = { i, c -> "$i:${c.id}" }) { i, ch ->
                         val on = remember(guide, ch, now) { Guide.nowAndNext(Repo.programmes(ch), now).first }
                         ChannelRow(ch, on?.let { "${it.title}  ·  ${leftText(it.end, now)}" }, playing = false) {
-                            if (NewChannel.isIt(ch)) nav.go(Screen.NewArrivals) else {
-                                state.liveIndex = i
-                                state.liveOpen = true
-                            }
+                            state.liveIndex = i
+                            state.liveOpen = true
                         }
                     }
                 }
@@ -300,18 +298,11 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
 
     fun fullScreen(i: Int) {
         state.liveIndex = i
-        val target = channels.getOrNull(i)
-        if (NewChannel.isIt(target)) {
-            nav.go(Screen.NewArrivals)
-            return
-        }
         if (i == previewIndex && ch != null) {
             handedOff.value = true
             LiveHandoff.give(player, ch.url)
         }
-        // «جديد الأفلام والمسلسلات» is a screen, not something to zap onto in full screen.
-        val playable = channels.filterNot { NewChannel.isIt(it) }
-        nav.go(Screen.Player(LivePlay(playable, playable.indexOf(target).coerceAtLeast(0))))
+        nav.go(Screen.Player(LivePlay(channels, i)))
     }
 
     Row(Modifier.fillMaxSize()) {
@@ -330,7 +321,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
                 PreviewVideo(player, ch, handed?.second, Modifier.fillMaxSize())
                 // The app's own channel: its picture is drawn here, the player stays stopped.
                 if (ScheduleChannel.isIt(ch)) ScheduleBroadcast(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
-                if (NewChannel.isIt(ch)) NewArrivalsPreview(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+                if (NewChannel.isIt(ch)) NewBroadcast(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
             }
             if (ch != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

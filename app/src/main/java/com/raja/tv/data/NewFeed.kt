@@ -1,0 +1,196 @@
+package com.raja.tv.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * What «جديد الأفلام والمسلسلات» shows: the newest titles of the customer's own server, newest first by the
+ * time the server added them. A film: its "added". A series: its newest episode by that episode's "added",
+ * with the season and number the server gives. Nothing is guessed: a title with no date is left out, an
+ * episode without its own number or date is shown as the series (with [Entry.season]/[Entry.episode] null).
+ *
+ * Xtream servers have no way to tell an app that something was added, so the lists are checked again every
+ * [POLL_MS] while the channel is on screen (films and series only, not the channels), and the show is built
+ * again when something changed, and in any case every [REBUILD_MS].
+ */
+object NewFeed {
+    const val POLL_MS = 15 * 60_000L
+    const val RETRY_MS = 60_000L
+    const val REBUILD_MS = 12 * 3_600_000L
+    private const val FILE = "newfeed.json"
+
+    data class Entry(
+        val key: String,
+        /** "movie", "episode" (a new episode of a series) or "show" (a series whose newest episode is not known). */
+        val kind: String,
+        val title: String,
+        val poster: String?,
+        /** The server's category it was put in; "" when the server does not say. */
+        val category: String,
+        val added: Long,
+        val season: Int? = null,
+        val episode: Int? = null,
+        val movieId: String? = null,
+        val showId: String? = null,
+    )
+
+    val entries = MutableStateFlow<List<Entry>>(emptyList())
+    /** Whether the server gives dates at all (an M3U list does not). */
+    val dated = MutableStateFlow(true)
+    val builtAt = MutableStateFlow(0L)
+    val checkedAt = MutableStateFlow(0L)
+    val error = MutableStateFlow<String?>(null)
+    /** Keys found by the last check (shown first, marked «وصل الآن»). */
+    val arrived = MutableStateFlow<Set<String>>(emptySet())
+    private val lock = Mutex()
+    private var account: String? = null
+    private val episodeCache = HashMap<String, Pair<Long, List<Episode>?>>()
+
+    /** Which subscription a show belongs to: a digest, so no username or link is written down. */
+    private fun accountKey(): String? = Repo.store.account?.let { a ->
+        java.security.MessageDigest.getInstance("SHA-256").digest((a.server + "|" + a.user + "|" + a.m3uUrl).toByteArray())
+            .take(12).joinToString("") { "%02x".format(it) }
+    }
+
+    /** Server dates are seconds (a few send milliseconds); before 2000 or in the future: not trusted. */
+    fun millis(v: Long, now: Long): Long {
+        val ms = if (v in 1..99_999_999_999L) v * 1000 else v
+        return if (ms < 946_684_800_000L || ms > now + 86_400_000L) 0L else ms
+    }
+
+    /**
+     * The show from the lists ([episodesOf] gives a series' episodes, null when they could not be had).
+     * Kept apart from the network to be tested.
+     */
+    fun assemble(
+        c: Catalog, hiddenMovieCats: Set<String>, hiddenShowCats: Set<String>, now: Long,
+        episodesOf: (Show) -> List<Episode>?, movies: Int = 30, series: Int = 15, total: Int = 40,
+    ): List<Entry> {
+        val movieCat = c.movieCats.associate { it.id to it.name }
+        val showCat = c.showCats.associate { it.id to it.name }
+        val seen = HashSet<String>()
+        val films = c.movies.asSequence()
+            .filter { it.categoryId !in hiddenMovieCats }
+            .map { it to millis(it.added, now) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .filter { seen.add("m:" + it.first.name.trim().lowercase()) }
+            .take(movies)
+            .map { (m, at) ->
+                Entry("m:${m.id}", "movie", m.name, m.poster, movieCat[m.categoryId].orEmpty(), at, movieId = m.id)
+            }.toList()
+        val shows = c.shows.asSequence()
+            .filter { it.categoryId !in hiddenShowCats }
+            .map { it to millis(it.added, now) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .filter { seen.add("s:" + it.first.name.trim().lowercase()) }
+            .take(series)
+            .map { (s, changed) ->
+                val cat = showCat[s.categoryId].orEmpty()
+                val newest = episodesOf(s)
+                    ?.map { it to millis(it.added, now) }
+                    ?.filter { it.second > 0 && it.first.numbered }
+                    ?.maxWithOrNull(compareBy({ it.second }, { it.first.season }, { it.first.number }))
+                if (newest != null) {
+                    val (e, at) = newest
+                    Entry("e:${s.id}:${e.id}", "episode", s.name, s.poster, cat, at, e.season, e.number, showId = s.id)
+                } else {
+                    Entry("s:${s.id}", "show", s.name, s.poster, cat, changed, showId = s.id)
+                }
+            }.toList()
+        return (films + shows).sortedByDescending { it.added }.take(total)
+    }
+
+    /** Builds the show for the current subscription (its episodes asked for the newest series only). */
+    suspend fun build() = lock.withLock {
+        withContext(Dispatchers.IO) {
+            val id = accountKey()
+            if (id != account) {
+                // Another subscription: nothing of the one before is shown.
+                account = id
+                episodeCache.clear()
+                entries.value = emptyList()
+                arrived.value = emptySet()
+            }
+            val c = Repo.catalog.value
+            val now = System.currentTimeMillis()
+            val x = Repo.xtream()
+            val hiddenS = Repo.hiddenCategoryIds(c.showCats)
+            // The newest series' episodes, a few at a time (each is one small request).
+            val wanted = c.shows.filter { it.categoryId !in hiddenS && millis(it.added, now) > 0 }
+                .sortedByDescending { it.added }.take(15)
+            val fetched = HashMap<String, List<Episode>?>()
+            coroutineScope {
+                wanted.chunked(4).forEach { group ->
+                    group.map { s ->
+                        async {
+                            val cached = episodeCache[s.id]
+                            s.id to if (cached != null && cached.first == s.added && cached.second != null) cached.second
+                            else if (x == null) c.m3uEpisodes[s.id]
+                            else runCatching { x.episodes(s.id) }.getOrNull().also { episodeCache[s.id] = s.added to it }
+                        }
+                    }.awaitAll().forEach { (k, v) -> fetched[k] = v }
+                }
+            }
+            val list = assemble(c, Repo.hiddenCategoryIds(c.movieCats), hiddenS, now, { fetched[it.id] })
+            dated.value = c.movies.any { it.added > 0 } || c.shows.any { it.added > 0 } || (c.movies.isEmpty() && c.shows.isEmpty())
+            val before = entries.value.map { it.key }.toSet()
+            if (before.isNotEmpty()) arrived.value = list.map { it.key }.filter { it !in before }.toSet()
+            entries.value = list
+            builtAt.value = now
+            save(list, now)
+        }
+    }
+
+    /**
+     * The light check: the films and series lists again; when something was added the show is built again
+     * at once (the screen changes without stopping). Returns how many new entries came.
+     */
+    suspend fun check(): Int {
+        val changed = Repo.refreshVod()
+        checkedAt.value = System.currentTimeMillis()
+        error.value = null
+        if (!changed && entries.value.isNotEmpty() && System.currentTimeMillis() - builtAt.value < REBUILD_MS) return 0
+        build()
+        return arrived.value.size
+    }
+
+    /** The last show built, kept for when the server cannot be reached (and the app was closed). */
+    fun load() {
+        if (entries.value.isNotEmpty()) return
+        val o = runCatching { JSONObject(Repo.readPrivate(FILE) ?: return) }.getOrNull() ?: return
+        val acc = accountKey()
+        if (o.optString("account") != acc) return
+        val a = o.optJSONArray("e") ?: return
+        entries.value = (0 until a.length()).mapNotNull { i ->
+            val e = a.optJSONObject(i) ?: return@mapNotNull null
+            Entry(
+                e.optString("k"), e.optString("t"), e.optString("n"), e.optString("p").ifBlank { null }, e.optString("c"),
+                e.optLong("a"), e.optInt("s", -1).takeIf { it >= 0 }, e.optInt("x", -1).takeIf { it >= 0 },
+                e.optString("m").ifBlank { null }, e.optString("h").ifBlank { null }
+            )
+        }
+        builtAt.value = o.optLong("at")
+        account = acc
+    }
+
+    private fun save(list: List<Entry>, at: Long) {
+        val a = JSONArray()
+        list.forEach { e ->
+            a.put(JSONObject().put("k", e.key).put("t", e.kind).put("n", e.title).put("p", e.poster.orEmpty())
+                .put("c", e.category).put("a", e.added).put("s", e.season ?: -1).put("x", e.episode ?: -1)
+                .put("m", e.movieId.orEmpty()).put("h", e.showId.orEmpty()))
+        }
+        val acc = accountKey()
+        Repo.writePrivate(FILE, JSONObject().put("account", acc).put("at", at).put("e", a).toString())
+    }
+}

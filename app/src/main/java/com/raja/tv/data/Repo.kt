@@ -170,6 +170,47 @@ object Repo {
         }
     }
 
+    /**
+     * Only the films and series again (the light check of «جديد الأفلام والمسلسلات»): true when something
+     * was added or changed. The channels are left as they are.
+     */
+    suspend fun refreshVod(): Boolean = withContext(Dispatchers.IO) {
+        val account = store.account ?: return@withContext false
+        val x = xtream() ?: return@withContext false
+        val mc = x.movieCategories()
+        val mv = x.movies()
+        val sc = x.showCategories()
+        val sh = x.shows()
+        // Another subscription chosen meanwhile: this answer is not for it.
+        if (store.account != account) return@withContext false
+        val old = catalog.value
+        fun sig(m: List<Movie>, s: List<Show>) = m.sumOf { it.added } + m.size * 7L + s.sumOf { it.added } + s.size * 13L
+        if (sig(mv, sh) == sig(old.movies, old.shows) && mv.size == old.movies.size && sh.size == old.shows.size) return@withContext false
+        val c = old.copy(movieCats = mc, movies = mv, showCats = sc, shows = sh)
+        catalog.value = c
+        runCatching { writeCatalogFile(c) }
+        true
+    }
+
+    /** A small file of the app's own, sealed like the catalogue (null: none or not readable). */
+    fun readPrivate(name: String): String? = runCatching {
+        val f = File(dir, name).takeIf { it.exists() } ?: return null
+        val t = f.readText()
+        if (t.startsWith("g1:")) store.box.open(t, name) else t
+    }.getOrNull()
+
+    fun writePrivate(name: String, text: String) {
+        runCatching {
+            val out = if (store.box.ready) store.box.seal(text, name) else text
+            val tmp = File(dir, "$name.tmp")
+            tmp.writeText(out)
+            if (!tmp.renameTo(File(dir, name))) {
+                File(dir, name).delete()
+                tmp.renameTo(File(dir, name))
+            }
+        }
+    }
+
     /** The guide again, when it is older than [maxAgeMs] (or always with 0). */
     suspend fun refreshGuide(maxAgeMs: Long = GUIDE_MAX_AGE) = withContext(Dispatchers.IO) {
         if (maxAgeMs > 0 && System.currentTimeMillis() - store.guideLoadedAt < maxAgeMs && guide.value.isNotEmpty()) return@withContext

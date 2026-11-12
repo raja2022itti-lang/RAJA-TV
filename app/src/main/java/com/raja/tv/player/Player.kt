@@ -365,7 +365,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (live) {
             val ch = channels[index]
             // The app's own schedule channel: nothing to play, its picture is drawn over the video.
-            if (com.raja.tv.ui.ScheduleChannel.isIt(ch)) {
+            if (com.raja.tv.ui.isAppChannel(ch)) {
                 adoptedUrl = null
                 player.stop()
                 player.clearMediaItems() // nothing comes back on play/pause
@@ -724,6 +724,9 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
 
         if (live && com.raja.tv.ui.ScheduleChannel.isIt(channels.getOrNull(index))) {
             com.raja.tv.ui.ScheduleBroadcast(Modifier.fillMaxSize())
+        }
+        if (live && com.raja.tv.ui.NewChannel.isIt(channels.getOrNull(index))) {
+            com.raja.tv.ui.NewBroadcast(Modifier.fillMaxSize())
         }
 
         if (loading && status == null) {

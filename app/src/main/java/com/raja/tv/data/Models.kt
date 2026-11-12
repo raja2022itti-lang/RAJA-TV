@@ -89,7 +89,11 @@ data class Episode(
     val number: Int,
     val url: String,
     val plot: String?,
-    val image: String?
+    val image: String?,
+    /** When the server added it (its "added", seconds); 0: not given. */
+    val added: Long = 0L,
+    /** The server gave the episode's number itself (not counted from its place in the list). */
+    val numbered: Boolean = true
 )
 
 /** More about a film (Xtream only). */
