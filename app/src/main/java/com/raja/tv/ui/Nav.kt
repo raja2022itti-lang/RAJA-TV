@@ -70,6 +70,8 @@ class HomeState {
 
     companion object {
         const val ALL = "*all"
+        /** The app's own channels: «جدول المباريات» and «جديد الأفلام والمسلسلات». */
+        const val RAJA = "*raja"
         const val FAVORITES = "*fav"
         const val RECENT = "*new"
         const val RESUME = "*resume"

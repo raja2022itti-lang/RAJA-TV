@@ -69,6 +69,7 @@ import java.util.Locale
 
 /** The channels of a category (or the favourites / all), without the hidden ones. */
 fun channelsOf(catalog: Catalog, cat: String, favorites: Set<String>): List<Channel> {
+    if (cat == HomeState.RAJA) return listOf(ScheduleChannel.channel(), NewChannel.channel())
     val hidden = Repo.hiddenCategoryIds(catalog.liveCats)
     val list = when (cat) {
         HomeState.FAVORITES -> catalog.channels.filter { "live:${it.id}" in favorites }
@@ -167,6 +168,7 @@ fun ChannelsScreen(state: HomeState) {
     val items = remember(cats, Lang.code) {
         catItems(
             listOf(
+                CatItem(HomeState.RAJA, "RAJA TV", R.drawable.ic_tv),
                 CatItem(HomeState.FAVORITES, S.Favorites.t, R.drawable.ic_star),
                 CatItem(HomeState.ALL, S.AllChannels.t, R.drawable.ic_grid),
                 CatItem(HomeState.SEARCH, S.Search.t, R.drawable.ic_search)
