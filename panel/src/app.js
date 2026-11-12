@@ -780,7 +780,8 @@ export class PanelApp {
     const missing = [...new Set(names.filter((n) => n && !this.arName(n, kind)))].slice(0, 80);
     if (!missing.length || !this.env.AI) return 0;
     try {
-      const what = kind ? "football competition names (leagues and cups)" : "football club and national team names";
+      const what = kind === "V|" ? "football stadium names and city names (write proper names in Arabic letters as Arab sports media do)"
+        : kind ? "football competition names (leagues and cups)" : "football club and national team names";
       const r = await Promise.race([
         this.env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
           max_tokens: 1800,
@@ -830,6 +831,9 @@ export class PanelApp {
     if (!f) return json({ ok: false, error: "schedule", message: "الجدول يتجهز، جرّب بعد شوي." }, 503, cors);
     // A few names learnt on the way when some are still missing (the alarm learns the rest).
     await this.learnArabic((f.m || []).flatMap((m) => [m.h.n, m.a.n]));
+    // The stadiums and cities of the matches around today, in Arabic (asked once each, then kept).
+    const near = (x) => Math.abs(x.ko - Date.now()) < 36 * 3600_000;
+    await this.learnArabic((f.m || []).filter(near).flatMap((m) => [m.v, m.vc]), "V|");
     let guide = null;
     try {
       const r = await this.fetchGuide();
@@ -842,6 +846,9 @@ export class PanelApp {
     const team = (t) => ({ n: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n, en: t.n, a: t.a, c: t.c ? "#" + t.c : "", lg: t.lg || "" });
     const m = (f.m || []).map((x) => {
       const out = { id: x.id, c: x.l, ko: x.ko, h: team(x.h), a: team(x.a), st: x.st, d: x.d, hs: x.hs, as: x.as, v: x.v, r: x.r };
+      // Arabic for the stadium and its city when learnt; the source's own spelling otherwise (never made up).
+      if (x.v) out.va = this.arName(x.v, "V|");
+      if (x.vc) { out.vc = x.vc; out.ca = this.arName(x.vc, "V|"); }
       // The guide covers the next hours only.
       if (guide && x.ko > now - 3 * 3600_000 && x.ko < now + 12 * 3600_000) {
         out.ch = channelsFor({ time: x.ko, home: { name: x.h.n, short: x.h.s, ar: out.h.n }, away: { name: x.a.n, short: x.a.s, ar: out.a.n } }, guide);

@@ -95,3 +95,32 @@ class ScheduleChannelTest {
         assertTrue(!com.raja.tv.ui.ScheduleChannel.belongsIn("Kids"))
     }
 }
+
+
+class ArabicNamesTest {
+    @Test fun wellKnownChannelsInArabicOthersUntouched() {
+        assertEquals("بي إن سبورتس 1", Panel.channelArabic("AR| beIN SPORTS 1 HD"))
+        assertEquals("بي إن سبورتس ماكس 5", Panel.channelArabic("beIN SPORTS MAX 5"))
+        assertEquals("بي إن سبورتس الإنجليزية 2", Panel.channelArabic("beIN SPORTS 2 ENGLISH"))
+        assertEquals("بي إن سبورتس 3", Panel.channelArabic("BEIN SPORT 3 4K"))
+        assertEquals("إس إس سي 1", Panel.channelArabic("SSC 1 HD"))
+        assertEquals("ثمانية 2", Panel.channelArabic("Thmanyah 2"))
+        assertEquals("أبوظبي الرياضية 1", Panel.channelArabic("AD Sports 1"))
+        assertEquals("Sky Sports Main Event", Panel.channelArabic("Sky Sports Main Event"))
+    }
+
+    @Test fun stadiumInArabicWithItsCityWhenKnown() {
+        fun f(v: String, va: String, city: String) = Panel.Fixture("1", "", 0, Panel.Side("", "", "", ""), Panel.Side("", "", "", ""), "pre", "", v, emptyList(), va, city)
+        assertEquals("سان سيرو · ميلانو", Panel.venueLine(f("San Siro", "سان سيرو", "ميلانو")))
+        assertEquals("San Siro · Milano", Panel.venueLine(f("San Siro", "", "Milano")))
+        assertEquals("Wembley Stadium", Panel.venueLine(f("Wembley Stadium", "", "")))
+        assertEquals("", Panel.venueLine(f("", "", "London")))
+    }
+
+    @Test fun readsTheArabicStadiumAndCity() {
+        val o = JSONObject("""{"m":[{"id":"1","c":"x","ko":1794474000000,"h":{"n":"a"},"a":{"n":"b"},"v":"San Siro","va":"سان سيرو","vc":"Milano","ca":"ميلانو"}]}""")
+        val m = Panel.parseFixtures(o, 1_794_474_000_000L).single()
+        assertEquals("سان سيرو", m.venueAr)
+        assertEquals("ميلانو", m.city)
+    }
+}

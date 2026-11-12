@@ -23,7 +23,7 @@ test("competitions by region; women's and youth left out", () => {
 
 test("an ESPN event in the schedule's short form", () => {
   const e = eventOf({ id: 7, date: "2026-11-08T20:00Z", competitions: [{
-    venue: { fullName: "Riyadh Air Metropolitano" }, notes: [{ headline: "Matchday 12" }],
+    venue: { fullName: "Riyadh Air Metropolitano", address: { city: "Madrid" } }, notes: [{ headline: "Matchday 12" }],
     status: { type: { state: "in", shortDetail: "67'" } },
     competitors: [
       { homeAway: "home", score: "1", team: { id: "1068", displayName: "Atlético Madrid", shortDisplayName: "Atlético", abbreviation: "ATM", color: "cb3524", logo: "https://a.espncdn.com/i/teamlogos/soccer/500/1068.png" } },
@@ -31,7 +31,7 @@ test("an ESPN event in the schedule's short form", () => {
     ] }] }, "esp.1");
   assert.deepEqual(e, { id: "7", l: "esp.1", ko: Date.parse("2026-11-08T20:00Z"),
     h: { n: "Atlético Madrid", s: "Atlético", a: "ATM", c: "cb3524", i: "1068", lg: "https://a.espncdn.com/i/teamlogos/soccer/500/1068.png" }, a: { n: "Barcelona", s: "", a: "BAR", c: "", i: "", lg: "" },
-    st: "in", d: "67'", hs: "1", as: "2", v: "Riyadh Air Metropolitano", r: "Matchday 12" });
+    st: "in", d: "67'", hs: "1", as: "2", v: "Riyadh Air Metropolitano", vc: "Madrid", r: "Matchday 12" });
   assert.equal(eventOf({ id: 1, competitions: [{ competitors: [] }] }, "x"), null);
 });
 

@@ -104,6 +104,8 @@ export function eventOf(ev, code) {
     d: st.shortDetail || "",
     hs: h.score ?? "", as: a.score ?? "",
     v: (comp.venue && comp.venue.fullName) || "",
+    // The venue's city, when ESPN gives it.
+    vc: (comp.venue && comp.venue.address && comp.venue.address.city) || "",
     r: note,
   };
 }

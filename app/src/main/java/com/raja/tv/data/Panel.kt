@@ -87,7 +87,48 @@ object Panel {
         val home: Side, val away: Side,
         /** "pre", "in" or "post". */
         val state: String, val detail: String, val venue: String, val channels: List<String>,
+        /** The stadium in Arabic when the panel has learnt it ("" otherwise: [venue] is shown as the source spells it). */
+        val venueAr: String = "",
+        /** The stadium's city (Arabic when learnt, else as the source spells it; "" when the source gives none). */
+        val city: String = "",
     )
+
+    /** The stadium as shown: Arabic when known, with its city. "" when the source gives no stadium. */
+    fun venueLine(f: Fixture): String {
+        val v = f.venueAr.ifBlank { f.venue }
+        return if (v.isBlank()) "" else if (f.city.isBlank() || v.contains(f.city)) v else "$v · ${f.city}"
+    }
+
+    /**
+     * A sports channel's name in Arabic for the well-known families ("AR| beIN SPORTS 1 HD" → "بي إن سبورتس 1");
+     * any other name is left exactly as it is (nothing invented).
+     */
+    fun channelArabic(name: String): String {
+        val n = name.lowercase()
+        val num = Regex("(?:sports?|ssc|thmanyah|kass|max|xtra|premium)\\s*(\\d{1,2})\\b").find(n)?.groupValues?.get(1)
+            ?: Regex("\\b(\\d{1,2})\\b(?!\\s*k)").findAll(n).lastOrNull()?.groupValues?.get(1)
+        val tail = if (num != null) " $num" else ""
+        val base = when {
+            Regex("\\bbe\\s*in").containsMatchIn(n) -> "بي إن سبورتس" + when {
+                "max" in n -> " ماكس"
+                "xtra" in n || "extra" in n -> " إكسترا"
+                "premium" in n -> " بريميوم"
+                "english" in n || Regex("\\ben\\b").containsMatchIn(n) -> " الإنجليزية"
+                "french" in n || Regex("\\bfr\\b").containsMatchIn(n) -> " الفرنسية"
+                else -> ""
+            }
+            Regex("\\bssc\\b").containsMatchIn(n) -> "إس إس سي"
+            "ksa sport" in n || "saudi sport" in n -> "السعودية الرياضية"
+            "thmanyah" in n -> "ثمانية"
+            Regex("\\bad\\s*sport|abu\\s*dhabi\\s*sport").containsMatchIn(n) -> "أبوظبي الرياضية"
+            "dubai sport" in n -> "دبي الرياضية"
+            Regex("al\\s*kass|alkass").containsMatchIn(n) -> "الكأس"
+            Regex("\\bon\\s*sport").containsMatchIn(n) -> "أون سبورت"
+            "mbc action" in n -> return "إم بي سي أكشن"
+            else -> return name
+        }
+        return base + tail
+    }
 
     /** A team: Arabic name (or as the source gives it), short code and colour for its badge, score once played. */
     class Side(val name: String, val code: String, val color: String, val score: String, val en: String = "", val logo: String = "")
@@ -166,7 +207,8 @@ object Panel {
                 m.optString("id"), comps[m.optString("c")] ?: "", ko,
                 side(m.optJSONObject("h"), m.optString("hs")), side(m.optJSONObject("a"), m.optString("as")),
                 m.optString("st"), m.optString("d"), m.optString("v"),
-                (0 until (ch?.length() ?: 0)).map { ch!!.optString(it) }.filter { it.isNotBlank() }
+                (0 until (ch?.length() ?: 0)).map { ch!!.optString(it) }.filter { it.isNotBlank() },
+                m.optString("va"), m.optString("ca").ifBlank { m.optString("vc") }
             )
         }
         return out.sortedBy { it.time }

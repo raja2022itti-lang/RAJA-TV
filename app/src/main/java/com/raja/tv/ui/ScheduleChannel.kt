@@ -137,7 +137,8 @@ private sealed interface Part {
 
     data class One(val m: Panel.Fixture) : Part {
         override val key = "m:" + m.id
-        override val ms = 8_000L
+        // Long enough for the paper foot to build itself and be read.
+        override val ms = 13_000L
     }
 
     data class Board(val list: List<Panel.Fixture>, val n: Int) : Part {
@@ -335,7 +336,6 @@ private fun OneMatch(m: Panel.Fixture, lite: Boolean, d: (Float) -> Dp, t: (Floa
     val slam = enter(800, 550, lite)
     val names = enter(1250, 500, lite)
     val mid = enter(1400, 600, lite)
-    val bar = enter(1900, 700, lite)
     // The teams' names, large and outlined, running slowly behind.
     val run = rememberInfiniteTransition(label = "run")
     val drift by run.animateFloat(0f, if (lite) 0f else 1f, infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Restart), label = "drift")
@@ -397,13 +397,16 @@ private fun OneMatch(m: Panel.Fixture, lite: Boolean, d: (Float) -> Dp, t: (Floa
                 .padding(horizontal = d(30f), vertical = d(7f))
         )
         // The teams in gold hexagons, landing from the sides.
-        HexTeam(m.home, slam.value, names.value, fromRight = true, d, t, Modifier.align(Alignment.CenterEnd).padding(end = d(90f)))
-        HexTeam(m.away, slam.value, names.value, fromRight = false, d, t, Modifier.align(Alignment.CenterStart).padding(start = d(90f)))
+        val float = rememberInfiniteTransition(label = "float")
+        val bob by float.animateFloat(-1f, if (lite) -1f else 1f, infiniteRepeatable(tween(2_400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
+        if (!lite) PaperConfetti()
+        HexTeam(m.home, slam.value, names.value, fromRight = true, d, t, Modifier.align(Alignment.CenterEnd).padding(end = d(90f)).offset(y = d(-56f)), if (lite) 0f else bob)
+        HexTeam(m.away, slam.value, names.value, fromRight = false, d, t, Modifier.align(Alignment.CenterStart).padding(start = d(90f)).offset(y = d(-56f)), if (lite) 0f else -bob)
         // The middle: time, or score when it has started.
         Column(
             Modifier
                 .align(Alignment.Center)
-                .offset(y = d(-20f))
+                .offset(y = d(-86f))
                 .graphicsLayer { val s = 0.3f + 0.7f * mid.value; scaleX = s; scaleY = s; alpha = mid.value },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -414,43 +417,20 @@ private fun OneMatch(m: Panel.Fixture, lite: Boolean, d: (Float) -> Dp, t: (Floa
                     style = txt(t(20f), true, if (live) Color(0xFFFF6B6B) else K.Text2), maxLines = 1
                 )
             } else {
-                Text(clockFmt.format(Date(m.time)), style = txt(t(68f), true, K.Accent), maxLines = 1)
-                Text(S.ScheduleKsaTime.t, style = txt(t(18f), color = Color(0xFFDDDDDD)))
+                // The time is on its paper card below; here the two sides face each other.
+                Text("VS", style = txt(t(72f), true, K.Accent), maxLines = 1,
+                    modifier = Modifier.graphicsLayer { val s = 1f + 0.06f * (bob + 1f); scaleX = s; scaleY = s })
+                Text(S.ScheduleKsaTime.t + "  " + clockFmt.format(Date(m.time)), style = txt(t(17f), color = Color(0xFFDDDDDD)), maxLines = 1)
             }
         }
-        // The bar with the venue and the channel, opening from the middle.
-        Row(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = d(40f))
-                .width(w * 0.83f * bar.value)
-                .height(d(54f))
-                .background(Color(0xFF050506))
-                .border(d(3f), K.Accent),
-            horizontalArrangement = Arrangement.spacedBy(d(36f), Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (bar.value > 0.6f) {
-                Info("🏟️", m.venue, t)
-                Info("📺", m.channels.joinToString(" · "), t)
-            }
-        }
+        PaperFoot(m, lite, d, t)
     }
-}
-
-@Composable
-private fun Info(icon: String, value: String, t: (Float) -> Int) {
-    val known = value.isNotBlank()
-    Text(
-        "$icon  " + (if (known) value else S.NotAvailable.t),
-        style = txt(t(20f), true, if (known) K.Accent else K.Text3),
-        maxLines = 1, overflow = TextOverflow.Ellipsis
-    )
 }
 
 @Composable
 private fun HexTeam(
     s: Panel.Side, landed: Float, named: Float, fromRight: Boolean, d: (Float) -> Dp, t: (Float) -> Int, modifier: Modifier,
+    bob: Float = 0f,
 ) {
     Column(modifier.width(d(210f)), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
@@ -461,6 +441,9 @@ private fun HexTeam(
                     val k = 1.4f - 0.4f * landed
                     scaleX = k; scaleY = k
                     translationX = (1f - landed) * (if (fromRight) 300f else -300f)
+                    // Once landed it floats and tilts a little.
+                    translationY = bob * 10.dp.toPx() * landed
+                    rotationZ = bob * 4f * landed
                 }
                 .clip(Hexagon)
                 .background(K.Accent),
