@@ -81,7 +81,15 @@ fun channelsOf(catalog: Catalog, cat: String, favorites: Set<String>): List<Chan
         HomeState.FAVORITES -> "live:${ScheduleChannel.ID}" in favorites
         else -> ScheduleChannel.belongsIn(catalog.liveCats.firstOrNull { it.id == cat }?.name ?: "")
     }
-    return if (schedule && (list.isNotEmpty() || cat == HomeState.FAVORITES)) listOf(ScheduleChannel.channel()) + list else list
+    // «جديد الأفلام والمسلسلات» right after it, in the whole list (and the favourites when added there).
+    val fresh = when (cat) {
+        HomeState.ALL -> true
+        HomeState.FAVORITES -> "live:${NewChannel.ID}" in favorites
+        else -> false
+    }
+    if (list.isEmpty() && cat != HomeState.FAVORITES) return list
+    return (if (schedule) listOf(ScheduleChannel.channel()) else emptyList()) +
+        (if (fresh) listOf(NewChannel.channel()) else emptyList()) + list
 }
 
 /** One entry of a categories column: the app's own entries have an icon. */
@@ -221,8 +229,10 @@ private fun BrowseChannels(state: HomeState, items: List<CatItem>, channels: Lis
                     itemsIndexed(channels, key = { i, c -> "$i:${c.id}" }) { i, ch ->
                         val on = remember(guide, ch, now) { Guide.nowAndNext(Repo.programmes(ch), now).first }
                         ChannelRow(ch, on?.let { "${it.title}  ·  ${leftText(it.end, now)}" }, playing = false) {
-                            state.liveIndex = i
-                            state.liveOpen = true
+                            if (NewChannel.isIt(ch)) nav.go(Screen.NewArrivals) else {
+                                state.liveIndex = i
+                                state.liveOpen = true
+                            }
                         }
                     }
                 }
@@ -290,11 +300,18 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
 
     fun fullScreen(i: Int) {
         state.liveIndex = i
+        val target = channels.getOrNull(i)
+        if (NewChannel.isIt(target)) {
+            nav.go(Screen.NewArrivals)
+            return
+        }
         if (i == previewIndex && ch != null) {
             handedOff.value = true
             LiveHandoff.give(player, ch.url)
         }
-        nav.go(Screen.Player(LivePlay(channels, i)))
+        // «جديد الأفلام والمسلسلات» is a screen, not something to zap onto in full screen.
+        val playable = channels.filterNot { NewChannel.isIt(it) }
+        nav.go(Screen.Player(LivePlay(playable, playable.indexOf(target).coerceAtLeast(0))))
     }
 
     Row(Modifier.fillMaxSize()) {
@@ -313,6 +330,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
                 PreviewVideo(player, ch, handed?.second, Modifier.fillMaxSize())
                 // The app's own channel: its picture is drawn here, the player stays stopped.
                 if (ScheduleChannel.isIt(ch)) ScheduleBroadcast(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+                if (NewChannel.isIt(ch)) NewArrivalsPreview(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
             }
             if (ch != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -384,7 +402,7 @@ private fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, m
     LaunchedEffect(ch?.url) {
         failed = false
         errors = 0
-        if (ch == null || ScheduleChannel.isIt(ch)) {
+        if (ch == null || isAppChannel(ch)) {
             player.stop()
             player.clearMediaItems() // nothing comes back on play/pause
             loading = false

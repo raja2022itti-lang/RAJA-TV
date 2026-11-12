@@ -21,6 +21,7 @@ sealed interface Screen {
     data object Search : Screen
     data object AddUser : Screen
     data object Matches : Screen
+    data object NewArrivals : Screen
     data class Request(val kind: String, val title: String = "") : Screen
     data class MovieDetail(val movie: Movie) : Screen
     data class ShowDetail(val show: Show) : Screen
