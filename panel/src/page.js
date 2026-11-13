@@ -310,46 +310,99 @@ var A = { hour: -1, ads: [] };
 function rot(list, k){ if (!list.length) return list; k = k % list.length; return list.slice(k).concat(list.slice(0, k)); }
 function pick(list, hour){ return list[hour % list.length]; }
 function viewAds(main){
-  main.innerHTML = '<h2>دعاية</h2><div class="small muted">8 بوسترات إعلانية لحالة الواتساب من جديد سيرفراتك ومباريات اليوم. تتجدد كل ساعة بترتيب وعبارات وأعمال مختلفة.</div>' +
+  main.innerHTML = '<h2>دعاية</h2><div class="small muted">8 بوسترات إعلانية لـ RAJA TV لحالة الواتساب. كل ساعة 8 إعلانات جديدة بأفكار وتصاميم مختلفة.</div>' +
     '<div id="ares" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم البوسترات…</div></div>';
   makeAds();
+}
+// The advertising ideas: only RAJA TV itself (no titles, no matches). Each hour eight others, in another look.
+var PROMOS = [
+  ["اشترك الحين", "قنوات · أفلام · مسلسلات · مباريات", ["كل القنوات الرياضية بجودة عالية", "أحدث الأفلام والمسلسلات أول بأول", "جدول المباريات والقنوات الناقلة", "تطبيق للتلفزيون والجوال"], "راسلنا للاشتراك 📩"],
+  ["كل شي في تطبيق واحد", "RAJA TV", ["قنوات مباشرة", "مكتبة أفلام ضخمة", "مسلسلات عربية وأجنبية", "مباريات كل يوم"], "حمّله الحين 📲"],
+  ["شاهد في أي مكان", "تلفزيونك وجوالك بنفس الاشتراك", ["واجهة مخصصة للتلفزيون", "واجهة مخصصة للجوال", "كمّل من وين ما وقفت", "مفضلتك محفوظة"], "اشترك واستمتع 📺"],
+  ["لا تفوتك مباراة", "جدول المباريات داخل التطبيق", ["مواعيد المباريات بتوقيت السعودية", "القناة الناقلة لكل مباراة", "الملعب والبطولة", "يتحدث كل يوم لحاله"], "RAJA TV معك ⚽"],
+  ["الجديد يوصلك أول", "قناة «جديد الأفلام والمسلسلات»", ["كل ما ينزل فيلم جديد", "كل ما تنزل حلقة جديدة", "تشوفه أول بأول", "بدون ما تدوّر"], "شغّل القناة وتابع 🎬"],
+  ["فيلمك مو موجود؟", "اطلبه من داخل التطبيق", ["اكتب اسم الفيلم أو المسلسل", "نوصله للسيرفر", "يوصلك تنبيه أول ما ينضاف", "بالعربي وبكل سهولة"], "اطلب الحين 🎞️"],
+  ["سهرتك علينا", "أفلام · مسلسلات · رياضة", ["اختر من آلاف الأفلام", "مسلسلات رمضان وغيرها", "قنوات الأطفال والعائلة", "والمباريات بعد"], "اشترك الليلة 🍿"],
+  ["تحميل سهل", "ثبّت RAJA TV بخطوة وحدة", ["افتح تطبيق Downloader", "اكتب الكود", "ثبّت التطبيق", "سجّل دخولك واستمتع"], "@code"],
+  ["ليش RAJA TV؟", "لأنك تستاهل الأفضل", ["تطبيق سريع وخفيف", "تصميم عربي مريح", "دعم ومتابعة", "تحديثات مستمرة"], "جرّب وشوف بنفسك ✨"],
+  ["العائلة كلها", "اشتراك واحد يكفي الكل", ["كرتون وأطفال", "أفلام عربية وتركية", "مسلسلات خليجية", "رياضة للشباب"], "راسلنا الحين 👨‍👩‍👧"],
+  ["عشّاق الكورة", "كل الدوريات في مكان واحد", ["الدوري السعودي", "الدوريات الأوروبية", "البطولات القارية والمنتخبات", "مع جدول يومي للمباريات"], "اشترك قبل المباراة ⚽"],
+  ["جودة تفرق", "صورة واضحة على شاشتك", ["قنوات HD و4K", "تشغيل سريع", "إعدادات ألوان للشاشة", "صوت وترجمة تختارها"], "RAJA TV 🦅"]
+];
+function adPromo(P, logo, imgs, look, code){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000";
+  var title = P[0], sub = P[1], bullets = P[2], foot = P[3] === "@code" ? (code ? "كود Downloader: " + code : "راسلنا للاشتراك 📩") : P[3];
+  adBase(c, W, H);
+  c.direction = "rtl"; c.textBaseline = "alphabetic";
+  if (look === 0){
+    // As the subscribe poster: posters slanted behind, bullets with ticks.
+    c.save(); c.globalAlpha = 0.35; c.translate(W / 2, 1000); c.rotate(-0.18);
+    imgs.slice(0, 8).forEach(function(img, i){ if (img) c.drawImage(img, -1300 + i * 330, -240, 300, 450); });
+    c.restore();
+    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(7,7,8,.2)"); g.addColorStop(0.75, "rgba(7,7,8,.95)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    adHead(c, W, logo, title, sub);
+    c.textAlign = "center"; c.fillStyle = "#fff";
+    bullets.forEach(function(t, i){ fit(c, "✓  " + t, W - 160, 46, "700"); c.fillText("✓  " + t, W / 2, 1180 + i * 92); });
+  } else if (look === 1){
+    // A big word in outlined gold layers.
+    adHead(c, W, logo, "", "");
+    c.textAlign = "center";
+    fit(c, title, W - 100, 150, "900");
+    c.lineWidth = 4; c.strokeStyle = "rgba(255,208,0,.45)"; c.strokeText(title, W / 2 + 14, 774);
+    var tg = c.createLinearGradient(0, 640, 0, 780); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(1, "#B8860B"); c.fillStyle = tg; c.fillText(title, W / 2, 760);
+    c.fillStyle = "#fff"; fit(c, sub, W - 140, 52, "800"); c.fillText(sub, W / 2, 880);
+    bullets.forEach(function(t, i){
+      c.fillStyle = "rgba(255,208,0,.12)"; roundRect(120, c, 980 + i * 130, W - 240, 104, 52); c.fill();
+      c.fillStyle = "#fff"; fit(c, t, W - 320, 42, "700"); c.fillText(t, W / 2, 1047 + i * 130);
+    });
+  } else if (look === 2){
+    // Gold slanted band with the title, black below.
+    c.fillStyle = Y; c.beginPath(); c.moveTo(0, 260); c.lineTo(W, 120); c.lineTo(W, 720); c.lineTo(0, 860); c.closePath(); c.fill();
+    if (logo) c.drawImage(logo, 60, 60, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
+    c.textAlign = "right"; c.fillStyle = "#171300"; fit(c, title, W - 140, 120, "900"); c.fillText(title, W - 70, 480);
+    fit(c, sub, W - 140, 48, "800"); c.fillText(sub, W - 70, 580);
+    bullets.forEach(function(t, i){
+      var y = 1000 + i * 150;
+      c.fillStyle = Y; c.beginPath(); c.arc(W - 110, y - 16, 34, 0, Math.PI * 2); c.fill();
+      c.fillStyle = "#171300"; c.textAlign = "center"; c.font = "900 40px -apple-system, system-ui, sans-serif"; c.fillText(String(i + 1), W - 110, y);
+      c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, t, W - 260, 50, "800"); c.fillText(t, W - 180, y);
+    });
+  } else {
+    // Four gold-edged tiles.
+    adHead(c, W, logo, title, sub);
+    var icons = ["📺", "🎬", "⚽", "📱"];
+    bullets.forEach(function(t, i){
+      var x = 80 + (i % 2) * 470, y = 600 + Math.floor(i / 2) * 470, w = 450, h = 430;
+      c.fillStyle = "#121214"; roundRect(x, c, y, w, h, 36); c.fill();
+      c.lineWidth = 4; c.strokeStyle = "rgba(255,208,0,.6)"; roundRect(x, c, y, w, h, 36); c.stroke();
+      c.textAlign = "center"; c.font = "120px -apple-system, system-ui, sans-serif"; c.fillText(icons[i % 4], x + w / 2, y + 190);
+      c.fillStyle = "#fff"; var lines = wrap(c, t, w - 60, 44, "800"); c.fillStyle = "#fff";
+      lines.slice(0, 2).forEach(function(l, k){ c.fillText(l, x + w / 2, y + 290 + k * 56); });
+    });
+  }
+  adFoot(c, W, H, foot);
+  return cv;
 }
 function makeAds(){
   var box = document.getElementById("ares");
   var hour = Math.floor(Date.now() / 3600000);
   if (A.hour === hour && A.ads.length) return showAds(box);
-  Promise.all([
-    api("fresh").catch(function(){ return { servers: [] }; }),
-    api("matches?date=" + dayStr(0)).then(function(m){ return m.matches.filter(function(x){ return x.state !== "post"; }); }).catch(function(){ return []; })
-  ]).then(function(v){
-    var r = v[0], games = v[1], all = [];
-    r.servers.forEach(function(s){ s.items.forEach(function(x){ all.push({ x: x, s: s }); }); });
-    all.sort(function(a, b){ return b.x.at - a.x.at; });
-    var movies = rot(all.filter(function(o){ return o.x.k === "movie"; }), hour), eps = rot(all.filter(function(o){ return o.x.k === "series"; }), hour);
-    var heroes = rot(all.filter(function(o){ return o.x.b; }).concat(all.filter(function(o){ return !o.x.b; })), hour);
-    var big = rot(r.servers, hour)[0];
+  // Posters only as decoration behind one look (no names, no matches).
+  api("fresh").catch(function(){ return { servers: [] }; }).then(function(r){
+    var pics = [];
+    r.servers.forEach(function(s){ s.items.slice(0, 4).forEach(function(x){ if (x.p) pics.push(x.p); }); });
     var logo = new Image();
     logo.onload = logo.onerror = function(){
       var L = logo.complete && logo.naturalWidth ? logo : null;
-      function imgs(list){ return Promise.all(list.slice(0, 6).map(function(o){ return loadImg(o.x.p); })); }
-      function hero(o){ return loadImg(o.x.b || o.x.p).then(function(img){ return loadImg(o.x.p).then(function(p){ return { x: o.x, s: o.s, img: img, poster: p }; }); }); }
-      Promise.all([imgs(movies.length ? movies : all), imgs(eps.length ? eps : all), big ? Promise.all(big.items.slice(0, 6).map(function(x){ return loadImg(x.p); })) : Promise.resolve([]),
-        Promise.all(heroes.slice(0, 3).map(hero)), loadCrests(games.slice(0, 3))]).then(function(w){
-        var list = [];
+      Promise.all(rot(pics, hour).slice(0, 8).map(function(u){ return loadImg(u); })).then(function(imgs){
         try {
-          var films = movies.length ? movies : all, series = eps.length ? eps : all;
-          if (films.length) list.push(function(){ return adWall(w[0], L, pick(["جديد الأفلام", "أفلام وصلت الحين", "سهرتك الليلة"], hour), pick(["وصلت اليوم على RAJA TV", "أحدث ما نزل في السيرفرات", "اختر فيلمك واستمتع"], hour), pick(["شاهدها الحين 🎬", "جهّز الفشار 🍿", "متوفرة الآن ✨"], hour), films.slice(0, 6).map(function(o){ return o.x.n; })); });
-          if (series.length) list.push(function(){ return adWall(w[1], L, pick(["حلقات جديدة", "مسلسلاتك نزلت", "تابع أول بأول"], hour), pick(["نزلت حلقاتها الحين", "لا تفوتك الحلقة الجديدة", "كل يوم جديد"], hour), pick(["تابعها أول بأول 📺", "شاهد الحلقة الحين ▶", "على RAJA TV"], hour), series.slice(0, 6).map(function(o){ return o.x.se ? o.x.n + " · ح" + o.x.ep : o.x.n; })); });
-          w[3].forEach(function(h, k){ list.push(function(){ return drawFresh(h, L); }); });
-          if (games.length) list.push(function(){ return adMatches(games, L); });
-          if (games.length) list.push(function(){ return drawMatchPoster(games[hour % Math.min(games.length, 3)], L); });
-          if (big) list.push(function(){ return adWall(w[2], L, big.name, pick(["جديد السيرفر هذي الساعة", "أقوى الإضافات", "وصل للسيرفر الحين"], hour), "متوفر الآن على RAJA TV", big.items.slice(0, 6).map(function(x){ return x.n; })); });
-          list.push(function(){ return adSubscribe(w[0].concat(w[1]), L, S.data.downloader_code); });
-          // Eight, in an order of this hour; the prices always among them (first on Friday, with its offer).
-          var prices = function(){ return adPrices(L, S.data.prices || {}, isFriday()); };
-          var eight = rot(list, hour).slice(0, 7);
-          if (isFriday() && (S.data.prices || {}).offer) eight.unshift(prices); else eight.splice(hour % (eight.length + 1), 0, prices);
-          A.ads = eight.slice(0, 8).map(function(f){ return keep(f()); });
+          var P = S.data.prices || {}, code = S.data.downloader_code;
+          // Eight others each hour: the prices (on Friday its offer, first) and seven ideas, each in a look of its own.
+          var ideas = rot(PROMOS, (hour * 7) % PROMOS.length).slice(0, 7);
+          var list = ideas.map(function(p, i){ return function(){ return adPromo(p, L, imgs, (hour + i) % 4, code); }; });
+          var prices = function(){ return adPrices(L, P, isFriday()); };
+          if (isFriday() && P.offer) list.unshift(prices); else list.splice(hour % 8, 0, prices);
+          A.ads = list.slice(0, 8).map(function(f){ return keep(f()); });
           A.hour = hour;
         } catch (e) {
           if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم البوسترات: ' + esc(e.message || e) + '</div>';
