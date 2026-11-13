@@ -83,6 +83,9 @@ fun SplashScreen(onDone: (Play?) -> Unit) {
                 Text(e, style = txt(16, color = K.Text2))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Btn(S.Retry.t, primary = true) { attempt++ }
+                    if (com.raja.tv.data.Downloads.items.value.any { it.state == com.raja.tv.data.Downloads.State.DONE }) {
+                        Btn(S.MyDownloads.t) { nav.go(Screen.Downloads) }
+                    }
                     Btn(S.ChangeSubscription.t) {
                         Repo.signOut()
                         nav.reset(Screen.Login)

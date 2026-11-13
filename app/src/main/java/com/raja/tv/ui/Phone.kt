@@ -96,7 +96,7 @@ object Device {
     /** The phone is held upright on its own screens, and turns on its side for the video and the older screens. */
     fun orient(activity: Activity, screen: Screen) {
         if (!phone) return
-        val upright = screen is Screen.Home || screen is Screen.Splash || screen is Screen.MovieDetail || screen is Screen.ShowDetail
+        val upright = screen is Screen.Home || screen is Screen.Splash || screen is Screen.MovieDetail || screen is Screen.ShowDetail || screen is Screen.Downloads
         val want = if (upright) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         if (activity.requestedOrientation != want) activity.requestedOrientation = want
     }
@@ -219,6 +219,19 @@ private fun PhoneHome(state: HomeState) {
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OwnCard("⚽", S.Schedule.t, S.ScheduleRowSub.t, Modifier.weight(1f)) { nav.go(Screen.Player(LivePlay(own, 0))) }
                 OwnCard("🎬", S.NewArrivals.t, S.PhoneNewSub.t, Modifier.weight(1f)) { nav.go(Screen.Player(LivePlay(own, 1))) }
+            }
+        }
+        item {
+            Row(
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Surface)
+                    .tap { nav.go(Screen.Downloads) }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIcon(R.drawable.ic_download, K.Accent, 22.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(S.MyDownloads.t, style = txt(15, true), modifier = Modifier.weight(1f))
+                val dl by com.raja.tv.data.Downloads.items.collectAsState()
+                Text("${dl.count { it.state == com.raja.tv.data.Downloads.State.DONE }}", style = txt(14, true, K.Accent))
             }
         }
         if (favChannels.isNotEmpty()) {
@@ -464,7 +477,7 @@ fun PhoneMovieScreen(movie: Movie) {
     val info by produceState<MovieInfo?>(null, movie.id) { value = Repo.movieInfo(movie) }
     val key = "movie:${movie.id}"
     val resume = resumes.firstOrNull { it.key == key }
-    fun play() = nav.go(Screen.Player(VodPlay(listOf(VodItem(key, movie.name, movie.url, movie.poster)), 0)))
+    fun play() = nav.go(Screen.Player(VodPlay(listOf(VodItem(key, movie.name, playUrl(key, movie.url), movie.poster)), 0)))
     LazyColumn(Modifier.fillMaxSize().background(K.Bg).systemBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row {
@@ -486,6 +499,7 @@ fun PhoneMovieScreen(movie: Movie) {
             }
         }
         if (resume != null) item { BigButton(S.FromStart.t, false) { Repo.clearResume(key); play() } }
+        item { DownloadButton(com.raja.tv.data.Downloads.Item(key, movie.name, movie.poster, movie.url), Modifier.fillMaxWidth()) }
         info?.plot?.let { p -> item { Text(p, style = txt(14, color = K.Text2)) } }
         info?.cast?.let { c -> item { Text(c, style = txt(12, color = K.Text3), maxLines = 3, overflow = TextOverflow.Ellipsis) } }
     }
@@ -510,7 +524,7 @@ fun PhoneShowScreen(show: Show) {
     val inSeason = remember(episodes, current) { episodes.orEmpty().filter { it.season == current } }
     val key = "show:${show.id}"
     fun play(i: Int) {
-        val items = inSeason.map { e -> VodItem("ep:${e.id}", S.EpisodeTitle.f(show.name, e.season, e.number), e.url, e.image ?: show.poster, show.id) }
+        val items = inSeason.map { e -> VodItem("ep:${e.id}", S.EpisodeTitle.f(show.name, e.season, e.number), playUrl("ep:${e.id}", e.url), e.image ?: show.poster, show.id) }
         nav.go(Screen.Player(VodPlay(items, i)))
     }
     LazyColumn(Modifier.fillMaxSize().background(K.Bg).systemBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -535,6 +549,7 @@ fun PhoneShowScreen(show: Show) {
                         items(seasons, key = { it }) { s -> Chip(S.PhoneSeason.f(s), s == current) { season = s } }
                     }
                 }
+                item { BigButton(S.DlSeason.f(current), false) { com.raja.tv.data.Downloads.add(inSeason.map { e -> episodeDownload(show, e) }) } }
                 itemsIndexed(inSeason, key = { _, e -> e.id }) { i, e ->
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Surface).tap { play(i) }.padding(10.dp),
@@ -545,6 +560,7 @@ fun PhoneShowScreen(show: Show) {
                             Text(S.PhoneEpisode.f(e.number) + if (e.title.isNotBlank()) "  ·  ${e.title}" else "", style = txt(14, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             e.plot?.let { Text(it, style = txt(11, color = K.Text2), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                         }
+                        DownloadButton(episodeDownload(show, e), small = true)
                     }
                 }
             }

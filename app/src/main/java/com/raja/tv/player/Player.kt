@@ -163,7 +163,7 @@ internal fun buildPlayer(context: Context, live: Boolean, clean: Boolean = false
         .setPrioritizeTimeOverSizeThresholds(true)
         .build()
     // A failed piece is fetched again quietly, several times, before the viewer sees anything.
-    val sources = DefaultMediaSourceFactory(data)
+    val sources = DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, data))
         .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(if (live) 10 else 6))
     // Starts at a modest quality and climbs as the line allows.
     val meter = DefaultBandwidthMeter.Builder(context).setInitialBitrateEstimate(5_000_000L).build()

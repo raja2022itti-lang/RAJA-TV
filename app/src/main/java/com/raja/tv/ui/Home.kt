@@ -107,6 +107,7 @@ fun HomeScreen(state: HomeState) {
         HomeButton(R.drawable.ic_tv, S.Channels) { nav.go(Screen.Channels) },
         HomeButton(R.drawable.ic_movie, S.Movies) { nav.go(Screen.Movies) },
         HomeButton(R.drawable.ic_series, S.Series) { nav.go(Screen.Series) },
+        HomeButton(R.drawable.ic_download, S.MyDownloads) { nav.go(Screen.Downloads) },
         HomeButton(R.drawable.ic_settings, S.Settings) { nav.go(Screen.Settings) },
         HomeButton(R.drawable.ic_refresh, S.Refresh, S.Refreshing) { refresh() }
     )

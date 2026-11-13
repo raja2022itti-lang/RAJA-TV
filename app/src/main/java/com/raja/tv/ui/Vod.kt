@@ -341,7 +341,7 @@ fun MovieScreen(movie: Movie) {
     }
 
     fun play() {
-        nav.go(Screen.Player(VodPlay(listOf(VodItem(key, movie.name, movie.url, movie.poster)), 0)))
+        nav.go(Screen.Player(VodPlay(listOf(VodItem(key, movie.name, playUrl(key, movie.url), movie.poster)), 0)))
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -391,6 +391,7 @@ fun MovieScreen(movie: Movie) {
                                 }
                             }
                             Btn(if (key in favorites) S.InFavorites.t else S.AddFavorite.t) { Repo.toggleFavorite(key) }
+                            DownloadButton(com.raja.tv.data.Downloads.Item(key, movie.name, movie.poster, movie.url))
                             i?.trailer?.let { t ->
                                 Btn(S.Trailer.t) {
                                     val url = if (t.startsWith("http")) t else "https://www.youtube.com/watch?v=$t"
@@ -455,7 +456,7 @@ fun ShowScreen(show: Show) {
 
     fun play(list: List<Episode>, i: Int) {
         val items = list.map { e ->
-            VodItem("ep:${e.id}", S.EpisodeTitle.f(show.name, e.season, e.number), e.url, e.image ?: show.poster, show.id)
+            VodItem("ep:${e.id}", S.EpisodeTitle.f(show.name, e.season, e.number), playUrl("ep:${e.id}", e.url), e.image ?: show.poster, show.id)
         }
         nav.go(Screen.Player(VodPlay(items, i)))
     }
@@ -501,6 +502,9 @@ fun ShowScreen(show: Show) {
                             }
                         }
                         Btn(if (showKey in favorites) S.InFavorites.t else S.AddFavorite.t) { Repo.toggleFavorite(showKey) }
+                        if (inSeason.isNotEmpty()) Btn(S.DlSeason.f(currentSeason)) {
+                            com.raja.tv.data.Downloads.add(inSeason.map { e -> episodeDownload(show, e) })
+                        }
                     }
                 }
             }
@@ -549,6 +553,8 @@ fun ShowScreen(show: Show) {
                                 Text(S.StoppedAt.f(minutes(r.positionMs), minutes(r.durationMs)), style = txt(13, true, K.Accent))
                             }
                         }
+                        Spacer(Modifier.width(10.dp))
+                        DownloadButton(episodeDownload(show, e), small = true)
                     }
                 }
             }

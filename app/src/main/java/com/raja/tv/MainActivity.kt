@@ -40,6 +40,8 @@ class MainActivity : ComponentActivity() {
         // Release builds: the player writes nothing to the TV's logs (its errors can name stream addresses).
         if (!BuildConfig.DEBUG) quietPlayerLogs()
         Repo.init(this)
+        // Downloads kept for watching without internet: their list comes back, unfinished ones go on.
+        com.raja.tv.data.Downloads.init(this, Repo.http)
         // A phone gets its own upright screens; a TV (or a tablet) stays as it was, on its side.
         com.raja.tv.ui.Device.init(this)
         requestedOrientation = if (com.raja.tv.ui.Device.phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
                         Screen.AddUser -> LoginScreen(adding = true) { nav.reset(Screen.Splash) }
                         is Screen.Request -> RequestScreen(s.kind, s.title)
                         Screen.Matches -> com.raja.tv.ui.MatchesScreen()
+                        Screen.Downloads -> com.raja.tv.ui.DownloadsScreen()
                         is Screen.MovieDetail -> if (phone) com.raja.tv.ui.PhoneMovieScreen(s.movie) else MovieScreen(s.movie)
                         is Screen.ShowDetail -> if (phone) com.raja.tv.ui.PhoneShowScreen(s.show) else ShowScreen(s.show)
                         // The video itself keeps the usual left-to-right timeline in both languages.
