@@ -27,6 +27,8 @@ export class Panel extends DurableObject {
       await this.app.refreshLines(60);
       // Arabic names for the Mudarraj schedule, a batch each time.
       await this.app.learnScheduleNames();
+      // The newest titles of each server, once an hour, for the WhatsApp posters.
+      await this.app.freshTitles().catch(() => {});
     } finally {
       await this.ctx.storage.setAlarm(Date.now() + 30 * 60_000);
     }

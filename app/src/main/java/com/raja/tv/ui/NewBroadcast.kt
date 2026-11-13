@@ -109,9 +109,13 @@ private fun KeepFeedFresh() {
             try {
                 NewFeed.check()
             } catch (e: Exception) {
-                NewFeed.error.value = com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t }
+                // A check that fails while the show is there is tried again quietly (a big library can be slow to
+                // answer); the notice is only for when there is nothing to show.
                 Checks.nextAt = System.currentTimeMillis() + NewFeed.RETRY_MS
-                if (NewFeed.entries.value.isEmpty()) runCatching { NewFeed.build() }
+                if (NewFeed.entries.value.isEmpty()) {
+                    runCatching { NewFeed.build() }
+                    if (NewFeed.entries.value.isEmpty()) NewFeed.error.value = com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t }
+                }
             }
         }
     }

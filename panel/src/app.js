@@ -653,6 +653,8 @@ export class PanelApp {
     if (route === "requests" && method === "GET") return json({ ok: true, ...this.requestGroups() });
     if (route === "poster" && method === "GET") return await this.poster(new URL(request.url).searchParams.get("u"));
     if (route === "requests/status" && method === "POST") return this.setRequests(await this.body(request));
+    if (route === "fresh" && method === "GET") return json({ ok: true, ...(await this.freshTitles(new URL(request.url).searchParams.get("force") === "1")) });
+    if (route === "art" && method === "GET") return await this.art(new URL(request.url).searchParams.get("u"));
     if (route === "matches" && method === "GET") return json({ ok: true, ...(await this.matches(new URL(request.url).searchParams.get("date"))) });
     if (route === "lines/refresh" && method === "POST") return json({ ok: true, checked: await this.refreshLines(60) });
     if (route === "requests/check" && method === "POST") return json({ ok: true, found: await this.checkLibraries(true) });
@@ -1265,6 +1267,76 @@ export class PanelApp {
    * lines); a title found there becomes "available" and the customer's app says so. Every 3 hours, or now.
    * Returns how many requests were found.
    */
+  /**
+   * The newest films and series of each server (through one of its customers' own lines), with what the server
+   * says about the newest few (wide picture, genre, year, rating, newest episode). Kept for the «جديد السيرفرات»
+   * tab and its WhatsApp posters; done once an hour (the alarm) or when asked.
+   */
+  async freshTitles(force = false) {
+    const kept = JSON.parse(this.meta("fresh") || "null");
+    if (!force && kept && Date.now() - kept.at < 55 * 60_000) return kept;
+    const out = { at: Date.now(), servers: [] };
+    for (const s of this.db.all(`SELECT * FROM servers ORDER BY name COLLATE NOCASE`)) {
+      const line = this.db.one(
+        `SELECT username, password FROM customers WHERE server_id = ? AND enabled = 1 ORDER BY last_login DESC, id DESC LIMIT 1`, s.id);
+      if (!line) continue;
+      const api = (action) => `${s.url}/player_api.php?username=${encodeURIComponent(line.username)}&password=${encodeURIComponent(line.password)}&action=${action}`;
+      const get = async (action) => {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 25_000);
+        try {
+          const r = await this.http(api(action), { signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
+          return r.ok ? await r.json() : null;
+        } catch { return null; } finally { clearTimeout(t); }
+      };
+      const cats = async (action) => Object.fromEntries((((await get(action)) || [])).map((c) => [String(c.category_id), String(c.category_name || "")]));
+      const items = [];
+      const [vod, ser, vc, sc] = await Promise.all([get("get_vod_streams"), get("get_series"), cats("get_vod_categories"), cats("get_series_categories")]);
+      for (const m of Array.isArray(vod) ? vod : []) {
+        const at = +m.added || 0;
+        if (at) items.push({ k: "movie", id: String(m.stream_id), n: String(m.name || "").trim(), p: m.stream_icon || "", c: vc[String(m.category_id)] || "", at, r: m.rating && m.rating !== "0" ? String(m.rating) : "" });
+      }
+      for (const m of Array.isArray(ser) ? ser : []) {
+        const at = +m.last_modified || 0;
+        if (at) items.push({ k: "series", id: String(m.series_id), n: String(m.name || "").trim(), p: m.cover || "", c: sc[String(m.category_id)] || "", at, r: m.rating && m.rating !== "0" ? String(m.rating) : "", g: m.genre || "", y: String(m.releaseDate || m.release_date || "").slice(0, 4) });
+      }
+      const seen = new Set();
+      const top = items.sort((a, b) => b.at - a.at).filter((x) => x.n && !seen.has(x.k + x.n.toLowerCase()) && seen.add(x.k + x.n.toLowerCase())).slice(0, 12);
+      // The newest five: their wide picture and details (one small request each).
+      await Promise.all(top.slice(0, 5).map(async (x) => {
+        const info = await get(x.k === "movie" ? `get_vod_info&vod_id=${x.id}` : `get_series_info&series_id=${x.id}`);
+        const i = (info && info.info) || {};
+        const bd = Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : "";
+        if (bd) x.b = bd;
+        if (i.genre) x.g = String(i.genre);
+        const year = String(i.releasedate || i.release_date || i.releaseDate || "").slice(0, 4);
+        if (/^\d{4}$/.test(year)) x.y = year;
+        if (i.rating && i.rating !== "0") x.r = String(i.rating);
+        if (x.k === "series" && info && info.episodes) {
+          let best = null;
+          for (const list of Object.values(info.episodes)) for (const e of list || []) {
+            if (+e.added && e.episode_num != null && (!best || +e.added > +best.added)) best = e;
+          }
+          if (best) { x.se = +best.season || 0; x.ep = +best.episode_num || 0; }
+        }
+      }));
+      for (const x of top) if (!/^\d{4}$/.test(x.y || "")) delete x.y;
+      if (top.length) out.servers.push({ id: s.id, name: s.name, items: top });
+    }
+    this.setMeta("fresh", JSON.stringify(out));
+    return out;
+  }
+
+  /** A picture named in the kept «جديد السيرفرات» list (only those), for the posters drawn in the page. */
+  async art(u) {
+    const kept = JSON.parse(this.meta("fresh") || "null");
+    const known = !!kept && kept.servers.some((s) => s.items.some((x) => x.p === u || x.b === u));
+    if (!known) return fail(404, "not_found", "Not a known picture");
+    const r = await this.http(u, { headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
+    if (!r.ok) return fail(502, "art", "ما قدرنا نجيب الصورة.");
+    return new Response(r.body, { headers: { "content-type": r.headers.get("content-type") || "image/jpeg", "cache-control": "private, max-age=86400" } });
+  }
+
   async checkLibraries(force = false) {
     const servers = this.db.all(
       `SELECT DISTINCT s.* FROM servers s JOIN requests r ON r.server_id = s.id WHERE r.status IN ('new','sent')`);
