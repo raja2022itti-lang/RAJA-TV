@@ -239,7 +239,7 @@ function loadFresh(force){
         }; });
       });
     };
-    logo.src = "/icon.png";
+    logo.src = "/mark.webp";
   }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 function shareCanvases(list, name){
@@ -274,9 +274,14 @@ function drawFresh(o, logo){
   }
   // Top: RAJA TV | the server.
   c.direction = "ltr"; c.textBaseline = "middle"; c.textAlign = "left";
-  if (logo) c.drawImage(logo, 60, 64, 76, 76);
-  c.fillStyle = Y; c.font = "800 44px -apple-system, system-ui, sans-serif"; c.fillText("RAJA TV", 152, 104);
-  c.direction = "rtl"; c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, "🖥️ " + o.s.name, 520, 36, "700"); c.fillText("🖥️ " + o.s.name, W - 60, 104);
+  if (logo) c.drawImage(logo, 50, 54, 110, 110 * (logo.naturalHeight / logo.naturalWidth || 1));
+  c.fillStyle = Y; c.font = "800 44px -apple-system, system-ui, sans-serif"; c.fillText("RAJA TV", 172, 104);
+  // The server's name in the middle, on a gold-edged plate.
+  c.direction = "rtl"; c.textAlign = "center"; fit(c, o.s.name, 560, 46, "800");
+  var sw = Math.min(640, c.measureText(o.s.name).width + 90);
+  c.fillStyle = "rgba(5,5,6,.75)"; roundRect(W / 2 - sw / 2, c, 190, sw, 84, 42); c.fill();
+  c.lineWidth = 3; c.strokeStyle = "#FFD000"; roundRect(W / 2 - sw / 2, c, 190, sw, 84, 42); c.stroke();
+  c.fillStyle = "#fff"; c.fillText(o.s.name, W / 2, 234);
   // Bottom: the name in gold, then the details, the category, a gold line.
   var y = H - 560;
   if (x.k === "series" && x.se){
