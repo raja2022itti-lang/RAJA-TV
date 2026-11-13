@@ -34,12 +34,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +54,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.shape.CircleShape
+import com.raja.tv.data.MovieInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
@@ -123,14 +131,17 @@ internal fun rememberLite(): Boolean {
     return weak || Ui.motion != Motion.FULL
 }
 
-/** One title's time on screen: long enough to read the name, its kind, season, episode and category. */
-private const val HOLD_MS = 9_000L
+/** One title's time on screen. */
+private const val HOLD_MS = 10_000L
+
+private val GoldText = Brush.verticalGradient(listOf(Color(0xFFFFE9A0), Color(0xFFFFD000), Color(0xFFB8860B)))
 
 /**
- * The channel's picture, in the manner of a cinema trailer: the title's real poster comes forward with a light
- * 3D turn, in front of the same poster large, soft and slowly moving; gold light drifts across; the name, then
- * its kind (or «حلقة جديدة» in gold), season and episode, and the server's category appear one after another.
- * Each title stays [HOLD_MS], then the next, over and over. A small RAJA TV logo stays in the corner.
+ * The channel's picture: the films and series of the customer's own subscription one after another, each with
+ * a picture over the whole screen (the server's wide picture; without one, the poster large and soft with the
+ * poster itself beside the text), its name in gold, what the server says about it (kind, genre, year, rating,
+ * season and episode, category, story: only what is there), a gold line that fills while it stays, and a soft
+ * change to the next every [HOLD_MS]. Black and gold; RAJA TV's mark stays in the corner.
  */
 @Composable
 fun NewBroadcast(modifier: Modifier = Modifier) {
@@ -154,29 +165,31 @@ fun NewBroadcast(modifier: Modifier = Modifier) {
                 i = (i + 1) % order.size
             }
         }
-        val current = order.getOrNull(i.coerceIn(0, (order.size - 1).coerceAtLeast(0)))
+        val at = i.coerceIn(0, (order.size - 1).coerceAtLeast(0))
+        val current = order.getOrNull(at)
+        // The next one's details are asked for ahead, so its picture is there when its turn comes.
+        LaunchedEffect(at, order) { order.getOrNull((at + 1) % order.size.coerceAtLeast(1))?.let { runCatching { NewFeed.detailsOf(it) } } }
         when {
             !dated -> Message("🎬", S.NewNoDates.t, ::t)
             current == null && error != null -> Message("⚠️", S.NewOffline.t, ::t)
             current == null -> Message("🎬", S.Loading.t, ::t)
             else -> AnimatedContent(
                 targetState = current,
-                transitionSpec = { fadeIn(tween(if (lite) 400 else 900)) togetherWith fadeOut(tween(if (lite) 300 else 700)) },
+                transitionSpec = { fadeIn(tween(if (lite) 500 else 1200)) togetherWith fadeOut(tween(if (lite) 400 else 900)) },
                 label = "title"
-            ) { e -> Scene(e, e.key in arrived, now, lite, ::d, ::t) }
+            ) { e -> Scene(e, e.key in arrived, now, lite, at, order.size, ::d, ::t) }
         }
-        if (!lite) GoldLight()
         // The channel's mark, still, in the corner.
         Row(
-            Modifier.align(Alignment.TopStart).padding(d(22f)),
+            Modifier.align(AbsoluteAlignment.TopLeft).padding(d(24f)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(d(40f)).clip(RoundedCornerShape(d(10f))))
+            Image(painterResource(R.mipmap.ic_launcher), null, Modifier.size(d(34f)).clip(RoundedCornerShape(d(8f))))
             Spacer(Modifier.width(d(10f)))
-            Column {
-                Text(S.NewArrivals.t, style = txt(t(15f), true, K.Accent), maxLines = 1)
-                if (error != null) Text(S.NewOffline.t, style = txt(t(11f), color = Color(0xFFFF8A8A)), maxLines = 1)
-            }
+            Text("RAJA TV", style = txt(t(17f), true, K.Accent), maxLines = 1)
+            Box(Modifier.padding(horizontal = d(12f)).size(d(1.5f), d(18f)).background(Color(0x99FFFFFF)))
+            Text(S.NewArrivals.t, style = txt(t(14f), color = Color(0xFFE8E8E8)), maxLines = 1)
+            if (error != null) Text("  ·  " + S.NewOffline.t, style = txt(t(11f), color = Color(0xFFFF8A8A)), maxLines = 1)
         }
     }
 }
@@ -193,185 +206,110 @@ private fun Message(icon: String, text: String, t: (Float) -> Int) {
     }
 }
 
-/** A soft gold light that drifts slowly over the picture, and a faint gold edge at the bottom. */
+/** One title over the whole screen. */
 @Composable
-private fun GoldLight() {
-    val drift = rememberInfiniteTransition(label = "light")
-    val x by drift.animateFloat(0.15f, 0.85f, infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Reverse), label = "x")
-    val glow by drift.animateFloat(0.10f, 0.22f, infiniteRepeatable(tween(4_000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow")
-    Box(
-        Modifier.fillMaxSize().drawBehind {
-            drawRect(
-                Brush.radialGradient(
-                    listOf(K.Accent.copy(alpha = glow), Color.Transparent),
-                    center = Offset(size.width * x, size.height * 0.05f),
-                    radius = size.width * 0.55f
-                )
-            )
-            drawRect(
-                Brush.verticalGradient(listOf(Color.Transparent, K.Accent.copy(alpha = 0.10f)), startY = size.height * 0.82f, endY = size.height)
-            )
-        }
-    )
-}
-
-/** One title: the moving soft poster behind, the poster coming forward, and the texts one after another. */
-@Composable
-private fun Scene(e: NewFeed.Entry, justIn: Boolean, now: Long, lite: Boolean, d: (Float) -> Dp, t: (Float) -> Int) {
+private fun Scene(e: NewFeed.Entry, justIn: Boolean, now: Long, lite: Boolean, at: Int, count: Int, d: (Float) -> Dp, t: (Float) -> Int) {
     val context = LocalContext.current
-    // Behind: the same poster large, soft (loaded tiny and stretched, which blurs it on every Android), drifting.
-    val bg = rememberInfiniteTransition(label = "bg")
-    val zoom by bg.animateFloat(1.12f, if (lite) 1.12f else 1.28f, infiniteRepeatable(tween(HOLD_MS.toInt() + 2000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
-    val pan by bg.animateFloat(-1f, if (lite) -1f else 1f, infiniteRepeatable(tween(HOLD_MS.toInt() + 4000, easing = LinearEasing), RepeatMode.Reverse), label = "pan")
+    val info by produceState<MovieInfo?>(null, e.key) { value = runCatching { NewFeed.detailsOf(e) }.getOrNull() }
+    var wide by remember(e.key) { mutableStateOf(false) }
+    // The picture drifts very slowly while it stays, so the screen is never still.
+    val drift = rememberInfiniteTransition(label = "drift")
+    val zoom by drift.animateFloat(1.0f, if (lite) 1.0f else 1.07f, infiniteRepeatable(tween(HOLD_MS.toInt(), easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
+
+    // Behind everything: the poster, loaded tiny and stretched (soft on every Android).
     AsyncImage(
         model = remember(e.poster) { ImageRequest.Builder(context).data(e.poster).size(36, 54).build() },
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                scaleX = zoom; scaleY = zoom
-                translationX = pan * size.width * 0.03f
-                alpha = 0.55f
-            }
+        contentDescription = null, contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom * 1.1f; scaleY = zoom * 1.1f; alpha = 0.6f }
     )
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.horizontalGradient(listOf(Color(0xF2050506), Color(0xB3050506), Color(0x66050506)))
-        )
+    // The server's wide picture over the whole screen, when it has one.
+    val backdrop = info?.backdrop
+    if (!backdrop.isNullOrBlank()) AsyncImage(
+        model = backdrop, contentDescription = null, contentScale = ContentScale.Crop,
+        onSuccess = { wide = true }, onError = { wide = false },
+        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom; scaleY = zoom }
     )
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99050506), Color.Transparent, Color(0xE6050506)))))
+    // Dark on the text's side and along the foot, so the words read on any picture.
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xE6050506), Color(0x99050506), Color.Transparent))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66050506), Color.Transparent, Color(0xF2050506)))))
 
-    // The steps of the entrance: poster, name, kind or «حلقة جديدة», season and episode, category, time.
-    val poster = remember { Animatable(0f) }
-    val steps = remember { List(5) { Animatable(0f) } }
+    val stay = remember { Animatable(0f) }
+    val text = remember { Animatable(if (lite) 1f else 0f) }
     LaunchedEffect(Unit) {
-        launch { poster.animateTo(1f, tween(if (lite) 500 else 1100, easing = FastOutSlowInEasing)) }
-        steps.forEachIndexed { k, a ->
-            launch {
-                delay((if (lite) 150L else 450L) + k * (if (lite) 120L else 380L))
-                a.animateTo(1f, tween(if (lite) 300 else 650, easing = FastOutSlowInEasing))
-            }
+        launch { stay.animateTo(1f, tween(HOLD_MS.toInt(), easing = LinearEasing)) }
+        if (!lite) {
+            delay(350)
+            text.animateTo(1f, tween(900, easing = FastOutSlowInEasing))
         }
     }
-    // While on screen the poster floats a little, so the picture is never still.
-    val float = rememberInfiniteTransition(label = "float")
-    val bob by float.animateFloat(-1f, if (lite) -1f else 1f, infiniteRepeatable(tween(3_200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob")
-
-    Row(
-        Modifier.fillMaxSize().padding(start = d(70f), end = d(56f), top = d(70f), bottom = d(50f)),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .aspectRatio(2f / 3f)
-                .graphicsLayer {
-                    val p = poster.value
-                    cameraDistance = 14f * density
-                    rotationY = if (lite) 0f else (1f - p) * -28f + bob * 2.5f
-                    rotationX = if (lite) 0f else bob * 1.2f
-                    val s = 0.78f + 0.22f * p
-                    scaleX = s; scaleY = s
-                    translationY = bob * 5.dp.toPx()
-                    alpha = p
-                }
-        ) {
-            Picture(
-                e.poster,
-                Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(d(16f)))
-                    .border(d(2f), Brush.linearGradient(listOf(K.Accent, Color(0xFF7A5A00), K.Accent)), RoundedCornerShape(d(16f)))
-            )
-            // A gold shine that crosses the poster once as it arrives.
-            if (!lite) Box(
-                Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(d(16f)))
-                    .drawBehind {
-                        val p = poster.value
-                        val x = size.width * (2.2f * p - 0.6f)
-                        drawRect(
-                            Brush.linearGradient(
-                                listOf(Color.Transparent, Color.White.copy(alpha = 0.22f * (1f - p * 0.4f)), Color.Transparent),
-                                start = Offset(x - size.width * 0.3f, 0f), end = Offset(x + size.width * 0.3f, size.height)
-                            )
-                        )
-                    }
-            )
-        }
-        Spacer(Modifier.width(d(54f)))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(d(16f))) {
-            if (justIn) Reveal(steps[0], lite) { Tag(S.NewArrived.t, Color(0xFFE5484D), Color.White, t, d) }
-            Reveal(steps[0], lite) {
-                Text(e.title, style = txt(t(54f), true), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            if (e.kind == "movie") {
-                Reveal(steps[1], lite) { Tag(S.KindMovie.t, Color(0xFFEDEDED), K.OnAccent, t, d) }
-            } else {
-                Reveal(steps[1], lite) { GoldBadge(S.NewEpisode.t, lite, t, d) }
-                Reveal(steps[2], lite) {
-                    val known = e.season != null && e.episode != null
+    // Words on the left, as on the reference; the left-to-right frame keeps them there in Arabic too.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(Modifier.fillMaxSize().padding(start = d(44f), end = d(44f), bottom = d(34f), top = d(70f)), verticalAlignment = Alignment.Bottom) {
+            Column(
+                Modifier.weight(1f).graphicsLayer { alpha = text.value; translationY = (1f - text.value) * 36f },
+                verticalArrangement = Arrangement.spacedBy(d(10f))
+            ) {
+                if (justIn) Tag(S.NewArrived.t, Color(0xFFE5484D), Color.White, t, d)
+                Text(
+                    e.title, style = txt(t(60f), true).copy(brush = GoldText), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Left, modifier = Modifier.fillMaxWidth(0.92f)
+                )
+                // Only what the server gives: kind, season and episode, genre, year, rating, length.
+                val facts = listOfNotNull(
+                    if (e.kind == "movie") S.KindMovie.t else S.KindSeries.t,
+                    if (e.kind == "episode" && e.season != null && e.episode != null) S.NewEpisode.t + "  " + S.NewSeasonEpisode.f(e.season, e.episode) else null,
+                    info?.genre?.split(',', '/', '،')?.take(2)?.joinToString(" · ") { it.trim() }?.takeIf { it.isNotBlank() },
+                    info?.year,
+                    (info?.rating)?.let { "★ $it" },
+                    info?.duration,
+                )
+                Text(facts.joinToString("   •   "), style = txt(t(19f), true, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Left)
+                info?.plot?.let {
                     Text(
-                        if (known) S.NewSeasonEpisode.f(e.season!!, e.episode!!) else S.NewEpisodeUnknown.t,
-                        style = txt(t(if (known) 34f else 20f), known, if (known) Color.White else K.Text3)
+                        it, style = txt(t(17f), color = Color(0xFFE2E2E2)), maxLines = 3, overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Left, modifier = Modifier.fillMaxWidth(0.9f)
                     )
                 }
-            }
-            Reveal(steps[3], lite) {
                 Text(
-                    if (e.category.isNotBlank()) S.NewCategory.f(e.category) else S.NewCategoryUnknown.t,
-                    style = txt(t(22f), color = if (e.category.isNotBlank()) Color(0xFFE6D8A8) else K.Text3),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                    listOfNotNull(e.category.takeIf { it.isNotBlank() }?.let { S.NewCategory.f(it) }, ago(e.added, now)).joinToString("   •   "),
+                    style = txt(t(14f), color = Color(0xFFE6D8A8)), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Left
+                )
+                Spacer(Modifier.height(d(4f)))
+                // The gold line fills while this title stays; the dots show where it is among the others.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(d(250f)).height(d(3f)).clip(RoundedCornerShape(2.dp)).background(Color(0x55FFFFFF))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(stay.value.coerceIn(0f, 1f)).background(K.Accent))
+                    }
+                    Spacer(Modifier.width(d(16f)))
+                    val dots = minOf(count, 5)
+                    for (k in 0 until dots) {
+                        val on = k == at % dots
+                        Box(Modifier.padding(horizontal = d(3f)).size(d(if (on) 8f else 6f)).clip(CircleShape).background(if (on) K.Accent else Color(0x66FFFFFF)))
+                    }
+                }
+            }
+            // No wide picture: the poster itself stands beside the words, whole.
+            if (!wide) {
+                Spacer(Modifier.width(d(30f)))
+                Picture(
+                    e.poster,
+                    Modifier
+                        .fillMaxHeight(0.86f)
+                        .aspectRatio(2f / 3f)
+                        .graphicsLayer { alpha = text.value }
+                        .clip(RoundedCornerShape(d(14f)))
+                        .border(d(2f), Brush.linearGradient(listOf(K.Accent, Color(0xFF7A5A00), K.Accent)), RoundedCornerShape(d(14f)))
                 )
             }
-            Reveal(steps[4], lite) { Text(ago(e.added, now), style = txt(t(17f), color = K.Text2)) }
         }
     }
-}
-
-/** A text that rises into place and appears when its step comes. */
-@Composable
-private fun Reveal(step: Animatable<Float, *>, lite: Boolean, content: @Composable () -> Unit) {
-    Box(
-        Modifier.graphicsLayer {
-            val p = step.value
-            alpha = p
-            translationY = if (lite) 0f else (1f - p) * 24.dp.toPx()
-        }
-    ) { content() }
 }
 
 @Composable
 private fun Tag(text: String, bg: Color, fg: Color, t: (Float) -> Int, d: (Float) -> Dp) {
     Text(
-        text, style = txt(t(19f), true, fg),
-        modifier = Modifier.clip(RoundedCornerShape(d(8f))).background(bg).padding(horizontal = d(14f), vertical = d(5f))
-    )
-}
-
-/** «حلقة جديدة» in gold, with light passing over it. */
-@Composable
-private fun GoldBadge(text: String, lite: Boolean, t: (Float) -> Int, d: (Float) -> Dp) {
-    val shine = rememberInfiniteTransition(label = "shine")
-    val x by shine.animateFloat(-0.5f, if (lite) -0.5f else 1.5f, infiniteRepeatable(tween(2_400, easing = LinearEasing)), label = "x")
-    Text(
-        "✦  $text",
-        style = txt(t(26f), true, K.OnAccent),
-        modifier = Modifier
-            .clip(RoundedCornerShape(d(10f)))
-            .background(Brush.linearGradient(listOf(Color(0xFFB8860B), K.Accent, Color(0xFFFFE680), K.Accent, Color(0xFFB8860B))))
-            .drawBehind {
-                val cx = size.width * x
-                drawRect(
-                    Brush.linearGradient(
-                        listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent),
-                        start = Offset(cx - size.height, 0f), end = Offset(cx + size.height, size.height)
-                    )
-                )
-            }
-            .padding(horizontal = d(18f), vertical = d(7f))
+        text, style = txt(t(15f), true, fg),
+        modifier = Modifier.clip(RoundedCornerShape(d(7f))).background(bg).padding(horizontal = d(12f), vertical = d(4f))
     )
 }
 

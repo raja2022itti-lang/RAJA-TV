@@ -194,6 +194,24 @@ class Xtream(private val http: OkHttpClient, private val account: Account) {
         return out.sortedWith(compareBy({ it.season }, { it.number }))
     }
 
+    /** What the server says about a series itself (its wide picture, story, genre, year), from the same answer as its episodes. */
+    fun showInfo(id: String): MovieInfo? {
+        val root = JSONObject(text(api("get_series_info", "&series_id=${enc(id)}")))
+        val i = root.optJSONObject("info") ?: return null
+        val backdrop = i.optJSONArray("backdrop_path")?.optString(0)?.ifBlank { null } ?: i.optString("backdrop_path").takeIf { it.startsWith("http") }
+        return MovieInfo(
+            plot = i.optString("plot").ifBlank { null },
+            cast = i.optString("cast").ifBlank { null },
+            director = i.optString("director").ifBlank { null },
+            genre = i.optString("genre").ifBlank { null },
+            duration = null,
+            rating = i.optString("rating").ifBlank { null }?.takeIf { it != "0" },
+            trailer = i.optString("youtube_trailer").ifBlank { null },
+            backdrop = backdrop,
+            year = i.optString("releaseDate").ifBlank { i.optString("release_date") }.take(4).ifBlank { null }?.takeIf { it.all(Char::isDigit) }
+        )
+    }
+
     fun movieInfo(id: String): MovieInfo? {
         val root = JSONObject(text(api("get_vod_info", "&vod_id=${enc(id)}")))
         val i = root.optJSONObject("info") ?: return null

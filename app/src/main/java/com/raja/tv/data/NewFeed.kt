@@ -60,6 +60,27 @@ object NewFeed {
             .take(12).joinToString("") { "%02x".format(it) }
     }
 
+    /** What the server says about a title beyond the lists (its wide picture, story, genre, year): asked once, kept while the app runs. */
+    private val details = java.util.concurrent.ConcurrentHashMap<String, MovieInfo>()
+    private val NONE = MovieInfo(null, null, null, null, null, null, null, null, null)
+
+    /** The details of [e], or null when the server gives none (an M3U list, or no answer). Nothing is made up. */
+    suspend fun detailsOf(e: Entry): MovieInfo? {
+        details[e.key]?.let { return it.takeIf { d -> d !== NONE } }
+        val asked = withContext(Dispatchers.IO) {
+            runCatching {
+                val x = Repo.xtream() ?: return@runCatching null
+                if (e.movieId != null) x.movieInfo(e.movieId) else e.showId?.let { x.showInfo(it) }
+            }
+        }
+        // An answer (even an empty one) is kept; a failed request is asked again next time round.
+        if (asked.isSuccess) {
+            if (details.size > 200) details.clear()
+            details[e.key] = asked.getOrNull() ?: NONE
+        }
+        return asked.getOrNull()
+    }
+
     /** Server dates are seconds (a few send milliseconds); before 2000 or in the future: not trusted. */
     fun millis(v: Long, now: Long): Long {
         val ms = if (v in 1..99_999_999_999L) v * 1000 else v
