@@ -19,7 +19,16 @@ android {
         versionName = "1.0.$buildNumber"
         // RAJA Panel (Cloudflare worker): the customer signs in with only a username and password.
         val panelUrl = System.getenv("RAJA_PANEL_URL") ?: "https://raja-tv.ctcnvzw6kj.workers.dev"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
         buildConfigField("String", "PANEL_URL", "\"$panelUrl\"")
+        // Test build (RAJA_EXPERIMENTAL=1, only the test workflow): installs next to the real app, never replaces it,
+        // and never offers itself an update (its version code is above every release).
+        if (System.getenv("RAJA_EXPERIMENTAL") == "1") {
+            applicationId = "com.raja.tv.exp"
+            versionCode = 900000 + buildNumber
+            versionName = "1.0.$buildNumber-pixelcleaner"
+            manifestPlaceholders["appLabel"] = "RAJA TV (تجريبي)"
+        }
     }
 
     // The release key comes from the CI's secret variables (never kept in the code).
@@ -79,6 +88,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-datasource-okhttp:$media3")
+    // Frame effects (the experimental pixel cleaner runs as a video effect).
+    implementation("androidx.media3:media3-effect:$media3")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")

@@ -148,7 +148,7 @@ object LiveHandoff {
     }
 }
 
-internal fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
+internal fun buildPlayer(context: Context, live: Boolean, clean: Boolean = false): ExoPlayer {
     // A live stream that stops sending is noticed after 15 s (not 90) and reconnected.
     val http = if (live) Repo.http.newBuilder().readTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build() else Repo.http
     val data = OkHttpDataSource.Factory(http).setUserAgent(Repo.USER_AGENT)
@@ -170,12 +170,15 @@ internal fun buildPlayer(context: Context, live: Boolean): ExoPlayer {
     // A second picture at once (the commentary preview): when the device's main video decoder is busy,
     // another one it has is used instead of failing.
     val renderers = androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true)
-    return ExoPlayer.Builder(context, renderers)
+    val built = ExoPlayer.Builder(context, renderers)
         .setMediaSourceFactory(sources)
         .setLoadControl(load)
         .setBandwidthMeter(meter)
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()
+    // Pixel cleaner (experimental): does nothing at all unless the viewer chose a level.
+    if (clean) PixelCleaner.prepare(built)
+    return built
 }
 
 internal fun item(url: String): MediaItem = MediaItem.Builder()
@@ -223,7 +226,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     val live = play is LivePlay
     // From the channel preview: the same stream goes on (no second connection to the server).
     val handed = remember { if (live) LiveHandoff.take() else null }
-    val player = remember { handed?.first ?: buildPlayer(context, live) }
+    val player = remember { handed?.first ?: buildPlayer(context, live, clean = true) }
     var adoptedUrl by remember { mutableStateOf(handed?.second) }
     val handedBack = remember { mutableStateOf(false) }
     val channels = (play as? LivePlay)?.channels ?: emptyList()
@@ -543,7 +546,9 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
         }
         player.addListener(listener)
+        PixelCleaner.onTrip = { show(S.CleanTripped.t) }
         onDispose {
+            PixelCleaner.onTrip = null
             saveVod()
             player.removeListener(listener)
             if (!handedBack.value) player.release()
@@ -823,6 +828,23 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (panel == Panel.TRACKS) {
             TracksPanel(
                 player, live, aspect,
+                cleanLevel = PixelCleaner.saved().id,
+                onClean = { id ->
+                    val lvl = CleanLevel.of(id)
+                    val restart = PixelCleaner.choose(player, lvl)
+                    show(S.CleanNote.f(cleanName(lvl)))
+                    if (restart) {
+                        // The video path is only built when a stream starts: the same stream is opened again once.
+                        val now = player.currentMediaItem
+                        val at = player.currentPosition
+                        if (now != null) {
+                            player.stop()
+                            if (!live && at > 0) player.setMediaItem(now, at) else player.setMediaItem(now)
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
+                    }
+                },
                 // Shown to every panel customer: whether it is allowed is asked from the panel when opened.
                 mix = if (live && Repo.store.account?.panel == true) (mixCh != null) else null,
                 onMix = { openPanel(Panel.MIX) },
@@ -1099,6 +1121,13 @@ private fun EpisodeList(items: List<VodItem>, current: Int, modifier: Modifier, 
     }
 }
 
+private fun cleanName(l: CleanLevel): String = when (l) {
+    CleanLevel.OFF -> S.CleanOff.t
+    CleanLevel.LIGHT -> S.CleanLight.t
+    CleanLevel.MEDIUM -> S.CleanMedium.t
+    CleanLevel.STRONG -> S.CleanStrong.t
+}
+
 /** One choice in the settings over the picture. */
 private class Opt(val section: String, val label: String, val selected: Boolean, val action: () -> Unit)
 
@@ -1115,6 +1144,8 @@ private fun TracksPanel(
     player: ExoPlayer,
     live: Boolean,
     aspect: Int,
+    cleanLevel: Int,
+    onClean: (Int) -> Unit,
     /** null: no commentary option; false: off; true: on. */
     mix: Boolean?,
     onMix: () -> Unit,
@@ -1168,6 +1199,9 @@ private fun TracksPanel(
             }
         }
         ASPECTS.forEachIndexed { i, a -> out += Opt(S.PictureSize.t, a.second.t, i == aspect) { onAspect(i) } }
+        CleanLevel.values().forEach { l ->
+            out += Opt(S.CleanSection.t, cleanName(l), l.id == cleanLevel) { onClean(l.id) }
+        }
         if (!live) {
             val speed = player.playbackParameters.speed
             SPEEDS.forEach { s ->

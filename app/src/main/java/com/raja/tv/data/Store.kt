@@ -118,6 +118,11 @@ class Store(context: Context) {
         get() = sp.getInt("picture_size", 0)
         set(v) = sp.edit().putInt("picture_size", v).apply()
 
+    /** Pixel cleaner (experimental): 0 off (default), 1 light, 2 medium, 3 strong. */
+    var cleanLevel: Int
+        get() = sp.getInt("clean_level", 0)
+        set(v) = sp.edit().putInt("clean_level", v).apply()
+
     /** "ar" or "en"; null until the viewer picks one. */
     var language: String?
         get() = sp.getString("language", null)

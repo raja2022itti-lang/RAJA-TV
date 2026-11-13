@@ -279,7 +279,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
     // Back from full screen: its player comes back still playing, on the channel it was showing.
     val context = LocalContext.current
     val handed = remember { LiveHandoff.take() }
-    val player = remember { handed?.first ?: buildPlayer(context, live = true) }
+    val player = remember { handed?.first ?: buildPlayer(context, live = true, clean = true) }
     val handedIndex = remember { handed?.second?.let { u -> channels.indexOfFirst { it.url == u } }?.takeIf { it >= 0 } }
     val start = (handedIndex ?: state.liveIndex).coerceIn(0, channels.lastIndex)
     var previewIndex by remember { mutableIntStateOf(start) }
