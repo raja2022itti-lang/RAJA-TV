@@ -1289,19 +1289,21 @@ export class PanelApp {
   async freshTitles(force = false) {
     const kept = JSON.parse(this.meta("fresh") || "null");
     if (!force && kept && Date.now() - kept.at < 55 * 60_000) return kept;
-    const out = { at: Date.now(), servers: [] };
+    const out = { at: Date.now(), servers: [], missed: [] };
     for (const s of this.db.all(`SELECT * FROM servers ORDER BY name COLLATE NOCASE`)) {
       const line = this.db.one(
         `SELECT username, password FROM customers WHERE server_id = ? AND enabled = 1 ORDER BY last_login DESC, id DESC LIMIT 1`, s.id);
-      if (!line) continue;
+      if (!line) { out.missed.push({ name: s.name, why: "ما فيه عميل مفعّل على هذا السيرفر نسحب بخطه." }); continue; }
+      let status = 0;
       const api = (action) => `${s.url}/player_api.php?username=${encodeURIComponent(line.username)}&password=${encodeURIComponent(line.password)}&action=${action}`;
       const get = async (action) => {
         const ctl = new AbortController();
         const t = setTimeout(() => ctl.abort(), 25_000);
         try {
           const r = await this.http(api(action), { signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
-          return r.ok ? await r.json() : null;
-        } catch { return null; } finally { clearTimeout(t); }
+          if (!r.ok) { status = status || r.status; return null; }
+          return await r.json();
+        } catch (e) { status = status || (e && e.name === "AbortError" ? -1 : -2); return null; } finally { clearTimeout(t); }
       };
       const cats = async (action) => Object.fromEntries((((await get(action)) || [])).map((c) => [String(c.category_id), String(c.category_name || "")]));
       const items = [];
@@ -1336,6 +1338,9 @@ export class PanelApp {
       }));
       for (const x of top) if (!/^\d{4}$/.test(x.y || "")) delete x.y;
       if (top.length) out.servers.push({ id: s.id, name: s.name, items: top });
+      else out.missed.push({ name: s.name, why:
+        !Array.isArray(vod) && !Array.isArray(ser) ? (status === -1 ? "السيرفر تأخر في الرد (مكتبته كبيرة أو بطيء)." : status === -2 ? "السيرفر ما رد (ممكن يحجب طلبات Cloudflare)." : "السيرفر رفض الطلب" + (status ? " (HTTP " + status + ")" : "") + ": ممكن خط العميل منتهي.")
+        : "السيرفر ما يعطي تاريخ إضافة للأفلام والمسلسلات، فما نقدر نعرف الجديد." });
     }
     this.setMeta("fresh", JSON.stringify(out));
     return out;

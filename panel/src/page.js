@@ -213,7 +213,8 @@ function loadFresh(force){
   api("fresh" + (force ? "?force=1" : "")).then(function(r){
     F.data = r;
     if (!document.getElementById("fres")) return;
-    if (!r.servers.length){ box.innerHTML = '<div class="card muted">ما قدرنا نجيب جديد من أي سيرفر. لازم يكون في السيرفر عميل واحد على الأقل مفعّل.</div>'; return; }
+    var missed = (r.missed || []).map(function(m){ return '<div class="small">⚠️ <b>' + esc(m.name) + '</b>: ' + esc(m.why) + '</div>'; }).join("");
+    if (!r.servers.length){ box.innerHTML = '<div class="card muted">ما قدرنا نجيب جديد من أي سيرفر.</div>' + (missed ? '<div class="card stack">' + missed + '</div>' : ''); return; }
     // The five newest across the servers.
     var all = [];
     r.servers.forEach(function(s){ s.items.slice(0, 5).forEach(function(x){ all.push({ x: x, s: s }); }); });
@@ -225,6 +226,7 @@ function loadFresh(force){
         F.posters = five.map(function(o){ return keep(drawFresh(o, logo.complete && logo.naturalWidth ? logo : null)); });
         var h = '<button class="btn acc full" id="fshare">📤 نشر 5 بوسترات للحالة</button><div class="small muted">آخر تحديث: ' + new Date(r.at).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit" }) + '</div>' +
           '<div class="row" style="gap:8px;overflow-x:auto">' + F.posters.map(function(c){ return '<img src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
+        if (missed) h += '<div class="card stack">' + missed + '</div>';
         r.servers.forEach(function(s, k){
           h += '<div class="card stack"><div class="row"><b>🖥️ ' + esc(s.name) + '</b><span class="sp"></span><button class="btn sm" data-sv="' + k + '">📤 نشر</button></div>' +
             s.items.map(function(x){ return '<div class="small">' + (x.k === "movie" ? "🎬" : "📺") + ' ' + esc(x.n) + (x.se ? ' · م' + x.se + ' ح' + x.ep : '') + ' <span class="muted">' + esc(x.c || "") + '</span></div>'; }).join("") + '</div>';
