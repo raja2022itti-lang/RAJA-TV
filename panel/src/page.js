@@ -345,8 +345,11 @@ function makeAds(){
           if (games.length) list.push(function(){ return drawMatchPoster(games[hour % Math.min(games.length, 3)], L); });
           if (big) list.push(function(){ return adWall(w[2], L, big.name, pick(["جديد السيرفر هذي الساعة", "أقوى الإضافات", "وصل للسيرفر الحين"], hour), "متوفر الآن على RAJA TV", big.items.slice(0, 6).map(function(x){ return x.n; })); });
           list.push(function(){ return adSubscribe(w[0].concat(w[1]), L, S.data.downloader_code); });
-          // Eight, in an order of this hour.
-          A.ads = rot(list, hour).slice(0, 8).map(function(f){ return keep(f()); });
+          // Eight, in an order of this hour; the prices always among them (first on Friday, with its offer).
+          var prices = function(){ return adPrices(L, S.data.prices || {}, isFriday()); };
+          var eight = rot(list, hour).slice(0, 7);
+          if (isFriday() && (S.data.prices || {}).offer) eight.unshift(prices); else eight.splice(hour % (eight.length + 1), 0, prices);
+          A.ads = eight.slice(0, 8).map(function(f){ return keep(f()); });
           A.hour = hour;
         } catch (e) {
           if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم البوسترات: ' + esc(e.message || e) + '</div>';
@@ -376,6 +379,45 @@ function keep(cv){
   var u = cv.toDataURL("image/jpeg", 0.9);
   cv.width = 1; cv.height = 1;
   return u;
+}
+function priceRow(label, k, ok){
+  return '<div class="row" style="gap:10px"><div style="flex:1"><label>' + label + '</label><input name="' + k + '" inputmode="numeric" dir="ltr"></div>' +
+    '<div style="flex:1"><label>سعرها في العرض</label><input name="' + ok + '" inputmode="numeric" dir="ltr"></div></div>';
+}
+function isFriday(){ return new Date(Date.now() + 3 * 3600000).getUTCDay() === 5; }
+// ---- the prices poster; on Friday, with the chosen plan's offer (old price struck, new one in gold)
+function adPrices(logo, P, friday){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000";
+  adBase(c, W, H);
+  var offer = friday && P.offer ? P.offer : "";
+  adHead(c, W, logo, offer ? "عرض الجمعة 🔥" : "باقات RAJA TV", offer ? "لليوم فقط" : "قنوات · أفلام · مسلسلات · مباريات");
+  var plans = [["year", "سنة", "offerYear", "الأوفر"], ["half", "6 شهور", "offerHalf", ""], ["quarter", "3 شهور", "offerQuarter", ""]];
+  plans.forEach(function(p, i){
+    var y = 560 + i * 330, x = 80, w = W - 160, h = 290, hot = offer === p[0], price = +P[p[0]] || 0, deal = +P[p[2]] || 0;
+    c.fillStyle = hot ? "rgba(255,208,0,.14)" : "#121214"; roundRect(x, c, y, w, h, 34); c.fill();
+    c.lineWidth = hot ? 8 : 3; c.strokeStyle = hot ? Y : "rgba(255,208,0,.4)"; roundRect(x, c, y, w, h, 34); c.stroke();
+    c.direction = "rtl"; c.textAlign = "right"; c.textBaseline = "alphabetic";
+    c.fillStyle = "#fff"; c.font = "900 74px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText(p[1], x + w - 50, y + 130);
+    var tag = hot ? "عرض اليوم" : p[3];
+    if (tag){ c.font = "800 34px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tw = c.measureText(tag).width + 40;
+      c.fillStyle = hot ? "#e5484d" : Y; roundRect(x + w - 50 - tw, c, y + 165, tw, 60, 30); c.fill();
+      c.fillStyle = hot ? "#fff" : "#171300"; c.fillText(tag, x + w - 70, y + 207); }
+    c.textAlign = "left"; c.direction = "ltr";
+    if (hot && deal && deal < price){
+      c.fillStyle = "#999"; c.font = "800 54px -apple-system, system-ui, sans-serif"; var old = price + "";
+      c.fillText(old, x + 50, y + 105); var ow = c.measureText(old).width;
+      c.strokeStyle = "#e5484d"; c.lineWidth = 7; c.beginPath(); c.moveTo(x + 40, y + 90); c.lineTo(x + 60 + ow, y + 70); c.stroke();
+      c.fillStyle = Y; c.font = "900 120px -apple-system, system-ui, sans-serif"; c.fillText(deal + "", x + 50, y + 235);
+      var dw = c.measureText(deal + "").width;
+      c.direction = "rtl"; c.textAlign = "left"; c.font = "800 44px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("ريال", x + 70 + dw, y + 230);
+    } else {
+      c.fillStyle = Y; c.font = "900 120px -apple-system, system-ui, sans-serif"; c.fillText(price + "", x + 50, y + 185);
+      var pw = c.measureText(price + "").width;
+      c.direction = "rtl"; c.textAlign = "left"; c.font = "800 44px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillStyle = "#fff"; c.fillText("ريال", x + 70 + pw, y + 180);
+    }
+  });
+  adFoot(c, W, H, offer ? "العرض ينتهي الليلة ⏳ راسلنا الحين" : "راسلنا للاشتراك 📩");
+  return cv;
 }
 function shareCanvases(list, name){
   var files = list.map(function(c, i){
@@ -1139,6 +1181,10 @@ function viewSettings(main){
     '<div><label>كلمة سر أدمن اللوحة القديمة</label><input type="password" name="password"></div>' +
     '<div id="me"></div><button class="btn acc full" id="mgo">انقل البيانات</button></div>' +
     '<h2>إصدارات التطبيق</h2><div class="card stack" id="rel"><div class="small muted">جاري التحميل…</div></div>' +
+    '<h2>أسعار الاشتراكات (ريال)</h2><div class="card stack" id="pr"><div class="small muted">تطلع في بوستر الأسعار بتبويب «دعاية». كل جمعة اختر الباقة اللي عليها العرض.</div>' +
+    priceRow("سنة", "year", "offerYear") + priceRow("6 شهور", "half", "offerHalf") + priceRow("3 شهور", "quarter", "offerQuarter") +
+    '<div><label>عرض الجمعة على</label><select name="offer"><option value="">بدون عرض</option><option value="year">سنة</option><option value="half">6 شهور</option><option value="quarter">3 شهور</option></select></div>' +
+    '<div id="pre"></div><button class="btn acc full" id="pgo2">حفظ الأسعار</button></div>' +
     '<h2>كود Downloader</h2><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
     '<input name="downloader_code" dir="ltr" inputmode="numeric" value="' + esc(S.data.downloader_code) + '"><div id="de"></div><button class="btn acc full" id="dgo">حفظ الكود</button></div>' +
     '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
@@ -1147,6 +1193,13 @@ function viewSettings(main){
     '<div><label>الجديدة (8 أحرف أو أكثر)</label><input type="password" name="next"></div><div id="pe"></div><button class="btn acc full" id="pgo">تغيير</button></div>' +
     '<h2>الجلسة</h2><button class="btn red full" id="out">تسجيل الخروج</button>';
   document.getElementById("cp").onclick = function(){ copy(S.data.download); };
+  var P = S.data.prices || {};
+  document.querySelectorAll("#pr input").forEach(function(i){ if (P[i.name] != null) i.value = P[i.name]; });
+  document.querySelector("#pr select").value = P.offer || "";
+  document.getElementById("pgo2").onclick = function(){
+    api("prices", "POST", readForm(document.getElementById("pr"))).then(function(r){ S.data.prices = r.prices; A.hour = -1; toast("انحفظت الأسعار"); })
+      .catch(function(e){ document.getElementById("pre").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+  };
   document.getElementById("mgo").onclick = function(){
     var b = this, out = document.getElementById("me");
     b.disabled = true; out.innerHTML = '<div class="small muted">جاري النقل…</div>';

@@ -623,6 +623,17 @@ export class PanelApp {
       return json({ ok: true });
     }
 
+    // The subscription prices for the advertising posters, and Friday's offer (which plan, at what price).
+    if (route === "prices" && method === "POST") {
+      const b = await this.body(request);
+      const n = (v) => { const x = Math.round(+v); return x > 0 && x < 100000 ? x : 0; };
+      const p = { year: n(b.year), half: n(b.half), quarter: n(b.quarter), offer: ["year", "half", "quarter"].includes(b.offer) ? b.offer : "",
+        offerYear: n(b.offerYear), offerHalf: n(b.offerHalf), offerQuarter: n(b.offerQuarter) };
+      if (!p.year || !p.half || !p.quarter) return fail(400, "prices", "اكتب سعر كل باقة بالأرقام.");
+      this.setMeta("prices", JSON.stringify(p));
+      return json({ ok: true, prices: p });
+    }
+
     let m;
     if (route === "servers" && method === "POST") return this.saveServer(null, await this.body(request));
     if ((m = route.match(/^servers\/(\d+)$/))) {
@@ -1417,7 +1428,8 @@ export class PanelApp {
        FROM devices ORDER BY last_seen DESC`).map((d) => ({ ...d, quality: PanelApp.quality(d) }));
     const code = this.meta("downloader_code");
     const open = this.db.one(`SELECT COUNT(DISTINCT server_id || ':' || norm) AS n FROM requests WHERE status = 'new'`).n;
-    return { servers, customers, devices, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code };
+    const prices = Object.assign({ year: 150, half: 100, quarter: 65, offer: "", offerYear: 120, offerHalf: 80, offerQuarter: 50 }, JSON.parse(this.meta("prices") || "{}"));
+    return { servers, customers, devices, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code, prices };
   }
 
   serverByUrl(url) {
