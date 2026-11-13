@@ -308,7 +308,11 @@ function adSubscribe(imgs, logo, code){
 }
 // ---- «دعاية»: eight advertising posters, made again every hour, each hour in another order, with other titles
 // and other wording, from the servers' newest titles and the day's matches.
-var A = { hour: -1, ads: [] };
+var A = { hour: -1, ads: [], extra: 0 };
+// Back to the page after a while (Safari stops timers in the background): a new hour gets its new posters.
+document.addEventListener("visibilitychange", function(){
+  if (!document.hidden && document.getElementById("ares") && A.hour !== Math.floor(Date.now() / 3600000)) makeAds();
+});
 function rot(list, k){ if (!list.length) return list; k = k % list.length; return list.slice(k).concat(list.slice(0, k)); }
 function pick(list, hour){ return list[hour % list.length]; }
 function viewAds(main){
@@ -387,7 +391,8 @@ function adPromo(P, logo, imgs, look, code){
 }
 function makeAds(){
   var box = document.getElementById("ares");
-  var hour = Math.floor(Date.now() / 3600000);
+  // The set of this hour; «تصاميم جديدة» moves on to the next set at once.
+  var hour = Math.floor(Date.now() / 3600000) + A.extra;
   if (A.hour === hour && A.ads.length) return showAds(box);
   // Posters only as decoration behind one look (no names, no matches).
   api("fresh").catch(function(){ return { servers: [] }; }).then(function(r){
@@ -401,7 +406,7 @@ function makeAds(){
           var P = S.data.prices || {}, code = S.data.downloader_code;
           // Eight others each hour: the prices (on Friday its offer, first) and seven ideas, each in a look of its own.
           var ideas = rot(PROMOS, (hour * 7) % PROMOS.length).slice(0, 7);
-          var list = ideas.map(function(p, i){ return function(){ return adPromo(p, L, imgs, (hour + i) % 4, code); }; });
+          var list = ideas.map(function(p, i){ return function(){ return adPromo(p, L, imgs, (hour * 3 + i) % 4, code); }; });
           var prices = function(){ return adPrices(L, P, isFriday()); };
           if (isFriday() && P.offer) list.unshift(prices); else list.splice(hour % 8, 0, prices);
           A.ads = list.slice(0, 8).map(function(f){ return keep(f()); });
@@ -420,9 +425,10 @@ function showAds(box){
   if (!box) return;
   if (!A.ads.length){ box.innerHTML = '<div class="card muted">ما فيه جديد ولا مباريات نسوي منها دعاية الحين.</div>'; return; }
   var next = 60 - new Date().getMinutes();
-  box.innerHTML = '<button class="btn acc full" id="adshare">📤 نشر ' + A.ads.length + ' بوسترات</button><div class="small muted">التصاميم الجديدة بعد ' + next + ' دقيقة. اضغط بوستر لنشره لحاله.</div>' +
+  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="adshare">📤 نشر ' + A.ads.length + ' بوسترات</button><button class="btn" id="adnew">🔄 تصاميم جديدة</button></div><div class="small muted">تتجدد لحالها بعد ' + next + ' دقيقة. اضغط بوستر لنشره لحاله.</div>' +
     '<div class="row" style="gap:8px;flex-wrap:wrap">' + A.ads.map(function(c, i){ return '<img data-a="' + i + '" src="' + c + '" style="width:31%;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
   document.getElementById("adshare").onclick = function(){ shareCanvases(A.ads, "RAJA-TV-ad"); };
+  document.getElementById("adnew").onclick = function(){ A.extra++; box.innerHTML = '<div class="card muted">جاري تصميم 8 بوسترات جديدة…</div>'; makeAds(); };
   box.querySelectorAll("img[data-a]").forEach(function(im){ im.onclick = function(){ shareCanvases([A.ads[+im.dataset.a]], "RAJA-TV-ad"); }; });
   // Made again on the hour while the tab stays open.
   clearTimeout(A.timer);
