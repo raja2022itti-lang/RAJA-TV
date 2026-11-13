@@ -222,9 +222,9 @@ function loadFresh(force){
     var logo = new Image();
     logo.onload = logo.onerror = function(){
       Promise.all(five.map(function(o){ return loadImg(o.x.b || o.x.p).then(function(img){ o.img = img; return o.x.b ? loadImg(o.x.p).then(function(p){ o.poster = p; }) : (o.poster = img); }); })).then(function(){
-        F.posters = five.map(function(o){ return drawFresh(o, logo.complete && logo.naturalWidth ? logo : null); });
+        F.posters = five.map(function(o){ return keep(drawFresh(o, logo.complete && logo.naturalWidth ? logo : null)); });
         var h = '<button class="btn acc full" id="fshare">📤 نشر 5 بوسترات للحالة</button><div class="small muted">آخر تحديث: ' + new Date(r.at).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit" }) + '</div>' +
-          '<div class="row" style="gap:8px;overflow-x:auto">' + F.posters.map(function(c){ return '<img src="' + c.toDataURL("image/jpeg", 0.85) + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
+          '<div class="row" style="gap:8px;overflow-x:auto">' + F.posters.map(function(c){ return '<img src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
         h += '<h2 style="margin-top:14px">بوسترات الدعاية</h2><div class="small muted">إعلانات لـ RAJA TV من جديد سيرفراتك ومباريات الليلة.</div><div id="ads" class="muted small">جاري التجهيز…</div>';
         r.servers.forEach(function(s, k){
           h += '<div class="card stack"><div class="row"><b>🖥️ ' + esc(s.name) + '</b><span class="sp"></span><button class="btn sm" data-sv="' + k + '">📤 نشر</button></div>' +
@@ -236,7 +236,7 @@ function loadFresh(force){
         box.querySelectorAll("button[data-sv]").forEach(function(b){ b.onclick = function(){
           var s = r.servers[+b.dataset.sv];
           b.disabled = true; b.textContent = "…";
-          Promise.all(s.items.slice(0, 5).map(function(x){ return loadImg(x.b || x.p).then(function(img){ return loadImg(x.p).then(function(p){ return drawFresh({ x: x, s: s, img: img, poster: p }, logo); }); }); }))
+          Promise.all(s.items.slice(0, 5).map(function(x){ return loadImg(x.b || x.p).then(function(img){ return loadImg(x.p).then(function(p){ return keep(drawFresh({ x: x, s: s, img: img, poster: p }, logo)); }); }); }))
             .then(function(list){ b.disabled = false; b.textContent = "📤 نشر"; shareCanvases(list, "RAJA-TV-" + s.name); });
         }; });
       });
@@ -323,16 +323,23 @@ function makeAds(r, all, logo){
       adSubscribe(v[0].concat(v[1]), logo, S.data.downloader_code)
     ];
     if (v[3].length) ads.splice(2, 0, adMatches(v[3], logo));
-    F.ads = ads.slice(0, 5);
+    F.ads = ads.slice(0, 5).map(keep);
     box.className = "stack";
     box.innerHTML = '<button class="btn acc full" id="adshare">📤 نشر ' + F.ads.length + ' بوسترات دعاية</button>' +
-      '<div class="row" style="gap:8px;overflow-x:auto">' + F.ads.map(function(c){ return '<img src="' + c.toDataURL("image/jpeg", 0.85) + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
+      '<div class="row" style="gap:8px;overflow-x:auto">' + F.ads.map(function(c){ return '<img src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
     document.getElementById("adshare").onclick = function(){ shareCanvases(F.ads, "RAJA-TV-ad"); };
   });
 }
+// Each drawn image is kept as a JPEG picture and its canvas freed at once: an iPhone has little memory for
+// canvases, and when it runs out a new canvas cannot draw (the tab then hung on «جاري تجهيز الجدول»).
+function keep(cv){
+  var u = cv.toDataURL("image/jpeg", 0.9);
+  cv.width = 1; cv.height = 1;
+  return u;
+}
 function shareCanvases(list, name){
   var files = list.map(function(c, i){
-    var b64 = c.toDataURL("image/jpeg", 0.9).split(",")[1], bin = atob(b64), arr = new Uint8Array(bin.length);
+    var b64 = (typeof c === "string" ? c : c.toDataURL("image/jpeg", 0.9)).split(",")[1], bin = atob(b64), arr = new Uint8Array(bin.length);
     for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
     return new File([arr], name + "-" + (i + 1) + ".jpg", { type: "image/jpeg" });
   });
@@ -436,24 +443,25 @@ function loadMatches(day){
     if (!document.getElementById("mres")) return;
     if (!r.matches.length){ box.innerHTML = '<div class="card muted">ما فيه مباريات في البطولات الكبيرة ' + (day === dayStr(0) ? "اليوم" : "هذا اليوم") + '.</div>'; return; }
     var logo = new Image();
-    logo.onload = logo.onerror = function(){
+    logo.onload = logo.onerror = function(){ try { drawAll(); } catch (e) { box.innerHTML = '<div class="err">ما قدرنا نرسم الصور: ' + esc(e.message || e) + '. حدّث الصفحة وجرب مرة ثانية.</div>'; } };
+    function drawAll(){
       var pages = [];
       for (var i = 0; i < r.matches.length; i += PER_IMAGE) pages.push(r.matches.slice(i, i + PER_IMAGE));
-      M.images = pages.map(function(list, i){ return drawSchedule(list, day, i + 1, pages.length, logo.complete && logo.naturalWidth ? logo : null); });
+      M.images = pages.map(function(list, i){ return keep(drawSchedule(list, day, i + 1, pages.length, logo.complete && logo.naturalWidth ? logo : null)); });
       box.innerHTML = '<button class="btn acc full" id="mshare">📤 نشر (' + M.images.length + (M.images.length > 1 ? " صور" : " صورة") + ')</button>' +
         '<div class="small muted">' + r.matches.length + ' مباراة. القناة تطلع إذا لقيناها في دليل البرامج.</div>' +
-        M.images.map(function(c){ return '<img src="' + c.toDataURL("image/png") + '" style="width:100%;border-radius:14px;border:1px solid var(--line)">'; }).join("");
+        M.images.map(function(c){ return '<img src="' + c + '" style="width:100%;border-radius:14px;border:1px solid var(--line)">'; }).join("");
       document.getElementById("mshare").onclick = shareSchedule;
       // One poster per match, in the style of the app's «جدول المباريات» channel.
       var each = r.matches.filter(function(m){ return m.state !== "post"; }).slice(0, 12);
       if (each.length){
-        M.posters = each.map(function(m){ return drawMatchPoster(m, logo.complete && logo.naturalWidth ? logo : null); });
+        M.posters = each.map(function(m){ return keep(drawMatchPoster(m, logo.complete && logo.naturalWidth ? logo : null)); });
         box.insertAdjacentHTML("beforeend", '<h2 style="margin-top:14px">بوستر لكل مباراة</h2><button class="btn acc full" id="mpshare">📤 نشر ' + M.posters.length + ' بوستر</button>' +
-          '<div class="row" style="gap:8px;overflow-x:auto">' + M.posters.map(function(c, i){ return '<img data-i="' + i + '" src="' + c.toDataURL("image/jpeg", 0.85) + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div><div class="small muted">اضغط بوستر لنشره لحاله.</div>');
+          '<div class="row" style="gap:8px;overflow-x:auto">' + M.posters.map(function(c, i){ return '<img data-i="' + i + '" src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div><div class="small muted">اضغط بوستر لنشره لحاله.</div>');
         document.getElementById("mpshare").onclick = function(){ shareCanvases(M.posters, "RAJA-TV-match"); };
         box.querySelectorAll("img[data-i]").forEach(function(im){ im.onclick = function(){ shareCanvases([M.posters[+im.dataset.i]], "RAJA-TV-match"); }; });
       }
-    };
+    }
     loadCrests(r.matches).then(function(){ logo.src = "/mark.webp"; });
   }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
@@ -543,9 +551,9 @@ function drawMatchPoster(m, logo){
 }
 function shareSchedule(){
   var files = M.images.map(function(c, i){
-    var b64 = c.toDataURL("image/png").split(",")[1], bin = atob(b64), arr = new Uint8Array(bin.length);
+    var b64 = (typeof c === "string" ? c : c.toDataURL("image/jpeg", 0.9)).split(",")[1], bin = atob(b64), arr = new Uint8Array(bin.length);
     for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
-    return new File([arr], "RAJA-TV-matches-" + M.day + (M.images.length > 1 ? "-" + (i + 1) : "") + ".png", { type: "image/png" });
+    return new File([arr], "RAJA-TV-matches-" + M.day + (M.images.length > 1 ? "-" + (i + 1) : "") + ".jpg", { type: "image/jpeg" });
   });
   var text = "لن تفوتك مباراة مع RAJA TV ⚽";
   try {

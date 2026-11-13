@@ -731,7 +731,8 @@ export class PanelApp {
     const minor = /^(eng\.[3-9]|eng\.trophy|eng\.national|club\.friendly|.*\.(3|4|5)$)/;
     const order = new Map(LEAGUES.map(([c], i) => [c, i]));
     const list = (f.m || []).filter((x) => riyadhDay(x.ko) === day && !minor.test(x.l) && (f.leagues || {})[x.l]);
-    await this.learnArabic(list.flatMap((x) => [x.h.n, x.a.n]));
+    // Names still missing are learnt behind the answer (the AI can take seconds); they show next time.
+    this.learnArabic(list.flatMap((x) => [x.h.n, x.a.n])).catch(() => {});
     let guide = null;
     try {
       const r = await this.fetchGuide();
