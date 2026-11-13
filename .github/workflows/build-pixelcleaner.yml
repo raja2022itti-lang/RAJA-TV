@@ -1,5 +1,5 @@
-# TEST build of the experimental pixel cleaner. It never publishes anything: no release, no public repo,
-# no customer sees it. The APK is only a downloadable file on the run page (installs next to RAJA TV as
+# TEST build of the experimental pixel cleaner. Nothing reaches customers: the APK goes only to the run page and to a
+# PRE-release of this PRIVATE repo (the app and the panel read releases from the public -Download repo only, so it is invisible to them) (installs next to RAJA TV as
 # "RAJA TV (تجريبي)", package com.raja.tv.exp, signed with a test key).
 name: Build RAJA TV pixel cleaner (test only)
 
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -43,3 +43,11 @@ jobs:
           name: RAJA-TV-pixelcleaner-test
           path: RAJA-TV-pixelcleaner-test.apk
           retention-days: 14
+      - name: Pre-release in this private repo (for the owner's test)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "pixelcleaner-test-${{ github.run_number }}" RAJA-TV-pixelcleaner-test.apk \
+            --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "Pixel cleaner TEST ${{ github.run_number }} (not for customers)" \
+            --notes "Experimental test build, package com.raja.tv.exp. Not published to customers."
