@@ -245,10 +245,15 @@ function loadFresh(force){
   }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 // ---- advertising posters (1080×1920): a wall of the newest, new episodes, tonight's matches, subscribe, a server
+var AD_THEME = 0;
 function adBase(c, W, H){
   c.fillStyle = "#070708"; c.fillRect(0, 0, W, H);
-  var g = c.createRadialGradient(W * 0.8, 0, 60, W * 0.8, 0, 1300); g.addColorStop(0, "rgba(255,208,0,.28)"); g.addColorStop(1, "rgba(255,208,0,0)");
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  var t = AD_THEME % 6, g;
+  if (t === 0 || t === 3){ g = c.createRadialGradient(t ? W * 0.2 : W * 0.8, 0, 60, t ? W * 0.2 : W * 0.8, 0, 1300); g.addColorStop(0, "rgba(255,208,0,.28)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  else if (t === 1){ g = c.createRadialGradient(W / 2, H, 80, W / 2, H, 1500); g.addColorStop(0, "rgba(255,208,0,.32)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  else if (t === 2){ c.save(); c.globalAlpha = 0.08; c.fillStyle = "#FFD000"; for (var k = -4; k < 12; k++){ c.beginPath(); c.moveTo(k * 220, 0); c.lineTo(k * 220 + 90, 0); c.lineTo(k * 220 - 600, H); c.lineTo(k * 220 - 690, H); c.closePath(); c.fill(); } c.restore(); }
+  else if (t === 4){ g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#1a1405"); g.addColorStop(0.5, "#070708"); g.addColorStop(1, "#1a1405"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+  else { c.save(); c.strokeStyle = "rgba(255,208,0,.10)"; c.lineWidth = 3; for (var r = 200; r < 2200; r += 160){ c.beginPath(); c.arc(W / 2, H * 0.42, r, 0, Math.PI * 2); c.stroke(); } c.restore(); }
 }
 function adHead(c, W, logo, title, sub){
   if (logo) c.drawImage(logo, W / 2 - 80, 70, 160, 160 * (logo.naturalHeight / logo.naturalWidth || 1));
@@ -322,22 +327,40 @@ function viewAds(main){
 }
 // The advertising ideas: only RAJA TV itself (no titles, no matches). Each hour eight others, in another look.
 var PROMOS = [
-  ["اشترك الحين", "قنوات · أفلام · مسلسلات · مباريات", ["كل القنوات الرياضية بجودة عالية", "أحدث الأفلام والمسلسلات أول بأول", "جدول المباريات والقنوات الناقلة", "تطبيق للتلفزيون والجوال"], "راسلنا للاشتراك 📩"],
-  ["كل شي في تطبيق واحد", "RAJA TV", ["قنوات مباشرة", "مكتبة أفلام ضخمة", "مسلسلات عربية وأجنبية", "مباريات كل يوم"], "حمّله الحين 📲"],
-  ["شاهد في أي مكان", "تلفزيونك وجوالك بنفس الاشتراك", ["واجهة مخصصة للتلفزيون", "واجهة مخصصة للجوال", "كمّل من وين ما وقفت", "مفضلتك محفوظة"], "اشترك واستمتع 📺"],
-  ["لا تفوتك مباراة", "جدول المباريات داخل التطبيق", ["مواعيد المباريات بتوقيت السعودية", "القناة الناقلة لكل مباراة", "الملعب والبطولة", "يتحدث كل يوم لحاله"], "RAJA TV معك ⚽"],
-  ["الجديد يوصلك أول", "قناة «جديد الأفلام والمسلسلات»", ["كل ما ينزل فيلم جديد", "كل ما تنزل حلقة جديدة", "تشوفه أول بأول", "بدون ما تدوّر"], "شغّل القناة وتابع 🎬"],
-  ["فيلمك مو موجود؟", "اطلبه من داخل التطبيق", ["اكتب اسم الفيلم أو المسلسل", "نوصله للسيرفر", "يوصلك تنبيه أول ما ينضاف", "بالعربي وبكل سهولة"], "اطلب الحين 🎞️"],
-  ["سهرتك علينا", "أفلام · مسلسلات · رياضة", ["اختر من آلاف الأفلام", "مسلسلات رمضان وغيرها", "قنوات الأطفال والعائلة", "والمباريات بعد"], "اشترك الليلة 🍿"],
-  ["تحميل سهل", "ثبّت RAJA TV بخطوة وحدة", ["افتح تطبيق Downloader", "اكتب الكود", "ثبّت التطبيق", "سجّل دخولك واستمتع"], "@code"],
-  ["ليش RAJA TV؟", "لأنك تستاهل الأفضل", ["تطبيق سريع وخفيف", "تصميم عربي مريح", "دعم ومتابعة", "تحديثات مستمرة"], "جرّب وشوف بنفسك ✨"],
-  ["العائلة كلها", "اشتراك واحد يكفي الكل", ["كرتون وأطفال", "أفلام عربية وتركية", "مسلسلات خليجية", "رياضة للشباب"], "راسلنا الحين 👨‍👩‍👧"],
-  ["عشّاق الكورة", "كل الدوريات في مكان واحد", ["الدوري السعودي", "الدوريات الأوروبية", "البطولات القارية والمنتخبات", "مع جدول يومي للمباريات"], "اشترك قبل المباراة ⚽"],
-  ["جودة تفرق", "صورة واضحة على شاشتك", ["قنوات HD و4K", "تشغيل سريع", "إعدادات ألوان للشاشة", "صوت وترجمة تختارها"], "RAJA TV 🦅"]
+  ["اشترك الحين", "قنوات · أفلام · مسلسلات · مباريات"], ["كل شي في تطبيق واحد", "RAJA TV"], ["شاهد في أي مكان", "تلفزيونك وجوالك بنفس الاشتراك"],
+  ["لا تفوتك مباراة", "جدول المباريات داخل التطبيق"], ["الجديد يوصلك أول", "أفلام وحلقات جديدة كل يوم"], ["فيلمك مو موجود؟", "اطلبه من داخل التطبيق"],
+  ["سهرتك علينا", "أفلام · مسلسلات · رياضة"], ["تحميل سهل", "ثبّت RAJA TV بخطوة وحدة"], ["ليش RAJA TV؟", "لأنك تستاهل الأفضل"],
+  ["العائلة كلها", "اشتراك واحد يكفي الكل"], ["عشّاق الكورة", "كل الدوريات في مكان واحد"], ["جودة تفرق", "صورة واضحة على شاشتك"],
+  ["ترفيه بلا حدود", "آلاف الأفلام والمسلسلات"], ["ودّع الملل", "دايم فيه شي يستاهل"], ["جهّز الفشار 🍿", "الليلة سهرة سينما"],
+  ["كل الدوريات", "روشن · الإنجليزي · الإسباني · الأبطال"], ["حمّل وشاهد بدون نت", "فيلمك معك في كل مكان"], ["تجربة مختلفة", "تطبيق مصمم لك"],
+  ["مسلسلاتك المفضلة", "عربية · خليجية · تركية · أجنبية"], ["عالم الأطفال", "كرتون وبرامج آمنة لأطفالك"], ["متعة المشاهدة", "بجودة وثبات"],
+  ["اشتراكك جاهز", "خلال دقائق تبدأ المشاهدة"], ["كل جديد أول بأول", "قناة «جديد الأفلام والمسلسلات»"], ["RAJA TV", "رفيقك في كل سهرة"]
 ];
+var AD_POINTS = [
+  ["كل القنوات الرياضية بجودة عالية", "أحدث الأفلام والمسلسلات أول بأول", "جدول المباريات والقنوات الناقلة", "تطبيق للتلفزيون والجوال"],
+  ["قنوات مباشرة", "مكتبة أفلام ضخمة", "مسلسلات عربية وأجنبية", "مباريات كل يوم"],
+  ["واجهة مخصصة للتلفزيون", "واجهة مخصصة للجوال", "كمّل من وين ما وقفت", "مفضلتك محفوظة"],
+  ["مواعيد المباريات بتوقيت السعودية", "القناة الناقلة لكل مباراة", "الملعب والبطولة", "يتحدث كل يوم لحاله"],
+  ["كل ما ينزل فيلم جديد", "كل ما تنزل حلقة جديدة", "تشوفه أول بأول", "بدون ما تدوّر"],
+  ["اكتب اسم الفيلم أو المسلسل", "نوصله للسيرفر", "يوصلك تنبيه أول ما ينضاف", "بالعربي وبكل سهولة"],
+  ["حمّل الفيلم أو الموسم كامل", "شاهده بدون إنترنت", "في السفر والطيارة", "على الجوال والتلفزيون"],
+  ["كرتون وأطفال", "أفلام عربية وتركية", "مسلسلات خليجية", "رياضة للشباب"],
+  ["تطبيق سريع وخفيف", "تصميم عربي مريح", "دعم ومتابعة", "تحديثات مستمرة"],
+  ["قنوات HD و4K", "تشغيل سريع", "إعدادات ألوان للشاشة", "صوت وترجمة تختارها"],
+  ["الدوري السعودي", "الدوريات الأوروبية", "البطولات القارية", "مباريات المنتخبات"],
+  ["اشترك", "ثبّت التطبيق", "سجّل دخولك", "واستمتع"]
+];
+var AD_FOOTS = ["راسلنا للاشتراك 📩", "اشترك الحين ✨", "حمّله الحين 📲", "اشترك واستمتع 📺", "RAJA TV معك ⚽", "شغّل وتابع 🎬", "اطلب الحين 🎞️", "اشترك الليلة 🍿", "@code", "جرّب وشوف بنفسك ✨", "راسلنا الحين 💬", "لا تفوّت العرض 🔥"];
+// Poster [k] of set [n]: its own title, line, points, ending, look and background; no two alike in a set.
+function adSpec(n, k){
+  var x = n * 8 + k;
+  var t = PROMOS[(x * 5 + Math.floor(n / 3)) % PROMOS.length];
+  return { title: t[0], sub: t[1], points: AD_POINTS[(x * 7 + n) % AD_POINTS.length], foot: AD_FOOTS[(x * 3 + n * 5) % AD_FOOTS.length], look: (x * 5 + n) % 6, theme: (x * 7 + n * 3) % 6 };
+}
 function adPromo(P, logo, imgs, look, code){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000";
-  var title = P[0], sub = P[1], bullets = P[2], foot = P[3] === "@code" ? (code ? "كود Downloader: " + code : "راسلنا للاشتراك 📩") : P[3];
+  var title = P.title, sub = P.sub, bullets = P.points, foot = P.foot === "@code" ? (code ? "كود Downloader: " + code : "راسلنا للاشتراك 📩") : P.foot;
+  AD_THEME = P.theme;
   adBase(c, W, H);
   c.direction = "rtl"; c.textBaseline = "alphabetic";
   if (look === 0){
@@ -373,6 +396,29 @@ function adPromo(P, logo, imgs, look, code){
       c.fillStyle = "#171300"; c.textAlign = "center"; c.font = "900 40px -apple-system, system-ui, sans-serif"; c.fillText(String(i + 1), W - 110, y);
       c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, t, W - 260, 50, "800"); c.fillText(t, W - 180, y);
     });
+  } else if (look === 4){
+    // The eagle large in a gold ring, the title under it.
+    c.save(); c.shadowColor = "rgba(255,208,0,.6)"; c.shadowBlur = 60;
+    c.lineWidth = 10; c.strokeStyle = Y; c.beginPath(); c.arc(W / 2, 520, 300, 0, Math.PI * 2); c.stroke(); c.restore();
+    if (logo){ var lw = 400, lh = lw * (logo.naturalHeight / logo.naturalWidth || 1); c.drawImage(logo, W / 2 - lw / 2, 520 - lh / 2, lw, lh); }
+    c.textAlign = "center";
+    var tg2 = c.createLinearGradient(0, 900, 0, 1020); tg2.addColorStop(0, "#FFE9A0"); tg2.addColorStop(1, "#B8860B"); c.fillStyle = tg2;
+    fit(c, title, W - 120, 120, "900"); c.fillText(title, W / 2, 1010);
+    c.fillStyle = "#fff"; fit(c, sub, W - 140, 50, "700"); c.fillText(sub, W / 2, 1100);
+    c.fillStyle = "#ddd"; fit(c, bullets.slice(0, 2).join("  ·  "), W - 120, 40, "700"); c.fillText(bullets.slice(0, 2).join("  ·  "), W / 2, 1230);
+    fit(c, bullets.slice(2).join("  ·  "), W - 120, 40, "700"); c.fillText(bullets.slice(2).join("  ·  "), W / 2, 1300);
+  } else if (look === 5){
+    // A gold ticket with torn edges.
+    if (logo) c.drawImage(logo, W / 2 - 80, 80, 160, 160 * (logo.naturalHeight / logo.naturalWidth || 1));
+    var tx = 90, ty = 360, tw = W - 180, th = 1150;
+    c.fillStyle = Y; roundRect(tx, c, ty, tw, th, 40); c.fill();
+    c.fillStyle = "#070708"; [ty + 300, ty + 900].forEach(function(y){ c.beginPath(); c.arc(tx, y, 46, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(tx + tw, y, 46, 0, Math.PI * 2); c.fill(); });
+    c.setLineDash([22, 18]); c.strokeStyle = "rgba(23,19,0,.5)"; c.lineWidth = 4;
+    [ty + 300, ty + 900].forEach(function(y){ c.beginPath(); c.moveTo(tx + 70, y); c.lineTo(tx + tw - 70, y); c.stroke(); }); c.setLineDash([]);
+    c.textAlign = "center"; c.fillStyle = "#171300"; fit(c, title, tw - 120, 110, "900"); c.fillText(title, W / 2, ty + 190);
+    fit(c, sub, tw - 120, 44, "800"); c.fillText(sub, W / 2, ty + 260);
+    bullets.forEach(function(t, i){ fit(c, "★  " + t, tw - 140, 44, "800"); c.fillText("★  " + t, W / 2, ty + 420 + i * 110); });
+    c.font = "900 54px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText("RAJA TV", W / 2, ty + 1050); c.direction = "rtl";
   } else {
     // Four gold-edged tiles.
     adHead(c, W, logo, title, sub);
@@ -405,8 +451,10 @@ function makeAds(){
         try {
           var P = S.data.prices || {}, code = S.data.downloader_code;
           // Eight others each hour: the prices (on Friday its offer, first) and seven ideas, each in a look of its own.
-          var ideas = rot(PROMOS, (hour * 7) % PROMOS.length).slice(0, 7);
-          var list = ideas.map(function(p, i){ return function(){ return adPromo(p, L, imgs, (hour * 3 + i) % 4, code); }; });
+          // Seven posters, each from its own mix of title, line, points, ending, look and background.
+          var specs = [], seen = {};
+          for (var k = 0; specs.length < 7 && k < 40; k++){ var sp = adSpec(hour, k); if (seen[sp.title]) continue; seen[sp.title] = 1; specs.push(sp); }
+          var list = specs.map(function(sp){ return function(){ return adPromo(sp, L, imgs, sp.look, code); }; });
           var prices = function(){ return adPrices(L, P, isFriday()); };
           if (isFriday() && P.offer) list.unshift(prices); else list.splice(hour % 8, 0, prices);
           A.ads = list.slice(0, 8).map(function(f){ return keep(f()); });
