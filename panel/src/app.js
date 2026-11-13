@@ -747,6 +747,8 @@ export class PanelApp {
         id: x.id, league: x.l, league_ar: COMP_AR[x.l] || this.arName(f.leagues[x.l].n, "L|") || f.leagues[x.l].n,
         time: x.ko, home: { ...team(x.h), score: x.hs }, away: { ...team(x.a), score: x.as }, state: x.st, detail: x.d,
         venue: x.v || "",
+        venue_ar: x.v ? this.arName(x.v, "V|") : "",
+        city: x.vc ? (this.arName(x.vc, "V|") || x.vc) : "",
       };
       m.channels = channelsFor(m, guide);
       return m;

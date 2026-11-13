@@ -444,9 +444,102 @@ function loadMatches(day){
         '<div class="small muted">' + r.matches.length + ' مباراة. القناة تطلع إذا لقيناها في دليل البرامج.</div>' +
         M.images.map(function(c){ return '<img src="' + c.toDataURL("image/png") + '" style="width:100%;border-radius:14px;border:1px solid var(--line)">'; }).join("");
       document.getElementById("mshare").onclick = shareSchedule;
+      // One poster per match, in the style of the app's «جدول المباريات» channel.
+      var each = r.matches.filter(function(m){ return m.state !== "post"; }).slice(0, 12);
+      if (each.length){
+        M.posters = each.map(function(m){ return drawMatchPoster(m, logo.complete && logo.naturalWidth ? logo : null); });
+        box.insertAdjacentHTML("beforeend", '<h2 style="margin-top:14px">بوستر لكل مباراة</h2><button class="btn acc full" id="mpshare">📤 نشر ' + M.posters.length + ' بوستر</button>' +
+          '<div class="row" style="gap:8px;overflow-x:auto">' + M.posters.map(function(c, i){ return '<img data-i="' + i + '" src="' + c.toDataURL("image/jpeg", 0.85) + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div><div class="small muted">اضغط بوستر لنشره لحاله.</div>');
+        document.getElementById("mpshare").onclick = function(){ shareCanvases(M.posters, "RAJA-TV-match"); };
+        box.querySelectorAll("img[data-i]").forEach(function(im){ im.onclick = function(){ shareCanvases([M.posters[+im.dataset.i]], "RAJA-TV-match"); }; });
+      }
     };
-    loadCrests(r.matches).then(function(){ logo.src = "/icon.png"; });
+    loadCrests(r.matches).then(function(){ logo.src = "/mark.webp"; });
   }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
+}
+// ---- a match poster (1080×1920), as the app channel draws a match: the screen split on a gold slash in the teams'
+// colours, their names large behind, the teams in gold hexagons, VS, the competition on a gold tag, and three
+// paper cards (the channel, the stadium, the time). Nothing made up: what is not known says «غير متوفر».
+var CH_AR = [[/be\s*in/i, "بي إن سبورتس"], [/\bssc\b/i, "إس إس سي"], [/ksa sport|saudi sport/i, "السعودية الرياضية"], [/thmanyah/i, "ثمانية"],
+  [/\bad\s*sport|abu\s*dhabi\s*sport/i, "أبوظبي الرياضية"], [/dubai sport/i, "دبي الرياضية"], [/al\s*kass|alkass/i, "الكأس"], [/\bon\s*sport/i, "أون سبورت"]];
+function channelAr(n){
+  n = String(n || ""); var hit = CH_AR.filter(function(p){ return p[0].test(n); })[0];
+  if (!hit) return n;
+  var num = (n.match(/(?:sports?|ssc|max|xtra|premium)\s*(\d{1,2})\b/i) || n.match(/\b(\d{1,2})\b(?!\s*k)/i) || [])[1];
+  var extra = /be\s*in/i.test(n) ? (/max/i.test(n) ? " ماكس" : /xtra|extra/i.test(n) ? " إكسترا" : /english|\ben\b/i.test(n) ? " الإنجليزية" : /french|\bfr\b/i.test(n) ? " الفرنسية" : "") : "";
+  return hit[1] + extra + (num ? " " + num : "");
+}
+function hexPath(c, cx, cy, w, h){
+  c.beginPath(); c.moveTo(cx, cy - h / 2); c.lineTo(cx + w / 2, cy - h / 4); c.lineTo(cx + w / 2, cy + h / 4);
+  c.lineTo(cx, cy + h / 2); c.lineTo(cx - w / 2, cy + h / 4); c.lineTo(cx - w / 2, cy - h / 4); c.closePath();
+}
+function shade(hex, k){
+  var n = parseInt(String(hex || "#21304f").slice(1), 16); if (isNaN(n)) n = 0x21304f;
+  var r = (n >> 16 & 255) * k, g = (n >> 8 & 255) * k, b = (n & 255) * k;
+  return "rgb(" + (r | 0) + "," + (g | 0) + "," + (b | 0) + ")";
+}
+function tornCard(c, x, y, w, h, fill){
+  c.beginPath(); c.moveTo(x, y + 6);
+  for (var i = 1; i <= 12; i++) c.lineTo(x + w * i / 12, y + (i % 2 ? 0 : 6));
+  c.lineTo(x + w, y + h - 6);
+  for (var j = 11; j >= 0; j--) c.lineTo(x + w * j / 12, y + h - (j % 2 ? 0 : 6));
+  c.closePath();
+  c.fillStyle = "rgba(0,0,0,.4)"; c.save(); c.translate(0, 10); c.fill(); c.restore();
+  c.fillStyle = fill; c.fill();
+}
+function drawMatchPoster(m, logo){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  var c = cv.getContext("2d"), Y = "#FFD000";
+  // The two halves on a slanted line: home on the right, away on the left.
+  var away = c.createLinearGradient(0, 0, W * 0.6, H); away.addColorStop(0, shade(m.away.color, 0.65)); away.addColorStop(1, shade(m.away.color, 0.25));
+  var home = c.createLinearGradient(W, 0, W * 0.4, H); home.addColorStop(0, shade(m.home.color, 0.65)); home.addColorStop(1, shade(m.home.color, 0.25));
+  c.fillStyle = away; c.beginPath(); c.moveTo(0, 0); c.lineTo(W * 0.62, 0); c.lineTo(W * 0.38, H); c.lineTo(0, H); c.closePath(); c.fill();
+  c.fillStyle = home; c.beginPath(); c.moveTo(W * 0.62, 0); c.lineTo(W, 0); c.lineTo(W, H); c.lineTo(W * 0.38, H); c.closePath(); c.fill();
+  c.strokeStyle = Y; c.lineWidth = 16; c.beginPath(); c.moveTo(W * 0.62, -20); c.lineTo(W * 0.38, H + 20); c.stroke();
+  // The teams' names, large and outlined, behind.
+  c.save(); c.translate(W / 2, 820); c.rotate(-Math.PI / 2); c.direction = "ltr"; c.textAlign = "center"; c.textBaseline = "middle";
+  c.font = "900 230px -apple-system, system-ui, sans-serif"; c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.16)";
+  c.strokeText(String(m.home.name || "").toUpperCase(), -40, -260); c.strokeText(String(m.away.name || "").toUpperCase(), 40, 260); c.restore();
+  // The app's logo, large, at the top.
+  c.direction = "rtl"; c.textBaseline = "alphabetic";
+  if (logo){ var lw = 190, lh = lw * (logo.naturalHeight / logo.naturalWidth || 1); c.drawImage(logo, W / 2 - lw / 2, 50, lw, lh); }
+  c.textAlign = "center"; c.fillStyle = Y; c.font = "900 46px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText("RAJA TV", W / 2, 300); c.direction = "rtl";
+  // The competition on a slanted gold tag.
+  c.font = "800 42px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tw = Math.min(W - 160, c.measureText(m.league_ar).width + 90);
+  c.fillStyle = Y; c.beginPath(); c.moveTo(W / 2 - tw / 2 + 20, 345); c.lineTo(W / 2 + tw / 2, 345); c.lineTo(W / 2 + tw / 2 - 20, 425); c.lineTo(W / 2 - tw / 2, 425); c.closePath(); c.fill();
+  c.fillStyle = "#050506"; fit(c, m.league_ar, tw - 60, 42, "800"); c.fillText(m.league_ar, W / 2, 400);
+  // The teams in gold hexagons, with their names; VS between.
+  [[m.home, W * 0.73], [m.away, W * 0.27]].forEach(function(p){
+    var t = p[0], cx = p[1], cy = 700;
+    hexPath(c, cx, cy, 330, 372); c.fillStyle = Y; c.fill();
+    hexPath(c, cx, cy, 284, 320); c.fillStyle = "#fff"; c.fill();
+    var img = t.logo && CRESTS[t.logo];
+    if (img && img.ok) c.drawImage(img, cx - 95, cy - 95, 190, 190);
+    else { c.fillStyle = shade(t.color, 0.8); c.textAlign = "center"; c.font = "900 76px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText(String(t.abbr || t.short || "?").slice(0, 3).toUpperCase(), cx, cy + 26); c.direction = "rtl"; }
+    c.fillStyle = "#fff"; c.textAlign = "center"; fit(c, t.ar, 420, 54, "900"); c.fillText(t.ar, cx, cy + 270);
+  });
+  c.textAlign = "center"; c.fillStyle = Y; c.shadowColor = "rgba(255,208,0,.7)"; c.shadowBlur = 40;
+  c.font = "900 120px -apple-system, system-ui, sans-serif"; c.direction = "ltr";
+  var live = m.state === "in";
+  c.fillText(live ? (m.home.score + " - " + m.away.score) : "VS", W / 2, 1180); c.shadowBlur = 0; c.direction = "rtl";
+  if (live){ c.fillStyle = "#ff6b6b"; c.font = "800 40px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("🔴 مباشر الحين", W / 2, 1250); }
+  // Three paper cards: the channel, the stadium, the time.
+  var cards = [
+    ["#1b1b1f", Y, "القناة الناقلة", m.channels && m.channels.length ? channelAr(m.channels[0]) : "غير متوفر", "📺"],
+    ["#efe3c4", "#1a1408", "الملعب", (m.venue_ar || m.venue) ? (m.venue_ar || m.venue) + (m.city ? " · " + m.city : "") : "غير متوفر", "🏟️"],
+    [Y, "#1a1408", "موعد المباراة", arTime(m.time) + " بتوقيت السعودية", "🕘"]
+  ];
+  cards.forEach(function(k, i){
+    var x = 70, y = 1330 + i * 170, w = W - 140, h = 140, tilt = [-0.012, 0.01, -0.008][i];
+    c.save(); c.translate(W / 2, y + h / 2); c.rotate(tilt); c.translate(-W / 2, -(y + h / 2));
+    tornCard(c, x, y, w, h, k[0]);
+    c.fillStyle = "#1a1408"; c.beginPath(); c.arc(W / 2, y + 4, 12, 0, Math.PI * 2); c.fill(); c.fillStyle = Y; c.beginPath(); c.arc(W / 2, y + 4, 7, 0, Math.PI * 2); c.fill();
+    c.textAlign = "right"; c.fillStyle = k[1]; c.globalAlpha = 0.75; c.font = "700 28px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText(k[2], x + w - 40, y + 52); c.globalAlpha = 1;
+    fit(c, k[3], w - 200, 46, "900"); c.fillText(k[3], x + w - 40, y + 108);
+    c.textAlign = "left"; c.font = "70px -apple-system, system-ui, sans-serif"; c.fillText(k[4], x + 30, y + 98);
+    c.restore();
+  });
+  return cv;
 }
 function shareSchedule(){
   var files = M.images.map(function(c, i){
