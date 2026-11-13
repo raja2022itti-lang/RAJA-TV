@@ -1,8 +1,13 @@
 package com.raja.tv.data
 
-import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
+import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -10,12 +15,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
-import java.net.InetSocketAddress
 import java.util.concurrent.TimeUnit
 
 /** Downloading for watching without internet: whole files, going on after a cut, refusing what is not a file. */
 class DownloadsTest {
-    private lateinit var server: HttpServer
+    private val server = MockWebServer()
     private val video = ByteArray(3_000_000) { (it % 251).toByte() }
     private var cutAt = -1
     private val http = OkHttpClient.Builder().readTimeout(5, TimeUnit.SECONDS).build()
@@ -23,32 +27,29 @@ class DownloadsTest {
     private val tmp = File(System.getProperty("java.io.tmpdir"), "dl-test-" + System.nanoTime()).apply { mkdirs() }
 
     @Before fun start() {
-        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        server.createContext("/movie/u/p/1.mp4") { x ->
-            val range = x.requestHeaders.getFirst("Range")
-            val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
-            x.responseHeaders.add("Content-Type", "video/mp4")
-            if (from > 0) x.responseHeaders.add("Content-Range", "bytes $from-${video.size - 1}/${video.size}")
-            x.sendResponseHeaders(if (from > 0) 206 else 200, (video.size - from).toLong())
-            x.responseBody.use { out ->
-                val end = if (cutAt in (from + 1) until video.size) cutAt else video.size
-                out.write(video, from, end - from)
-                out.flush()
-                if (end < video.size) { cutAt = -1; x.close(); return@use }
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                "/movie/u/p/1.mp4" -> {
+                    val from = request.getHeader("Range")?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+                    val end = if (cutAt in (from + 1) until video.size) cutAt.also { cutAt = -1 } else video.size
+                    MockResponse().setResponseCode(if (from > 0) 206 else 200)
+                        .setHeader("Content-Type", "video/mp4")
+                        .setBody(Buffer().write(video, from, end - from))
+                        // Cut: the length promised is the whole rest, the bytes sent stop early.
+                        .setHeader("Content-Length", video.size - from)
+                        .apply { if (end < video.size) socketPolicy = SocketPolicy.DISCONNECT_AT_END }
+                }
+                "/movie/u/p/page.mp4" -> MockResponse().setHeader("Content-Type", "text/html").setBody("<html>blocked</html>")
+                "/movie/u/p/denied.mp4" -> MockResponse().setResponseCode(403)
+                else -> MockResponse().setResponseCode(404)
             }
         }
-        server.createContext("/movie/u/p/page.mp4") { x ->
-            x.responseHeaders.add("Content-Type", "text/html")
-            val b = "<html>blocked</html>".toByteArray()
-            x.sendResponseHeaders(200, b.size.toLong()); x.responseBody.use { it.write(b) }
-        }
-        server.createContext("/movie/u/p/denied.mp4") { x -> x.sendResponseHeaders(403, -1); x.close() }
         server.start()
-        base = "http://127.0.0.1:${server.address.port}"
+        base = server.url("/").toString().trimEnd('/')
     }
 
     @After fun stop() {
-        server.stop(0)
+        server.shutdown()
         tmp.deleteRecursively()
     }
 

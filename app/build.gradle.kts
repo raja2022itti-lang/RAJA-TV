@@ -97,4 +97,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // The real org.json for tests that read the panel's JSON (Android's copy is a stub on the JVM).
     testImplementation("org.json:json:20240303")
+    // A small HTTP server for the download tests.
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
