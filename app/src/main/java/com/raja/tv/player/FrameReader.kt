@@ -10,35 +10,85 @@ import androidx.media3.ui.PlayerView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.raja.tv.data.Repo
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
  * The text drawn on the channel's picture (its match clock and score), read on the device now and then for the
  * score clock. A small copy of the frame is taken (the picture itself is not touched) and read with ML Kit,
  * which runs offline. Null when the picture cannot be copied (an old Android, a protected stream) or read.
+ *
+ * Kept from ever taking the app down: one reading at a time, each on its own copy, every error caught, each
+ * step given a few seconds at most; and when the app stopped during a reading (a crash in the reader itself),
+ * reading is switched off on this device (the score clock then keeps to the delay in the settings).
  */
 object FrameReader {
     private val reader by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
-    private var bmp: Bitmap? = null
+    private val one = Mutex()
+    private var checked = false
+
+    /** Whether the picture may be read on this device. */
+    private fun allowed(): Boolean {
+        val sp = Repo.store.sp
+        val version = com.raja.tv.BuildConfig.VERSION_CODE
+        if (!checked) {
+            checked = true
+            // Still marked as reading from the last run: the app stopped inside a reading (closing the app does
+            // that too now and then). Three times in a row: reading is switched off until the next version.
+            if (sp.getBoolean("ocr_busy", false)) {
+                val n = sp.getInt("ocr_stops", 0) + 1
+                sp.edit().putBoolean("ocr_busy", false).putInt("ocr_stops", n).apply()
+                if (n >= 3) sp.edit().putInt("ocr_off_version", version).putInt("ocr_stops", 0).apply()
+            }
+        }
+        return sp.getInt("ocr_off_version", -1) != version
+    }
 
     suspend fun read(view: PlayerView?): List<String>? {
-        if (view == null || Build.VERSION.SDK_INT < 24) return null
+        if (view == null || Build.VERSION.SDK_INT < 24 || !allowed()) return null
         val sv = view.videoSurfaceView as? SurfaceView ?: return null
-        if (!sv.holder.surface.isValid) return null
-        val b = bmp ?: Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888).also { bmp = it }
-        val ok = runCatching {
-            suspendCancellableCoroutine<Boolean> { c ->
-                PixelCopy.request(sv, b, { r -> if (c.isActive) c.resume(r == PixelCopy.SUCCESS) }, Handler(Looper.getMainLooper()))
+        return one.withLock {
+            val sp = Repo.store.sp
+            sp.edit().putBoolean("ocr_busy", true).commit()
+            try {
+                if (!sv.holder.surface.isValid || sv.width == 0) return@withLock null
+                val b = Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888)
+                val ok = withTimeoutOrNull(3_000) {
+                    suspendCancellableCoroutine<Boolean> { c ->
+                        try {
+                            PixelCopy.request(sv, b, { r -> if (c.isActive) c.resume(r == PixelCopy.SUCCESS) }, Handler(Looper.getMainLooper()))
+                        } catch (e: Throwable) {
+                            if (c.isActive) c.resume(false)
+                        }
+                    }
+                } ?: false
+                if (!ok) return@withLock null
+                val text = withTimeoutOrNull(5_000) {
+                    suspendCancellableCoroutine<List<String>?> { c ->
+                        try {
+                            reader.process(InputImage.fromBitmap(b, 0))
+                                .addOnSuccessListener { t -> if (c.isActive) c.resume(t.textBlocks.flatMap { bl -> bl.lines.map { it.text } }) }
+                                .addOnFailureListener { if (c.isActive) c.resume(null) }
+                        } catch (e: Throwable) {
+                            if (c.isActive) c.resume(null)
+                        }
+                    }
+                }
+                // A reading went through: the count of stops starts again.
+                if (sp.getInt("ocr_stops", 0) != 0) sp.edit().putInt("ocr_stops", 0).apply()
+                text
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                null
+            } finally {
+                sp.edit().putBoolean("ocr_busy", false).apply()
+                // The copy is left to the garbage collector (never freed while the reader may still hold it).
             }
-        }.getOrDefault(false)
-        if (!ok) return null
-        return runCatching {
-            suspendCancellableCoroutine<List<String>?> { c ->
-                reader.process(InputImage.fromBitmap(b, 0))
-                    .addOnSuccessListener { t -> if (c.isActive) c.resume(t.textBlocks.flatMap { bl -> bl.lines.map { it.text } }) }
-                    .addOnFailureListener { if (c.isActive) c.resume(null) }
-            }
-        }.getOrNull()
+        }
     }
 }

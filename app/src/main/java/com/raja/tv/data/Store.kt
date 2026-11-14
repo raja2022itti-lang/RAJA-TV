@@ -24,7 +24,7 @@ data class Resume(
  * ([SecretStore]: AES-256-GCM, key in the Android Keystore); settings stay as they were.
  */
 class Store(context: Context) {
-    private val sp = context.applicationContext.getSharedPreferences("raja", Context.MODE_PRIVATE)
+    val sp = context.applicationContext.getSharedPreferences("raja", Context.MODE_PRIVATE)
     private val kv = PrefsKv(sp)
 
     /** Seals the secrets, and the cached catalogue (every channel link carries the login). */
