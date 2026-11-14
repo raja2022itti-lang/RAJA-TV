@@ -349,16 +349,17 @@ function makeOffers(){
       var L = logo.complete && logo.naturalWidth ? logo : null, P = S.data.prices || {}, seen = adSeen();
       if (seen.v !== 3) seen = { v: 3 };
       // One of each kind: a discount, free days, both, several devices, renewal, a friend.
-      var offers = adOffers(P), made = [];
+      var offers = adOffers(P), made = [], texts = [];
       if (seen.offerN !== offers.length){ for (var z = 0; z < 6; z++) seen["offer" + z] = null; seen.offerN = offers.length; }
       [0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; }).forEach(function(kd){
         var mine = offers.filter(function(o){ return o.kind === kd; });
         var O = mine[adDeal(seen, "offer" + kd, mine.length)];
         made.push(keep(adOffer(L, P, O, adDeal(seen, "offerLook", 2), adDeal(seen, "offerBg", 12))));
+        texts.push(adOfferText(O, S.data.downloader_code));
       });
       try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
       AD_THEME = 0;
-      OF.ads = made; OF.prices = keep(adPrices(L, P, isFriday()));
+      OF.ads = made; OF.texts = texts; OF.prices = keep(adPrices(L, P, isFriday()));
     } catch (e) {
       if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>';
       return;
@@ -367,14 +368,44 @@ function makeOffers(){
   };
   logo.src = "/mark.webp";
 }
+// The message sent with an offer (to groups and broadcast lists): its own opening, the offer, three things
+// RAJA TV has, the time line and a closing, each picked anew.
+function adOfferText(O, code){
+  var pick = function(a){ return a[Math.floor(Math.random() * a.length)]; };
+  var open = ["🔥 عرض خاص من RAJA TV 🔥", "📢 لا يفوتك العرض!", "✨ عرض جديد وصل ✨", "🎉 فرصتك الحين مع RAJA TV", "⚡ عرض لفترة محدودة ⚡", "👑 RAJA TV يقدم لك", "🚨 عرض ما يتفوّت 🚨", "💥 الحق العرض قبل لا يخلص"];
+  var has = ["📺 قنوات عربية وعالمية", "⚽ كل المباريات والدوريات", "🎬 أحدث الأفلام", "🍿 مسلسلات أول بأول", "📱 يشتغل على التلفزيون والجوال", "⚡ تفعيل سريع", "💬 دعم ومتابعة", "🗓️ جدول المباريات داخل التطبيق", "🆕 قناة لجديد الأفلام والمسلسلات", "👨‍👩‍👧 محتوى لكل العائلة"]
+    .sort(function(){ return Math.random() - 0.5; }).slice(0, 3);
+  var close = ["📩 راسلنا الحين واحجز العرض", "💬 للاشتراك راسلني على الخاص", "👇 راسلني وأفعّل لك على طول", "📲 احجز مكانك قبل لا يخلص العرض", "✅ التفعيل خلال دقائق، راسلنا الحين"];
+  var L = [pick(open), "", "🎯 " + O.head, "📦 " + O.plan];
+  if (O.old && O.now) L.push("💰 بدل " + O.old + " ريال صار بـ " + O.now + " ريال بس");
+  else if (O.now) L.push("💰 السعر: " + O.now + " ريال");
+  if (O.free) L.push("🎁 " + O.free);
+  if (O.note) L.push("✅ " + O.note);
+  L.push("", "مع RAJA TV:");
+  has.forEach(function(h){ L.push(h); });
+  L.push("", "⏳ " + (O.when || "العرض لفترة محدودة"), pick(close));
+  if (code) L.push("⬇️ كود التطبيق في Downloader: " + code);
+  return L.join("\n");
+}
+function copyText(t, btn){
+  var done = function(){ if (btn){ var o = btn.textContent; btn.textContent = "✅ تم النسخ"; setTimeout(function(){ btn.textContent = o; }, 1500); } };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(done, function(){ copyOld(t); done(); }); } catch (e) {}
+  copyOld(t); done();
+}
+function copyOld(t){ var a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (e) {} a.remove(); }
 function showOffers(){
   var box = document.getElementById("ores"); if (!box) return;
   box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="ofnew">🔄 6 عروض جديدة</button><button class="btn" id="ofprice">💰 بوستر الأسعار</button></div>' +
-    '<div class="small muted">اختر العرض اللي يعجبك واضغط عليه عشان تنشره.</div>' +
-    '<div class="row" style="gap:8px;flex-wrap:wrap">' + OF.ads.map(function(c, i){ return '<img data-o="' + i + '" src="' + c + '" style="width:31%;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
+    '<div class="small muted">اختر العرض اللي يعجبك: «نشر» يرسل البوستر، و«نسخ النص» ينسخ رسالته عشان تلصقها في الرسايل الجماعية.</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-start">' + OF.ads.map(function(c, i){
+      return '<div style="width:48%"><img data-o="' + i + '" src="' + c + '" style="width:100%;border-radius:10px;border:1px solid var(--line)">' +
+        '<div class="row" style="gap:4px;margin-top:6px"><button class="btn acc" style="flex:1;padding:8px 4px;font-size:13px" data-s="' + i + '">📤 نشر</button><button class="btn" style="flex:1;padding:8px 4px;font-size:13px" data-t="' + i + '">📋 نسخ النص</button></div>' +
+        '<div class="small muted" style="white-space:pre-line;font-size:11px;margin-top:6px;max-height:110px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px">' + esc((OF.texts || [])[i] || "") + '</div></div>';
+    }).join("") + '</div>';
   document.getElementById("ofprice").onclick = function(){ shareCanvases([OF.prices], "RAJA-TV-prices"); };
   document.getElementById("ofnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم 6 عروض جديدة…</div>'; makeOffers(); };
-  box.querySelectorAll("img[data-o]").forEach(function(im){ im.onclick = function(){ shareCanvases([OF.ads[+im.dataset.o]], "RAJA-TV-offer"); }; });
+  box.querySelectorAll("img[data-o],button[data-s]").forEach(function(im){ im.onclick = function(){ var k = +(im.dataset.o || im.dataset.s); copyText(OF.texts[k]); shareCanvases([OF.ads[k]], "RAJA-TV-offer", OF.texts[k]); }; });
+  box.querySelectorAll("button[data-t]").forEach(function(b){ b.onclick = function(){ copyText(OF.texts[+b.dataset.t], b); }; });
 }
 function viewAds(main){
   main.innerHTML = '<h2>دعاية</h2><div class="small muted">8 بوسترات إعلانية لـ RAJA TV لحالة الواتساب. كل ساعة 8 إعلانات جديدة بأفكار وتصاميم مختلفة.</div>' +
@@ -860,15 +891,15 @@ function adOffers(P){
   var WHEN = ["العرض لفترة محدودة", "عرض هذا الأسبوع", "عرض نهاية الأسبوع", "عرض هذا الشهر", "العرض ساري لين ينتهي", "احجز العرض قبل لا يخلص"];
   function add(heads, o){ heads.forEach(function(hd, i){ [0, 2, 4].forEach(function(j){ out.push({ kind: o.kind, head: hd, plan: o.plan, old: o.old, now: o.now, note: o.note, free: o.free, when: WHEN[(i + j) % WHEN.length] }); }); }); }
   plans.forEach(function(p){
-    var name = p[1], price = p[2];
+    var name = p[1], price = p[2], the = /^\d/.test(name) ? name : "ال" + name, forIt = /^\d/.test(name) ? "لـ" + name : "لل" + name;
     p[3].forEach(function(d){ if (d >= price) return;
-      add(["خصم على الـ" + name, "وفّر " + d + " ريال", "سعر خاص للـ" + name, "الـ" + name + " بـ" + (price - d), "عرض الـ" + name, "خصم " + Math.round(d * 100 / price) + "٪"],
+      add(["خصم على " + the, "وفّر " + d + " ريال", "سعر خاص " + forIt, the + " بـ" + (price - d), "عرض " + the, "خصم " + Math.round(d * 100 / price) + "٪"],
         { kind: 0, plan: "اشتراك " + name, old: price, now: price - d, note: "وفّر " + d + " ريال" }); });
     p[4].forEach(function(f){
       add([name + " + " + f + " مجانًا", "هدية " + f, f + " علينا", "زيادة " + f, "اشترك " + name + " وخذ " + f, "مدة أطول بنفس السعر"],
         { kind: 1, plan: "اشتراك " + name + " ومعه " + f + " هدية", now: price, free: f + " مجانًا" }); });
     p[3].slice(0, 3).forEach(function(d){ p[4].slice(0, 2).forEach(function(f){
-      add(["خصم وهدية", "عرض مزدوج", "الـ" + name + " بـ" + (price - d) + " + " + f, "أقوى عرض للـ" + name],
+      add(["خصم وهدية", "عرض مزدوج", the + " بـ" + (price - d) + " + " + f, "أقوى عرض " + forIt],
         { kind: 2, plan: "اشتراك " + name + " ومعه " + f + " هدية", old: price, now: price - d, free: f + " مجانًا" }); }); });
     [2, 3, 4, 5].forEach(function(n){ [10, 15, 20, 25].forEach(function(pc){
       var full = price * n, now = Math.round(full * (100 - pc) / 100 / 5) * 5;
@@ -954,13 +985,13 @@ function adPrices(logo, P, friday){
   adFoot(c, W, H, offer ? "العرض ينتهي الليلة ⏳ راسلنا الحين" : "راسلنا للاشتراك 📩");
   return cv;
 }
-function shareCanvases(list, name){
+function shareCanvases(list, name, text){
   var files = list.map(function(c, i){
     var b64 = (typeof c === "string" ? c : c.toDataURL("image/jpeg", 0.9)).split(",")[1], bin = atob(b64), arr = new Uint8Array(bin.length);
     for (var j = 0; j < bin.length; j++) arr[j] = bin.charCodeAt(j);
     return new File([arr], name + "-" + (i + 1) + ".jpg", { type: "image/jpeg" });
   });
-  try { if (navigator.canShare && navigator.canShare({ files: files })){ navigator.share({ files: files, text: "جديد RAJA TV 🎬" }).catch(function(){}); return; } } catch (e) {}
+  try { if (navigator.canShare && navigator.canShare({ files: files })){ navigator.share({ files: files, text: text || "جديد RAJA TV 🎬" }).catch(function(){}); return; } } catch (e) {}
   files.forEach(function(f){ var a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); });
 }
 function cover(c, img, W, H){
