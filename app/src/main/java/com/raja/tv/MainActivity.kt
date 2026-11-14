@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
         // Release builds: the player writes nothing to the TV's logs (its errors can name stream addresses).
         if (!BuildConfig.DEBUG) quietPlayerLogs()
         Repo.init(this)
+        com.raja.tv.player.FrameReader.guard(this)
         // Downloads kept for watching without internet: their list comes back, unfinished ones go on.
         com.raja.tv.data.Downloads.init(this, Repo.http)
         // The newest titles of the customer's server go to the panel too (for a server the panel cannot reach).

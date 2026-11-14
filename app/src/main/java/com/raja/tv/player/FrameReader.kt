@@ -48,6 +48,27 @@ object FrameReader {
         return sp.getInt("ocr_off_version", -1) != version
     }
 
+    /**
+     * Called once at start: when the app is about to stop because of the reader (an error on ML Kit's own
+     * threads, which no try can catch), reading is switched off for this version before the app stops, so it
+     * happens once and the next start has the score clock without reading.
+     */
+    private var guarded = false
+
+    fun guard(context: android.content.Context) {
+        if (guarded) return
+        guarded = true
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        val sp = context.applicationContext.getSharedPreferences("raja", android.content.Context.MODE_PRIVATE)
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            val trace = android.util.Log.getStackTraceString(e)
+            if (trace.contains("mlkit", true) || trace.contains("vision", true) || trace.contains("FrameReader") || trace.contains("PixelCopy")) {
+                sp.edit().putInt("ocr_off_version", com.raja.tv.BuildConfig.VERSION_CODE).commit()
+            }
+            before?.uncaughtException(t, e)
+        }
+    }
+
     suspend fun read(view: PlayerView?): List<String>? {
         if (view == null || Build.VERSION.SDK_INT < 24 || !allowed()) return null
         val sv = view.videoSurfaceView as? SurfaceView ?: return null
