@@ -101,6 +101,9 @@ private fun KeepFeedFresh() {
         if (NewFeed.entries.value.isEmpty() || System.currentTimeMillis() - NewFeed.builtAt.value >= NewFeed.REBUILD_MS) {
             runCatching { NewFeed.build() }
         }
+        // With something on screen, the first check of the server's big lists waits a little, so the pictures
+        // of the first titles load first.
+        if (NewFeed.entries.value.isNotEmpty()) Checks.nextAt = maxOf(Checks.nextAt, System.currentTimeMillis() + 30_000)
         while (true) {
             val wait = Checks.nextAt - System.currentTimeMillis()
             if (wait > 0) delay(wait)

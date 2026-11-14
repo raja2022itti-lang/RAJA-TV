@@ -151,6 +151,13 @@ object NewFeed {
             // The newest series' episodes, a few at a time (each is one small request).
             val wanted = c.shows.filter { it.categoryId !in hiddenS && millis(it.added, now) > 0 }
                 .sortedByDescending { it.added }.take(15)
+            // Nothing to show yet (the first time): the films and series at once, each series as itself; its
+            // newest episode is put in a moment later, once the episodes are in.
+            val before = entries.value.map { it.key }.toSet()
+            if (entries.value.isEmpty()) {
+                val quick = assemble(c, Repo.hiddenCategoryIds(c.movieCats), hiddenS, now, { episodeCache[it.id]?.second })
+                if (quick.isNotEmpty()) entries.value = quick
+            }
             val fetched = HashMap<String, List<Episode>?>()
             coroutineScope {
                 wanted.chunked(4).forEach { group ->
@@ -166,7 +173,6 @@ object NewFeed {
             }
             val list = assemble(c, Repo.hiddenCategoryIds(c.movieCats), hiddenS, now, { fetched[it.id] })
             dated.value = c.movies.any { it.added > 0 } || c.shows.any { it.added > 0 } || (c.movies.isEmpty() && c.shows.isEmpty())
-            val before = entries.value.map { it.key }.toSet()
             if (before.isNotEmpty()) arrived.value = list.map { it.key }.filter { it !in before }.toSet()
             entries.value = list
             builtAt.value = now
