@@ -203,6 +203,15 @@ object Panel {
 
     private fun sameRiyadhDay(a: Long, b: Long) = (a + 3 * 3600_000L) / 86_400_000L == (b + 3 * 3600_000L) / 86_400_000L
 
+    private val BLOCKED = Regex("isra[eë]l|maccabi|hapoel|beitar|bnei[ -]?(yehuda|sakhnin|reineh)|ironi|ashdod|netanya|sakhnin|kiryat|tel[- ]?aviv|haifa|be'?er[- ]?sheva|petah[- ]?tikva|إسرائيل|اسرائيل|مكابي|هبوعيل|بيتار|تل أبيب|حيفا", RegexOption.IGNORE_CASE)
+
+    /** A match left out everywhere (the same rule as the panel's). */
+    fun blocked(m: JSONObject): Boolean {
+        if (m.optString("c").startsWith("isr.", true) || m.optString("l").startsWith("isr.", true)) return true
+        fun side(s: JSONObject?) = if (s == null) "" else listOf("n", "en", "a").joinToString(" ") { s.optString(it) }
+        return BLOCKED.containsMatchIn(side(m.optJSONObject("h")) + " " + side(m.optJSONObject("a")) + " " + m.optString("v") + " " + m.optString("vc"))
+    }
+
     /** The day of [now] in Riyadh, from the schedule's JSON (kept apart to be tested). */
     fun parseFixtures(o: JSONObject, now: Long): List<Fixture> {
         val riyadh = 3 * 3600_000L
@@ -217,6 +226,8 @@ object Panel {
             if ((ko + riyadh) / 86_400_000L != day) continue
             // Small clubs' friendlies fill the list without anyone watching them.
             if (m.optString("c") == "club.friendly") continue
+            // Never shown: matches with Israeli teams, Israeli competitions, or played in Israel.
+            if (blocked(m)) continue
             fun side(s: JSONObject?, score: String) = Side(
                 s?.optString("n").orEmpty(), s?.optString("a").orEmpty(), s?.optString("c").orEmpty(), score, s?.optString("en").orEmpty(),
                 // The team's logo as ESPN serves it (https, ESPN's image host only).

@@ -12,6 +12,7 @@ import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
 import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
 import { smartFetch } from "./sockfetch.js";
+import { blockedMatch } from "./blocked.js";
 
 export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
 /** The Downloader app's short code for the download link (changeable in the panel's settings). */
@@ -783,6 +784,8 @@ export class PanelApp {
     const r = await this.fetchSchedule();
     if (!r.ok) return this.sched ? this.sched.file : null;
     const file = await r.json();
+    // Left out everywhere: matches with Israeli teams or in Israel (also when an older file still has them).
+    file.m = (file.m || []).filter((m) => !blockedMatch(m));
     this.sched = { at: Date.now(), file };
     return file;
   }

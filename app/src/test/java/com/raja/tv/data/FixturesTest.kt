@@ -16,6 +16,8 @@ class FixturesTest {
        "a":{"n":"أتلتيكو مدريد","a":"ATM","c":"#cb3524","lg":"https://a.espncdn.com/i/teamlogos/soccer/500/1068.png"},"st":"pre","d":"","hs":"","as":"","v":"Spotify Camp Nou","ch":["beIN SPORTS 1"]},
       {"id":"a","c":"uefa.nations","ko":${noon - 4 * 3600_000L},"h":{"n":"التشيك","a":"CZE","c":""},
        "a":{"n":"إسبانيا","a":"ESP","c":"#c60b1e"},"st":"post","d":"FT","hs":"1","as":"3","v":""},
+      {"id":"isr","c":"uefa.europa","ko":${noon + 2 * 3600_000L},"h":{"n":"مكابي تل أبيب","en":"Maccabi Tel Aviv"},"a":{"n":"باوك","en":"PAOK"}},
+      {"id":"isr2","c":"fifa.worldq.uefa","ko":${noon + 3 * 3600_000L},"h":{"n":"النرويج","en":"Norway"},"a":{"n":"إسرائيل","en":"Israel"}},
       {"id":"tomorrow","c":"esp.1","ko":${noon + 13 * 3600_000L},"h":{"n":"x"},"a":{"n":"y"}},
       {"id":"yesterday","c":"esp.1","ko":${noon - 13 * 3600_000L},"h":{"n":"x"},"a":{"n":"y"}}
      ]}

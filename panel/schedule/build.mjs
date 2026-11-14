@@ -2,13 +2,14 @@
 // countries and regions below, two days back and 30 days ahead, in one file. Run every 6 hours by
 // GitHub Actions (.github/workflows/schedule.yml); RAJA Panel serves it, with Arabic names, at /api/schedule.
 import fs from "node:fs";
+import { blockedMatch } from "../src/blocked.js";
 
 /** Where a competition belongs in the app: Saudi, Gulf and Arab, Europe, or world (clubs and national teams). */
 export const REGIONS = {
   sa: ["ksa"],
   gulf: ["uae", "qat", "kuw", "oma", "bhr", "irq", "jor", "egy", "mar", "tun", "alg", "lby", "syr", "leb", "pal", "yem", "sud"],
   eu: ["eng", "esp", "ita", "ger", "fra", "ned", "por", "bel", "tur", "sco", "gre", "aut", "sui", "den", "nor", "swe", "rus",
-    "ukr", "cze", "pol", "cro", "srb", "rou", "hun", "irl", "wal", "cyp", "isr", "bul", "svk", "svn", "fin", "isl", "uefa"],
+    "ukr", "cze", "pol", "cro", "srb", "rou", "hun", "irl", "wal", "cyp", "bul", "svk", "svn", "fin", "isl", "uefa"],
   world: ["fifa", "afc", "caf", "conmebol", "concacaf", "club", "arab", "gcc", "uafa", "waff"],
 };
 
@@ -160,7 +161,7 @@ export async function build(now = Date.now()) {
   }
   await Promise.all(Array.from({ length: 8 }, worker));
   const seen = new Set();
-  const list = matches.filter((m) => !seen.has(m.id) && seen.add(m.id)).sort((x, y) => x.ko - y.ko);
+  const list = matches.filter((m) => !blockedMatch(m) && !seen.has(m.id) && seen.add(m.id)).sort((x, y) => x.ko - y.ko);
   counts.sort();
   return { at: now, from, leagues, m: list, counts };
 }
