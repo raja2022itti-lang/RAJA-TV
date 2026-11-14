@@ -763,8 +763,11 @@ function makeAds(){
           var seen = adSeen(); if (seen.v !== 3) seen = { v: 3 };
           var looks = [0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; });
           var specs = subjects.map(function(k, n){ var sp = adSpec(k, seen); sp.look = adDeal(seen, "l" + k, 12); sp.theme = adDeal(seen, "b" + k, 12); return sp; });
+          var offers = adOffers(P), oi = adDeal(seen, "offer", offers.length), ol = adDeal(seen, "offerLook", 2), ot = adDeal(seen, "offerBg", 12);
           try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
           var list = specs.map(function(sp){ return function(){ return adPromo(sp, L, imgs, sp.look, code); }; });
+          // A special offer in every set (second place), then the prices.
+          list.splice(1, 0, function(){ return adOffer(L, P, offers[oi], ol, ot); });
           var prices = function(){ return adPrices(L, P, isFriday()); };
           if (isFriday() && P.offer) list.unshift(prices); else list.splice(hour % 8, 0, prices);
           A.ads = list.slice(0, 8).map(function(f){ return keep(f()); });
@@ -805,6 +808,60 @@ function priceRow(label, k, ok){
 }
 function isFriday(){ return new Date(Date.now() + 3 * 3600000).getUTCDay() === 5; }
 // ---- the prices poster; on Friday, with the chosen plan's offer (old price struck, new one in gold)
+// «عرض خاص»: one of these with each new set, in turn (from the prices in the settings, so they always agree).
+function adOffers(P){
+  var y = +P.year || 150, h = +P.half || 100, q = +P.quarter || 65;
+  var dy = +P.offerYear || y - 30, dh = +P.offerHalf || h - 20, dq = +P.offerQuarter || q - 15;
+  return [
+    { head: "خصم على السنة", plan: "اشتراك سنة كاملة", old: y, now: dy, note: "وفّر " + (y - dy) + " ريال" },
+    { head: "خصم 6 شهور", plan: "اشتراك 6 شهور", old: h, now: dh, note: "وفّر " + (h - dh) + " ريال" },
+    { head: "خصم 3 شهور", plan: "اشتراك 3 شهور", old: q, now: dq, note: "وفّر " + (q - dq) + " ريال" },
+    { head: "سنة + شهر مجاني", plan: "13 شهر بسعر السنة", now: y, free: "شهر مجاني" },
+    { head: "6 شهور + 15 يوم", plan: "نص شهر هدية مع الـ6 شهور", now: h, free: "15 يوم مجانًا" },
+    { head: "3 شهور + أسبوع", plan: "أسبوع هدية مع الـ3 شهور", now: q, free: "أسبوع مجانًا" },
+    { head: "عرض الجهازين", plan: "سنة لجهازين", old: y * 2, now: y * 2 - 50, note: "وفّر 50 ريال" },
+    { head: "باقة العائلة", plan: "سنة لـ3 أجهزة", old: y * 3, now: y * 3 - 90, note: "وفّر 90 ريال" },
+    { head: "جدّد واكسب", plan: "جدّد سنة قبل ما ينتهي اشتراكك", now: y, free: "شهر إضافي" },
+    { head: "ادعُ صديقك", plan: "كل صديق يشترك سنة", free: "شهر مجاني لك" }
+  ];
+}
+function adOffer(logo, P, O, look, theme){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000", R = "#e5484d";
+  AD_THEME = theme; adBase(c, W, H);
+  c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+  if (logo) c.drawImage(logo, W / 2 - 75, 60, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
+  // The red tag.
+  c.font = "900 46px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tag = "عرض خاص 🔥", tw = c.measureText(tag).width + 70;
+  c.save(); c.translate(W / 2, 330); c.rotate(look ? 0 : -0.05); c.fillStyle = R; roundRect(-tw / 2, c, -50, tw, 90, 45); c.fill(); c.fillStyle = "#fff"; c.fillText(tag, 0, 16); c.restore();
+  var tg = c.createLinearGradient(0, 420, 0, 540); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(0.5, Y); tg.addColorStop(1, "#B8860B");
+  c.fillStyle = tg; fit(c, O.head, W - 120, 120, "900"); c.fillText(O.head, W / 2, 540);
+  c.fillStyle = "#fff"; fit(c, O.plan, W - 140, 54, "800"); c.fillText(O.plan, W / 2, 630);
+  var cy = 1050;
+  if (look){
+    // A gold ring with the price inside.
+    c.save(); c.shadowColor = "rgba(255,208,0,.6)"; c.shadowBlur = 70; c.fillStyle = "#121214"; c.beginPath(); c.arc(W / 2, cy, 300, 0, Math.PI * 2); c.fill(); c.restore();
+    c.lineWidth = 12; c.strokeStyle = Y; c.beginPath(); c.arc(W / 2, cy, 300, 0, Math.PI * 2); c.stroke();
+  } else {
+    c.fillStyle = Y; roundRect(110, c, cy - 300, W - 220, 600, 50); c.fill();
+  }
+  var ink = look ? Y : "#171300", soft = look ? "#bbb" : "rgba(23,19,0,.6)";
+  if (O.now){
+    if (O.old){
+      c.direction = "ltr"; c.fillStyle = soft; c.font = "800 70px -apple-system, system-ui, sans-serif"; c.fillText(O.old + "", W / 2, cy - 140);
+      var ow = c.measureText(O.old + "").width; c.strokeStyle = R; c.lineWidth = 9; c.beginPath(); c.moveTo(W / 2 - ow / 2 - 14, cy - 150); c.lineTo(W / 2 + ow / 2 + 14, cy - 180); c.stroke();
+    }
+    c.direction = "ltr"; c.fillStyle = ink; c.font = "900 210px -apple-system, system-ui, sans-serif"; c.fillText(O.now + "", W / 2, cy + 80);
+    c.direction = "rtl"; c.font = "900 54px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("ريال", W / 2, cy + 160);
+  }
+  var extra = O.free || O.note;
+  if (extra){
+    c.direction = "rtl"; c.font = "900 50px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var ew = Math.min(W - 200, c.measureText("🎁 " + extra).width + 70), ey = O.now ? cy + 230 : cy;
+    c.fillStyle = R; roundRect(W / 2 - ew / 2, c, ey - 55, ew, 96, 48); c.fill(); c.fillStyle = "#fff"; fit(c, "🎁 " + extra, ew - 50, 50, "900"); c.fillText("🎁 " + extra, W / 2, ey + 12);
+  }
+  c.fillStyle = "#ccc"; fit(c, "العرض لفترة محدودة · قنوات · أفلام · مسلسلات · مباريات", W - 140, 36, "700"); c.fillText("العرض لفترة محدودة · قنوات · أفلام · مسلسلات · مباريات", W / 2, 1490);
+  adFoot(c, W, H, "راسلنا واحجز العرض 📩");
+  return cv;
+}
 function adPrices(logo, P, friday){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000";
   adBase(c, W, H);
