@@ -54,7 +54,7 @@ textarea{min-height:150px;resize:vertical;font-family:ui-monospace,Menlo,monospa
 .kv{font-size:14px;color:var(--t2);display:flex;gap:12px;flex-wrap:wrap}
 .kv code{color:var(--t1);font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:embed}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(14,14,15,.97);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-nav.tabs button{flex:1;background:none;border:0;padding:8px 2px;border-radius:10px;color:var(--t2);font-size:13px;font-weight:600;cursor:pointer}
+nav.tabs button{flex:1;min-width:0;background:none;border:0;padding:8px 0;border-radius:10px;color:var(--t2);font-size:10px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;font-weight:600;cursor:pointer}
 nav.tabs button i{display:block;font-style:normal;font-size:20px;line-height:1.2}
 nav.tabs button.on{color:var(--acc);background:rgba(255,208,0,.10)}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -180,7 +180,7 @@ function ago(ms){
 
 function render(){
   var nreq = S.data.requests_new || 0;
-  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["ads","📣","دعاية"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["ads","📣","دعاية"],["offers","🔥","عروض"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
   app.innerHTML =
     '<header><div class="wrap"><div class="logo"><img src="/mark.webp" alt="">RAJA <b>Panel</b></div><div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
@@ -190,7 +190,7 @@ function render(){
     }).join("") + '</nav>';
   app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
   var main = document.getElementById("main");
-  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, ads: viewAds, servers: viewServers, settings: viewSettings })[S.tab](main);
+  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, ads: viewAds, offers: viewOffers, servers: viewServers, settings: viewSettings })[S.tab](main);
 }
 
 // ------------------------------------------------------------ the servers' newest titles (WhatsApp posters)
@@ -332,6 +332,43 @@ document.addEventListener("visibilitychange", function(){
 });
 function rot(list, k){ if (!list.length) return list; k = k % list.length; return list.slice(k).concat(list.slice(0, k)); }
 function pick(list, hour){ return list[hour % list.length]; }
+// ------------------------------------------------------------ «عروض»: a special offer and the prices
+// Each press of «عرض جديد» brings the next of the offers (all of them come once before any comes back),
+// in another look and background, with the prices poster beside it.
+var OF = { ads: [] };
+function viewOffers(main){
+  main.innerHTML = '<h2>عروض خاصة</h2><div class="small muted">كل مرة تضغط «عرض جديد» يطلع لك عرض ثاني مع بوستر الأسعار. الأسعار من «أسعار الاشتراكات» في الإعدادات.</div>' +
+    '<div id="ores" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم العرض…</div></div>';
+  if (OF.ads.length) showOffers(); else makeOffers();
+}
+function makeOffers(){
+  var logo = new Image();
+  logo.onload = logo.onerror = function(){
+    var box = document.getElementById("ores");
+    try {
+      var L = logo.complete && logo.naturalWidth ? logo : null, P = S.data.prices || {}, seen = adSeen();
+      if (seen.v !== 3) seen = { v: 3 };
+      var offers = adOffers(P), oi = adDeal(seen, "offer", offers.length), ol = adDeal(seen, "offerLook", 2), ot = adDeal(seen, "offerBg", 12);
+      try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
+      AD_THEME = (ot + 5) % 12;
+      OF.ads = [keep(adOffer(L, P, offers[oi], ol, ot)), keep(adPrices(L, P, isFriday()))];
+    } catch (e) {
+      if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>';
+      return;
+    }
+    showOffers();
+  };
+  logo.src = "/mark.webp";
+}
+function showOffers(){
+  var box = document.getElementById("ores"); if (!box) return;
+  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="ofshare">📤 نشر العرض والأسعار</button><button class="btn" id="ofnew">🔄 عرض جديد</button></div>' +
+    '<div class="small muted">اضغط بوستر لنشره لحاله.</div>' +
+    '<div class="row" style="gap:8px">' + OF.ads.map(function(c, i){ return '<img data-o="' + i + '" src="' + c + '" style="width:48%;border-radius:12px;border:1px solid var(--line)">'; }).join("") + '</div>';
+  document.getElementById("ofshare").onclick = function(){ shareCanvases(OF.ads, "RAJA-TV-offer"); };
+  document.getElementById("ofnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم عرض جديد…</div>'; makeOffers(); };
+  box.querySelectorAll("img[data-o]").forEach(function(im){ im.onclick = function(){ shareCanvases([OF.ads[+im.dataset.o]], "RAJA-TV-offer"); }; });
+}
 function viewAds(main){
   main.innerHTML = '<h2>دعاية</h2><div class="small muted">8 بوسترات إعلانية لـ RAJA TV لحالة الواتساب. كل ساعة 8 إعلانات جديدة بأفكار وتصاميم مختلفة.</div>' +
     '<div id="ares" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم البوسترات…</div></div>';
@@ -763,11 +800,8 @@ function makeAds(){
           var seen = adSeen(); if (seen.v !== 3) seen = { v: 3 };
           var looks = [0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; });
           var specs = subjects.map(function(k, n){ var sp = adSpec(k, seen); sp.look = adDeal(seen, "l" + k, 12); sp.theme = adDeal(seen, "b" + k, 12); return sp; });
-          var offers = adOffers(P), oi = adDeal(seen, "offer", offers.length), ol = adDeal(seen, "offerLook", 2), ot = adDeal(seen, "offerBg", 12);
           try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
           var list = specs.map(function(sp){ return function(){ return adPromo(sp, L, imgs, sp.look, code); }; });
-          // A special offer in every set (second place), then the prices.
-          list.splice(1, 0, function(){ return adOffer(L, P, offers[oi], ol, ot); });
           var prices = function(){ return adPrices(L, P, isFriday()); };
           if (isFriday() && P.offer) list.unshift(prices); else list.splice(hour % 8, 0, prices);
           A.ads = list.slice(0, 8).map(function(f){ return keep(f()); });
