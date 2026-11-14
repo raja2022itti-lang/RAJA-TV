@@ -548,6 +548,10 @@ AD_SUBJECTS.forEach(function(S0, k){
 });
 // Words of a time that is not now (a derby, a final, Ramadan out of its season) are left out of the titles.
 var AD_OFF = /الديربي|الكلاسيكو|نهائي/;
+// Openings that fit any subject whose endings are things to watch (not the subscribe, place, quality, app, request or install ones).
+var AD_ANY_V = ["حان وقت ", "موعدك مع ", "الليلة ", "جاهز لـ", "ودك بـ", "لا يفوتك ", "وقتك مع ", "يومك أحلى مع ", "سهرتك مع ", "متعة "];
+[1, 2, 3, 4, 8, 12, 14, 15, 16, 17, 18, 19, 20, 21].forEach(function(k){ var S0 = AD_SUBJECTS[k];
+  if (S0.v) S0.v = S0.v.concat(AD_ANY_V); else AD_TITLE_PARTS[k][0] = AD_TITLE_PARTS[k][0].concat(AD_ANY_V); });
 AD_SUBJECTS.forEach(function(S0, k){ var V = S0.v || AD_TITLE_PARTS[k][0], O = S0.o || AD_TITLE_PARTS[k][1]; V.forEach(function(v){ O.forEach(function(o){ S0.t.push(adJoin(v, o)); }); }); });
 AD_SUBJECTS.forEach(function(S0){ S0.t = S0.t.filter(function(t){ return !AD_OFF.test(t) && (S0.w || t.indexOf("رمضان") < 0); }); });
 // A shuffled deck per subject (kept on this phone): each card comes once before any comes back.
