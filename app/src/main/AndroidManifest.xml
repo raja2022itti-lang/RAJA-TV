@@ -16,6 +16,14 @@
         android:name="android.hardware.touchscreen"
         android:required="false" />
 
+    <!-- Other video players (for «شغّل بمشغل خارجي»): Android 11 shows only the apps asked for here. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

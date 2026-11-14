@@ -492,6 +492,7 @@ fun SettingsScreen() {
     var openLast by remember { mutableStateOf(Repo.store.openLastChannel) }
     var showAdult by remember { mutableStateOf(Repo.store.showAdult) }
     var scoreClock by remember { mutableStateOf(Repo.store.scoreClock) }
+    var external by remember { mutableStateOf(Repo.store.externalPlayer) }
     var goalAnim by remember { mutableStateOf(Repo.store.goalAnim) }
     var clockDelay by remember { mutableStateOf(Repo.store.clockDelay) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -533,6 +534,10 @@ fun SettingsScreen() {
             Toggle(S.OpenLast.t, openLast) {
                 openLast = !openLast
                 Repo.store.openLastChannel = openLast
+            }
+            Toggle(S.ExternalPlayerOn.t, external) {
+                external = !external
+                Repo.store.externalPlayer = external
             }
             Toggle(S.ScoreClockOn.t, scoreClock) {
                 scoreClock = !scoreClock

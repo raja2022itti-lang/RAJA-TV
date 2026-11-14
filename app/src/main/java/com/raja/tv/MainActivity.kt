@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -87,7 +89,12 @@ class MainActivity : ComponentActivity() {
                         is Screen.ShowDetail -> if (phone) com.raja.tv.ui.PhoneShowScreen(s.show) else ShowScreen(s.show)
                         // The video itself keeps the usual left-to-right timeline in both languages.
                         is Screen.Player -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            if (phone) com.raja.tv.ui.PhonePlayerFrame(s.play is com.raja.tv.player.LivePlay, { nav.back() }) {
+                            // Another app plays it when chosen in the settings (back here right after).
+                            val outside = remember(s) { if (Repo.store.externalPlayer) com.raja.tv.player.ExternalPlayer.linkOf(s.play) else null }
+                            var here by remember(s) { androidx.compose.runtime.mutableStateOf(outside == null) }
+                            if (!here) LaunchedEffect(s) {
+                                if (com.raja.tv.player.ExternalPlayer.open(this@MainActivity, outside!!.first, outside.second)) nav.back() else here = true
+                            } else if (phone) com.raja.tv.ui.PhonePlayerFrame(s.play is com.raja.tv.player.LivePlay, { nav.back() }) {
                                 PlayerScreen(s.play) { nav.back() }
                             } else PlayerScreen(s.play) { nav.back() }
                         }

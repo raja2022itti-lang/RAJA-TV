@@ -111,6 +111,11 @@ class Store(context: Context) {
 
     /** RAJA TV's score clock over a live match (on by default), its goal animation, and the delay used when the
      * channel's own clock cannot be read (seconds). */
+    /** Films, episodes and channels played in another app (RAJA Player, VLC, MX…) instead of this one. */
+    var externalPlayer: Boolean
+        get() = sp.getBoolean("external_player", false)
+        set(v) = sp.edit().putBoolean("external_player", v).apply()
+
     var scoreClock: Boolean
         get() = sp.getBoolean("score_clock", true)
         set(v) = sp.edit().putBoolean("score_clock", v).apply()
