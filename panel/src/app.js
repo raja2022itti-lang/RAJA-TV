@@ -741,7 +741,7 @@ export class PanelApp {
    */
   async matches(day) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) day = riyadhDay(Date.now());
-    const f = await this.scheduleFile();
+    const f = await this.withLive(await this.scheduleFile());
     if (!f) return { day, matches: [] };
     const minor = /^(eng\.[3-9]|eng\.trophy|eng\.national|club\.friendly|.*\.(3|4|5)$)/;
     const order = new Map(LEAGUES.map(([c], i) => [c, i]));
@@ -779,6 +779,42 @@ export class PanelApp {
   }
 
   /** The built schedule file (every 6 hours by GitHub Actions), kept here for 10 minutes. */
+  /**
+   * The schedule file is built every 6 hours; a kick-off moved since, the live minute and the score are taken
+   * again from ESPN for the matches of these hours (each competition asked at most every 90 seconds).
+   */
+  async withLive(f) {
+    if (!f) return f;
+    const now = Date.now();
+    const codes = [...new Set((f.m || []).filter((x) => x.ko > now - 8 * 3600_000 && x.ko < now + 20 * 3600_000).map((x) => x.l))].slice(0, 40);
+    this.live = this.live || {};
+    const day = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
+    const range = day(now - 86400_000) + "-" + day(now + 86400_000);
+    await Promise.all(codes.map(async (code) => {
+      const kept = this.live[code];
+      if (kept && now - kept.at < 90_000) return;
+      const o = await this.getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(code)}/scoreboard?dates=${range}`).catch(() => null);
+      if (!o) { this.live[code] = { at: now, ev: kept ? kept.ev : {} }; return; }
+      const ev = {};
+      for (const e of o.events || []) {
+        const comp = (e.competitions || [])[0] || {}, st = (comp.status || e.status || {}).type || {};
+        const teams = comp.competitors || [], h = teams.find((t) => t.homeAway === "home"), a = teams.find((t) => t.homeAway === "away");
+        const ko = Date.parse(e.date || comp.date || "");
+        ev[String(e.id)] = { ko: Number.isFinite(ko) ? ko : 0, st: st.state || "", d: st.shortDetail || "", hs: h ? h.score ?? "" : "", as: a ? a.score ?? "" : "" };
+      }
+      this.live[code] = { at: now, ev };
+    }));
+    let moved = false;
+    for (const x of f.m || []) {
+      const e = this.live[x.l] && this.live[x.l].ev[x.id];
+      if (!e) continue;
+      if (e.ko && e.ko !== x.ko) { x.ko = e.ko; moved = true; }
+      if (e.st) { x.st = e.st; x.d = e.d; x.hs = e.hs; x.as = e.as; }
+    }
+    if (moved) f.m.sort((p, q) => p.ko - q.ko);
+    return f;
+  }
+
   async scheduleFile() {
     if (this.sched && Date.now() - this.sched.at < 10 * 60_000) return this.sched.file;
     const r = await this.fetchSchedule();
@@ -852,8 +888,8 @@ export class PanelApp {
    */
   /** The schedule; with [days], only the matches within that many days of now (the TV asks for 2: a small answer). */
   async schedule(days) {
-    const f = await this.scheduleFile();
-    const cors = { "access-control-allow-origin": "*", "cache-control": "public, max-age=300" };
+    const f = await this.withLive(await this.scheduleFile());
+    const cors = { "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
     if (!f) return json({ ok: false, error: "schedule", message: "الجدول يتجهز، جرّب بعد شوي." }, 503, cors);
     // A few names learnt on the way when some are still missing (the alarm learns the rest).
     // Names still missing are learnt behind the answer (the AI can take seconds: the TV must not wait for it);
