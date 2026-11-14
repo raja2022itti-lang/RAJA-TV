@@ -594,3 +594,35 @@ test("copy everything from the old panel", async () => {
   cookie = "";
   assert.equal((await call(neu, "POST", "/admin/api/copy-from", { password: "old-secret-1" })).status, 401);
 });
+
+test("newest titles reported by the app for a server that refuses the panel", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  const http = async () => { throw new TypeError("network"); };
+  const app = new PanelApp(db, { http });
+  await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
+  const srv = (await call(app, "POST", "/admin/api/servers", { name: "XTV", url: "http://x.com:25461" })).body.server;
+  await call(app, "POST", "/admin/api/customers", { server_id: srv.id, username: "ali", password: "1234", name: "علي" });
+  let f = (await call(app, "GET", "/admin/api/fresh?force=1")).body;
+  assert.equal(f.servers.length, 0);
+  assert.match(f.missed[0].why, /يحجب اللوحة/);
+  assert.equal((await call(app, "POST", "/api/fresh-report", { username: "ali", password: "no", items: [] })).status, 401);
+  const items = [
+    { k: "movie", id: "7", n: "Film A", p: "https://img/a.jpg", c: "أفلام", at: 1_763_000_000, b: "javascript:x", y: "2025" },
+    { k: "series", id: "9", n: "Show B", at: 1_763_100_000_000, se: 2, ep: 5 },
+    { k: "movie", id: "1", n: "No date", at: 0 },
+  ];
+  const r = await call(app, "POST", "/api/fresh-report", { username: "ali", password: "1234", items });
+  assert.equal(r.body.kept, true);
+  f = (await call(app, "GET", "/admin/api/fresh")).body;
+  assert.equal(f.servers[0].name, "XTV");
+  assert.equal(f.servers[0].app, true);
+  assert.equal(f.servers[0].items.length, 2);
+  assert.equal(f.servers[0].items[0].b, undefined);
+  assert.equal(f.servers[0].items[1].at, 1_763_100_000);
+  assert.equal(f.missed.length, 0);
+  // Built again later: the report is still used.
+  f = (await call(app, "GET", "/admin/api/fresh?force=1")).body;
+  assert.equal(f.servers[0].items[1].se, 2);
+});

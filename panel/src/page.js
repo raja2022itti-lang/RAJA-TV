@@ -228,7 +228,7 @@ function loadFresh(force){
           '<div class="row" style="gap:8px;overflow-x:auto">' + F.posters.map(function(c){ return '<img src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
         if (missed) h += '<div class="card stack">' + missed + '</div>';
         r.servers.forEach(function(s, k){
-          h += '<div class="card stack"><div class="row"><b>🖥️ ' + esc(s.name) + '</b><span class="sp"></span><button class="btn sm" data-sv="' + k + '">📤 نشر</button></div>' +
+          h += '<div class="card stack"><div class="row"><b>🖥️ ' + esc(s.name) + '</b>' + (s.app ? '<span class="small muted">📱 من تطبيق عميل</span>' : '') + '<span class="sp"></span><button class="btn sm" data-sv="' + k + '">📤 نشر</button></div>' +
             s.items.map(function(x){ return '<div class="small">' + (x.k === "movie" ? "🎬" : "📺") + ' ' + esc(x.n) + (x.se ? ' · م' + x.se + ' ح' + x.ep : '') + ' <span class="muted">' + esc(x.c || "") + '</span></div>'; }).join("") + '</div>';
         });
         box.innerHTML = h;

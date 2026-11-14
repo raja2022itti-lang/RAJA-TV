@@ -275,6 +275,7 @@ export class PanelApp {
       if (path === "/api/login" && method === "POST") return await this.appLogin(request);
       if (path === "/api/found" && method === "POST") return await this.appFound(request);
       if (path === "/api/request" && method === "POST") return await this.appRequest(request);
+      if (path === "/api/fresh-report" && method === "POST") return await this.freshReport(request);
       if (path === "/api/heartbeat" && method === "POST") return await this.heartbeat(request);
       if (path === "/api/lookup") return await this.lookup(url);
       if (path === "/api/requests" && method === "POST") return await this.appRequests(request);
@@ -974,6 +975,40 @@ export class PanelApp {
     return this.db.one(`SELECT * FROM customers WHERE username = ? AND password = ? ORDER BY enabled DESC, id DESC`, username, password);
   }
 
+  /**
+   * The app tells the newest titles of its customer's server, as the server gave them to the app. Used for the
+   * «جديد السيرفرات» tab only for a server the panel cannot reach itself (one that refuses Cloudflare): the
+   * customer's device reaches it. Only from an enabled customer of that server; kept per server.
+   */
+  async freshReport(request) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    if (this.limited("fr:" + ip, 20)) return fail(429, "too_many", "طلبات كثيرة.");
+    const b = await this.body(request);
+    const c = this.customerFor(b);
+    if (!c || !c.enabled || !c.server_id) { this.failed("fr:" + ip); return fail(401, "auth", "سجّل الدخول مرة ثانية."); }
+    const url = (v) => { const t = str(v, 600); return /^https?:\/\//i.test(t) ? t : ""; };
+    const items = (Array.isArray(b.items) ? b.items : []).slice(0, 12).map((x) => {
+      const at = +x.at || 0;
+      const o = { k: x.k === "series" ? "series" : "movie", id: str(x.id, 30), n: str(x.n, 150).trim(), p: url(x.p), c: str(x.c, 100),
+        at: at > 99_999_999_999 ? Math.floor(at / 1000) : Math.floor(at), r: str(x.r, 6), g: str(x.g, 100), b: url(x.b) };
+      const y = str(x.y, 4); if (/^(19|20)\d\d$/.test(y)) o.y = y;
+      if (o.k === "series" && +x.se > 0 && +x.ep > 0) { o.se = Math.min(+x.se, 999); o.ep = Math.min(+x.ep, 9999); }
+      for (const k of Object.keys(o)) if (o[k] === "") delete o[k];
+      return o;
+    }).filter((o) => o.n && o.at > 946_684_800);
+    if (!items.length) return json({ ok: true, kept: false });
+    this.setMeta("rep:" + c.server_id, JSON.stringify({ at: Date.now(), items }));
+    // When this server is in the list of those the panel could not reach, it shows at once.
+    const kept = JSON.parse(this.meta("fresh") || "null");
+    const s = this.db.one(`SELECT id, name FROM servers WHERE id = ?`, c.server_id);
+    if (kept && s && !kept.servers.some((x) => x.id === s.id)) {
+      kept.missed = (kept.missed || []).filter((m) => m.name !== s.name);
+      kept.servers.push({ id: s.id, name: s.name, items, app: true });
+      this.setMeta("fresh", JSON.stringify(kept));
+    }
+    return json({ ok: true, kept: true });
+  }
+
   /** A customer asks for a film or a series from the app. */
   async appRequest(request) {
     const ip = request.headers.get("cf-connecting-ip") || "local";
@@ -1295,7 +1330,13 @@ export class PanelApp {
     for (const s of this.db.all(`SELECT * FROM servers ORDER BY name COLLATE NOCASE`)) {
       const line = this.db.one(
         `SELECT username, password FROM customers WHERE server_id = ? AND enabled = 1 ORDER BY last_login DESC, id DESC LIMIT 1`, s.id);
-      if (!line) { out.missed.push({ name: s.name, why: "ما فيه عميل مفعّل على هذا السيرفر نسحب بخطه." }); continue; }
+      const rep = JSON.parse(this.meta("rep:" + s.id) || "null");
+      const fromApp = rep && Date.now() - rep.at < 48 * 3_600_000 && rep.items.length ? rep.items : null;
+      if (!line) {
+        if (fromApp) out.servers.push({ id: s.id, name: s.name, items: fromApp, app: true });
+        else out.missed.push({ name: s.name, why: "ما فيه عميل مفعّل على هذا السيرفر نسحب بخطه." });
+        continue;
+      }
       let status = 0;
       const api = (action) => `${s.url}/player_api.php?username=${encodeURIComponent(line.username)}&password=${encodeURIComponent(line.password)}&action=${action}`;
       const get = async (action) => {
@@ -1340,8 +1381,9 @@ export class PanelApp {
       }));
       for (const x of top) if (!/^\d{4}$/.test(x.y || "")) delete x.y;
       if (top.length) out.servers.push({ id: s.id, name: s.name, items: top });
+      else if (fromApp) out.servers.push({ id: s.id, name: s.name, items: fromApp, app: true });
       else out.missed.push({ name: s.name, why:
-        !Array.isArray(vod) && !Array.isArray(ser) ? (status === -1 ? "السيرفر تأخر في الرد (مكتبته كبيرة أو بطيء)." : status === -2 ? "السيرفر ما رد على اللوحة حتى بالاتصال المباشر: غالبًا يحجب سيرفرات Cloudflare. في التطبيق يشتغل عادي لأن العميل يتصل من جهازه." : "السيرفر رفض الطلب" + (status ? " (HTTP " + status + ")" : "") + ": ممكن خط العميل منتهي.")
+        !Array.isArray(vod) && !Array.isArray(ser) ? (status === -1 ? "السيرفر تأخر في الرد (مكتبته كبيرة أو بطيء)." : status === -2 ? "السيرفر يحجب اللوحة. أول ما يفتح أي عميل عليه تطبيق RAJA TV، يرسل التطبيق آخر الإضافات ويطلع هنا." : "السيرفر رفض الطلب" + (status ? " (HTTP " + status + ")" : "") + ": ممكن خط العميل منتهي.")
         : "السيرفر ما يعطي تاريخ إضافة للأفلام والمسلسلات، فما نقدر نعرف الجديد." });
     }
     this.setMeta("fresh", JSON.stringify(out));

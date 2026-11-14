@@ -276,6 +276,28 @@ object Panel {
         requestOf(ok.getJSONObject("request")) to ok.optBoolean("again")
     }
 
+    /**
+     * Tells the panel the newest titles of the customer's server, as the server gave them here. The panel uses
+     * them only for a server it cannot reach itself (one that refuses Cloudflare). Never throws.
+     */
+    suspend fun reportFresh(entries: List<NewFeed.Entry>, details: Map<String, MovieInfo?>) = withContext(Dispatchers.IO) {
+        runCatching {
+            val items = org.json.JSONArray()
+            entries.take(12).forEach { e ->
+                val d = details[e.key]
+                val o = JSONObject().put("k", if (e.kind == "movie") "movie" else "series").put("id", e.movieId ?: e.showId ?: "")
+                    .put("n", e.title).put("p", e.poster.orEmpty()).put("c", e.category).put("at", e.added)
+                if (e.season != null && e.episode != null) o.put("se", e.season).put("ep", e.episode)
+                d?.backdrop?.let { o.put("b", it) }
+                d?.genre?.let { o.put("g", it) }
+                d?.year?.let { o.put("y", it.take(4)) }
+                d?.rating?.let { o.put("r", it) }
+                items.put(o)
+            }
+            post("/api/fresh-report", creds().put("items", items))
+        }
+    }
+
     /** The customer's requests, newest first; [seen]: the ones just shown as available. */
     suspend fun requests(seen: List<Int> = emptyList()): List<Ask> = withContext(Dispatchers.IO) {
         val body = creds().put("seen", org.json.JSONArray(seen))

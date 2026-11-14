@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
         Repo.init(this)
         // Downloads kept for watching without internet: their list comes back, unfinished ones go on.
         com.raja.tv.data.Downloads.init(this, Repo.http)
+        // The newest titles of the customer's server go to the panel too (for a server the panel cannot reach).
+        com.raja.tv.data.NewFeed.startReporting()
         // A phone gets its own upright screens; a TV (or a tablet) stays as it was, on its side.
         com.raja.tv.ui.Device.init(this)
         requestedOrientation = if (com.raja.tv.ui.Device.phone) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT

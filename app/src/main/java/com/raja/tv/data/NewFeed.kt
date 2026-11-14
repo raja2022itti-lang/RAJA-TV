@@ -4,7 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -169,6 +171,39 @@ object NewFeed {
             entries.value = list
             builtAt.value = now
             save(list, now)
+        }
+        report()
+    }
+
+    private var reportedAt = 0L
+
+    /**
+     * At start: once the lists are in, a little later, the show is built (or the one kept is used) so the panel
+     * hears about the newest titles even when the customer never opens the channel.
+     */
+    fun startReporting() {
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            runCatching {
+                Repo.catalog.first { it.movies.isNotEmpty() || it.shows.isNotEmpty() }
+                kotlinx.coroutines.delay(90_000)
+                load()
+                if (entries.value.isEmpty() || System.currentTimeMillis() - builtAt.value > REBUILD_MS / 2) build() else report()
+            }
+        }
+    }
+
+    /**
+     * Every 6 hours at most: the newest titles go to the panel, which shows them in its «الجديد» tab for a
+     * server it cannot reach itself. Their details (wide picture, genre, year) are those already asked for here.
+     */
+    private fun report() {
+        val now = System.currentTimeMillis()
+        val list = entries.value
+        if (list.isEmpty() || now - reportedAt < 6 * 3_600_000L) return
+        reportedAt = now
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            val details = list.take(5).associate { it.key to runCatching { detailsOf(it) }.getOrNull() }
+            Panel.reportFresh(list, details)
         }
     }
 
