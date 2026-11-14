@@ -115,7 +115,15 @@ fun HomeScreen(state: HomeState) {
     val update by Updater.available.collectAsState()
     val downloading by Updater.progress.collectAsState()
     val context = LocalContext.current
-    LaunchedEffect(Unit) { runCatching { Updater.check() } }
+    // A new version is looked for when the home screen opens, and every hour while it stays open (a TV is often
+    // left on for days).
+    LaunchedEffect(Unit) {
+        runCatching { Updater.check() }
+        while (true) {
+            kotlinx.coroutines.delay(3_600_000L)
+            runCatching { Updater.check(force = true) }
+        }
+    }
     LaunchedEffect(Unit) {
         repeat(5) {
             delay(120)

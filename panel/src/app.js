@@ -319,7 +319,7 @@ export class PanelApp {
       const r = await fetch("https://api.github.com/repos/raja2022itti-lang/-Download/releases/latest", {
         signal: ctl.signal,
         headers: { "user-agent": "RAJA-TV-site", accept: "application/vnd.github+json" },
-        cf: { cacheTtl: 300, cacheEverything: true },
+        cf: { cacheTtl: 60, cacheEverything: true },
       });
       clearTimeout(t);
       const rel = await r.json();
