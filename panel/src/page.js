@@ -337,7 +337,7 @@ function pick(list, hour){ return list[hour % list.length]; }
 // in another look and background, with the prices poster beside it.
 var OF = { ads: [] };
 function viewOffers(main){
-  main.innerHTML = '<h2>عروض خاصة</h2><div class="small muted">كل مرة تضغط «عرض جديد» يطلع لك عرض ثاني مع بوستر الأسعار. الأسعار من «أسعار الاشتراكات» في الإعدادات.</div>' +
+  main.innerHTML = '<h2>عروض خاصة</h2><div class="small muted">6 عروض كل مرة من أكثر من 1200 عرض، وما يتكرر عرض إلا بعد ما تطلع كلها. الأسعار من «أسعار الاشتراكات» في الإعدادات.</div>' +
     '<div id="ores" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم العرض…</div></div>';
   if (OF.ads.length) showOffers(); else makeOffers();
 }
@@ -348,10 +348,17 @@ function makeOffers(){
     try {
       var L = logo.complete && logo.naturalWidth ? logo : null, P = S.data.prices || {}, seen = adSeen();
       if (seen.v !== 3) seen = { v: 3 };
-      var offers = adOffers(P), oi = adDeal(seen, "offer", offers.length), ol = adDeal(seen, "offerLook", 2), ot = adDeal(seen, "offerBg", 12);
+      // One of each kind: a discount, free days, both, several devices, renewal, a friend.
+      var offers = adOffers(P), made = [];
+      if (seen.offerN !== offers.length){ for (var z = 0; z < 6; z++) seen["offer" + z] = null; seen.offerN = offers.length; }
+      [0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; }).forEach(function(kd){
+        var mine = offers.filter(function(o){ return o.kind === kd; });
+        var O = mine[adDeal(seen, "offer" + kd, mine.length)];
+        made.push(keep(adOffer(L, P, O, adDeal(seen, "offerLook", 2), adDeal(seen, "offerBg", 12))));
+      });
       try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
-      AD_THEME = (ot + 5) % 12;
-      OF.ads = [keep(adOffer(L, P, offers[oi], ol, ot)), keep(adPrices(L, P, isFriday()))];
+      AD_THEME = 0;
+      OF.ads = made; OF.prices = keep(adPrices(L, P, isFriday()));
     } catch (e) {
       if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>';
       return;
@@ -362,11 +369,11 @@ function makeOffers(){
 }
 function showOffers(){
   var box = document.getElementById("ores"); if (!box) return;
-  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="ofshare">📤 نشر العرض والأسعار</button><button class="btn" id="ofnew">🔄 عرض جديد</button></div>' +
-    '<div class="small muted">اضغط بوستر لنشره لحاله.</div>' +
-    '<div class="row" style="gap:8px">' + OF.ads.map(function(c, i){ return '<img data-o="' + i + '" src="' + c + '" style="width:48%;border-radius:12px;border:1px solid var(--line)">'; }).join("") + '</div>';
-  document.getElementById("ofshare").onclick = function(){ shareCanvases(OF.ads, "RAJA-TV-offer"); };
-  document.getElementById("ofnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم عرض جديد…</div>'; makeOffers(); };
+  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="ofnew">🔄 6 عروض جديدة</button><button class="btn" id="ofprice">💰 بوستر الأسعار</button></div>' +
+    '<div class="small muted">اختر العرض اللي يعجبك واضغط عليه عشان تنشره.</div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap">' + OF.ads.map(function(c, i){ return '<img data-o="' + i + '" src="' + c + '" style="width:31%;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
+  document.getElementById("ofprice").onclick = function(){ shareCanvases([OF.prices], "RAJA-TV-prices"); };
+  document.getElementById("ofnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم 6 عروض جديدة…</div>'; makeOffers(); };
   box.querySelectorAll("img[data-o]").forEach(function(im){ im.onclick = function(){ shareCanvases([OF.ads[+im.dataset.o]], "RAJA-TV-offer"); }; });
 }
 function viewAds(main){
@@ -842,22 +849,40 @@ function priceRow(label, k, ok){
 }
 function isFriday(){ return new Date(Date.now() + 3 * 3600000).getUTCDay() === 5; }
 // ---- the prices poster; on Friday, with the chosen plan's offer (old price struck, new one in gold)
-// «عرض خاص»: one of these with each new set, in turn (from the prices in the settings, so they always agree).
+// «عرض خاص»: more than 1200 different offers made from the prices in the settings (so they always agree):
+// discounts, free days, both, several devices, early renewal and bringing a friend, each with its own headings
+// and its own time line. Six come with each press; each one comes once before any comes back.
 function adOffers(P){
-  var y = +P.year || 150, h = +P.half || 100, q = +P.quarter || 65;
-  var dy = +P.offerYear || y - 30, dh = +P.offerHalf || h - 20, dq = +P.offerQuarter || q - 15;
-  return [
-    { head: "خصم على السنة", plan: "اشتراك سنة كاملة", old: y, now: dy, note: "وفّر " + (y - dy) + " ريال" },
-    { head: "خصم 6 شهور", plan: "اشتراك 6 شهور", old: h, now: dh, note: "وفّر " + (h - dh) + " ريال" },
-    { head: "خصم 3 شهور", plan: "اشتراك 3 شهور", old: q, now: dq, note: "وفّر " + (q - dq) + " ريال" },
-    { head: "سنة + شهر مجاني", plan: "13 شهر بسعر السنة", now: y, free: "شهر مجاني" },
-    { head: "6 شهور + 15 يوم", plan: "نص شهر هدية مع الـ6 شهور", now: h, free: "15 يوم مجانًا" },
-    { head: "3 شهور + أسبوع", plan: "أسبوع هدية مع الـ3 شهور", now: q, free: "أسبوع مجانًا" },
-    { head: "عرض الجهازين", plan: "سنة لجهازين", old: y * 2, now: y * 2 - 50, note: "وفّر 50 ريال" },
-    { head: "باقة العائلة", plan: "سنة لـ3 أجهزة", old: y * 3, now: y * 3 - 90, note: "وفّر 90 ريال" },
-    { head: "جدّد واكسب", plan: "جدّد سنة قبل ما ينتهي اشتراكك", now: y, free: "شهر إضافي" },
-    { head: "ادعُ صديقك", plan: "كل صديق يشترك سنة", free: "شهر مجاني لك" }
-  ];
+  var y = +P.year || 150, h = +P.half || 100, q = +P.quarter || 65, out = [];
+  var plans = [["year", "سنة", y, [10, 15, 20, 25, 30, 35, 40, 50], ["أسبوع", "أسبوعين", "شهر", "شهرين"]],
+               ["half", "6 شهور", h, [10, 15, 20, 25, 30], ["أسبوع", "أسبوعين", "شهر"]],
+               ["quarter", "3 شهور", q, [5, 10, 15, 20], ["3 أيام", "أسبوع", "أسبوعين"]]];
+  var WHEN = ["العرض لفترة محدودة", "عرض هذا الأسبوع", "عرض نهاية الأسبوع", "عرض هذا الشهر", "العرض ساري لين ينتهي", "احجز العرض قبل لا يخلص"];
+  function add(heads, o){ heads.forEach(function(hd, i){ [0, 2, 4].forEach(function(j){ out.push({ kind: o.kind, head: hd, plan: o.plan, old: o.old, now: o.now, note: o.note, free: o.free, when: WHEN[(i + j) % WHEN.length] }); }); }); }
+  plans.forEach(function(p){
+    var name = p[1], price = p[2];
+    p[3].forEach(function(d){ if (d >= price) return;
+      add(["خصم على الـ" + name, "وفّر " + d + " ريال", "سعر خاص للـ" + name, "الـ" + name + " بـ" + (price - d), "عرض الـ" + name, "خصم " + Math.round(d * 100 / price) + "٪"],
+        { kind: 0, plan: "اشتراك " + name, old: price, now: price - d, note: "وفّر " + d + " ريال" }); });
+    p[4].forEach(function(f){
+      add([name + " + " + f + " مجانًا", "هدية " + f, f + " علينا", "زيادة " + f, "اشترك " + name + " وخذ " + f, "مدة أطول بنفس السعر"],
+        { kind: 1, plan: "اشتراك " + name + " ومعه " + f + " هدية", now: price, free: f + " مجانًا" }); });
+    p[3].slice(0, 3).forEach(function(d){ p[4].slice(0, 2).forEach(function(f){
+      add(["خصم وهدية", "عرض مزدوج", "الـ" + name + " بـ" + (price - d) + " + " + f, "أقوى عرض للـ" + name],
+        { kind: 2, plan: "اشتراك " + name + " ومعه " + f + " هدية", old: price, now: price - d, free: f + " مجانًا" }); }); });
+    [2, 3, 4, 5].forEach(function(n){ [10, 15, 20, 25].forEach(function(pc){
+      var full = price * n, now = Math.round(full * (100 - pc) / 100 / 5) * 5;
+      add(["عرض " + n + " أجهزة", n === 2 ? "عرض الجهازين" : "باقة العائلة", "اشتراك لـ" + n + " أجهزة", "كل البيت يشوف", "خصم " + pc + "٪ للأجهزة"],
+        { kind: 3, plan: name + " لـ" + n + " أجهزة", old: full, now: now, note: "وفّر " + (full - now) + " ريال" }); }); });
+    p[4].forEach(function(f){
+      add(["جدّد واكسب", "جدّد قبل ما ينتهي", "هدية التجديد", "تجديد بزيادة " + f],
+        { kind: 4, plan: "جدّد " + name + " قبل ما ينتهي اشتراكك", now: price, free: f + " إضافي" });
+      add(["ادعُ صديقك", "شارك وخذ هدية", "صديقك يشترك وأنت تكسب", "هدية لكل صديق"],
+        { kind: 5, plan: "كل صديق يشترك " + name, free: f + " مجاني لك" }); });
+  });
+  var seen = {}, list = [];
+  out.forEach(function(o){ var k = o.head + "|" + o.plan + "|" + o.now + "|" + (o.free || "") + "|" + o.when; if (!seen[k]){ seen[k] = 1; list.push(o); } });
+  return list;
 }
 function adOffer(logo, P, O, look, theme){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000", R = "#e5484d";
@@ -892,7 +917,7 @@ function adOffer(logo, P, O, look, theme){
     c.direction = "rtl"; c.font = "900 50px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var ew = Math.min(W - 200, c.measureText("🎁 " + extra).width + 70), ey = O.now ? cy + 230 : cy;
     c.fillStyle = R; roundRect(W / 2 - ew / 2, c, ey - 55, ew, 96, 48); c.fill(); c.fillStyle = "#fff"; fit(c, "🎁 " + extra, ew - 50, 50, "900"); c.fillText("🎁 " + extra, W / 2, ey + 12);
   }
-  c.fillStyle = "#ccc"; fit(c, "العرض لفترة محدودة · قنوات · أفلام · مسلسلات · مباريات", W - 140, 36, "700"); c.fillText("العرض لفترة محدودة · قنوات · أفلام · مسلسلات · مباريات", W / 2, 1490);
+  c.fillStyle = "#ccc"; var wl = (O.when || "العرض لفترة محدودة") + " · قنوات · أفلام · مسلسلات · مباريات"; fit(c, wl, W - 140, 36, "700"); c.fillText(wl, W / 2, 1490);
   adFoot(c, W, H, "راسلنا واحجز العرض 📩");
   return cv;
 }
