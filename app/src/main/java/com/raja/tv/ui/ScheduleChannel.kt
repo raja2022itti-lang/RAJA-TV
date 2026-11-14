@@ -104,21 +104,30 @@ class FixtureFeed {
     }
 }
 
+/** The last list with the customer's own channel names put in (the same list again: no new matching). */
+private var ownCache: Pair<List<Panel.Fixture>, List<Panel.Fixture>>? = null
+private fun ownKept(list: List<Panel.Fixture>) = ownCache?.takeIf { it.first == list }?.second
+
 @Composable
 fun rememberFixtureFeed(): FixtureFeed {
     val feed = remember { FixtureFeed() }
     val now = rememberNow()
     // What was loaded before, at once (no waiting when moving between the preview and the full screen).
+    // The kept list shows at once as it is; the customer's own channel names (matched in the TV guide, which
+    // takes a while on a big guide) are put in after, and remembered for the next time the channel opens.
     LaunchedEffect(Unit) {
         if (feed.list == null) withContext(Dispatchers.IO) { runCatching { Panel.keptFixtures() }.getOrNull() }?.let { kept ->
-            if (feed.list == null) feed.list = runCatching { withOwnChannels(kept) }.getOrDefault(kept)
+            if (feed.list == null) feed.list = ownKept(kept) ?: kept
+            if (ownKept(kept) == null) runCatching { withOwnChannels(kept) }.getOrNull()?.let { mine -> ownCache = kept to mine; if (feed.list === kept) feed.list = mine }
         }
     }
     val day = (now + 3 * 3600_000L) / 86_400_000L
     LaunchedEffect(feed.attempt, day) {
         while (true) {
             val wait = try {
-                feed.list = withOwnChannels(Panel.fixtures())
+                val got = Panel.fixtures()
+                if (feed.list == null) feed.list = ownKept(got) ?: got
+                feed.list = ownKept(got) ?: withOwnChannels(got).also { ownCache = got to it }
                 feed.error = null
                 5 * 60_000L
             } catch (e: Exception) {
