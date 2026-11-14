@@ -109,6 +109,20 @@ class Store(context: Context) {
         get() = sp.getBoolean("open_last", false)
         set(v) = sp.edit().putBoolean("open_last", v).apply()
 
+    /** RAJA TV's score clock over a live match (on by default), its goal animation, and the delay used when the
+     * channel's own clock cannot be read (seconds). */
+    var scoreClock: Boolean
+        get() = sp.getBoolean("score_clock", true)
+        set(v) = sp.edit().putBoolean("score_clock", v).apply()
+
+    var goalAnim: Boolean
+        get() = sp.getBoolean("goal_anim", true)
+        set(v) = sp.edit().putBoolean("goal_anim", v).apply()
+
+    var clockDelay: Int
+        get() = sp.getInt("clock_delay", 60)
+        set(v) = sp.edit().putInt("clock_delay", v).apply()
+
     var showAdult: Boolean
         get() = sp.getBoolean("show_adult", false)
         set(v) = sp.edit().putBoolean("show_adult", v).apply()

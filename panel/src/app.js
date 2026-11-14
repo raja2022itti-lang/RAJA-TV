@@ -800,7 +800,15 @@ export class PanelApp {
         const comp = (e.competitions || [])[0] || {}, st = (comp.status || e.status || {}).type || {};
         const teams = comp.competitors || [], h = teams.find((t) => t.homeAway === "home"), a = teams.find((t) => t.homeAway === "away");
         const ko = Date.parse(e.date || comp.date || "");
-        ev[String(e.id)] = { ko: Number.isFinite(ko) ? ko : 0, st: st.state || "", d: st.shortDetail || "", hs: h ? h.score ?? "" : "", as: a ? a.score ?? "" : "" };
+        // The goals as ESPN lists them: which side, the minute shown ("67'", "45'+2'") and the match time in
+        // seconds; for the app's score clock, which holds each goal until the viewer's stream reaches it.
+        const side = (id) => (h && String(h.id) === String(id) ? "h" : a && String(a.id) === String(id) ? "a" : "");
+        const g = (comp.details || []).filter((x) => x && x.scoringPlay).map((x) => ({
+          k: String(x.id || (x.team && x.team.id) + ":" + (x.clock && x.clock.value)),
+          t: side(x.team && x.team.id), m: String((x.clock && x.clock.displayValue) || ""), s: Math.round(+((x.clock && x.clock.value) || 0)),
+          o: x.ownGoal ? 1 : 0, p: x.penaltyKick ? 1 : 0,
+        })).filter((x) => x.t);
+        ev[String(e.id)] = { ko: Number.isFinite(ko) ? ko : 0, st: st.state || "", d: st.shortDetail || "", hs: h ? h.score ?? "" : "", as: a ? a.score ?? "" : "", g };
       }
       this.live[code] = { at: now, ev };
     }));
@@ -809,7 +817,7 @@ export class PanelApp {
       const e = this.live[x.l] && this.live[x.l].ev[x.id];
       if (!e) continue;
       if (e.ko && e.ko !== x.ko) { x.ko = e.ko; moved = true; }
-      if (e.st) { x.st = e.st; x.d = e.d; x.hs = e.hs; x.as = e.as; }
+      if (e.st) { x.st = e.st; x.d = e.d; x.hs = e.hs; x.as = e.as; x.g = e.g; }
     }
     if (moved) f.m.sort((p, q) => p.ko - q.ko);
     return f;
@@ -910,6 +918,7 @@ export class PanelApp {
     const span = Math.min(40, Math.max(0, parseFloat(days) || 0)) * 86_400_000;
     const m = (f.m || []).filter((x) => !span || Math.abs(x.ko - now) < span).map((x) => {
       const out = { id: x.id, c: x.l, ko: x.ko, h: team(x.h), a: team(x.a), st: x.st, d: x.d, hs: x.hs, as: x.as, v: x.v, r: x.r };
+      if (x.g && x.g.length) out.g = x.g;
       // Arabic for the stadium and its city when learnt; the source's own spelling otherwise (never made up).
       if (x.v) out.va = this.arName(x.v, "V|");
       if (x.vc) { out.vc = x.vc; out.ca = this.arName(x.vc, "V|"); }

@@ -1,0 +1,224 @@
+package com.raja.tv.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.raja.tv.data.Panel
+import com.raja.tv.data.Repo
+import com.raja.tv.data.ScoreSync
+import com.raja.tv.player.FrameReader
+import kotlinx.coroutines.delay
+
+/** The competition's colour on the score clock (RAJA TV's gold stays on the frame and the score). */
+private fun accentOf(code: String): Color = when {
+    code.startsWith("ksa") -> Color(0xFF0E8A4A)
+    code.startsWith("eng") -> Color(0xFF3D195B)
+    code.startsWith("esp") -> Color(0xFFE8590C)
+    code.startsWith("ita") -> Color(0xFF0B6FB8)
+    code.startsWith("ger") -> Color(0xFFC8102E)
+    code.startsWith("fra") -> Color(0xFF13294B)
+    code.startsWith("uefa.champions") -> Color(0xFF0A1F6B)
+    code.startsWith("uefa") -> Color(0xFF1B3D8F)
+    code.startsWith("caf") -> Color(0xFF007A3D)
+    code.startsWith("afc") -> Color(0xFF00529B)
+    code.startsWith("fifa") -> Color(0xFF326295)
+    else -> Color(0xFF1C1C20)
+}
+
+private fun colorOf(hex: String, fallback: Color) =
+    runCatching { Color(android.graphics.Color.parseColor("#" + hex.removePrefix("#"))) }.getOrDefault(fallback)
+
+private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+
+private fun mmss(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
+
+/**
+ * RAJA TV's score clock over a live match: shown only when the channel on screen is one the schedule names for
+ * a match being played (nothing is guessed). The score follows the viewer's own stream (see [ScoreSync]).
+ */
+@Composable
+fun ScoreClockOverlay(channelName: String?, view: androidx.media3.ui.PlayerView?, modifier: Modifier = Modifier) {
+    if (channelName == null || !Repo.store.scoreClock) return
+    var fixture by remember(channelName) { mutableStateOf<Panel.Fixture?>(null) }
+    // The match on this channel, asked again every minute (the panel keeps the score and goals fresh).
+    LaunchedEffect(channelName) {
+        val want = norm(channelName)
+        while (true) {
+            val list = runCatching { withOwnChannels(Panel.fixtures()) }.getOrNull()
+            if (list != null) {
+                val now = System.currentTimeMillis()
+                fixture = list.firstOrNull { f ->
+                    (f.state == "in" || (f.state == "post" && now - f.time < 3 * 3600_000L)) && f.channels.any { norm(it) == want }
+                }
+            }
+            delay(60_000)
+        }
+    }
+    val f = fixture ?: return
+    ScoreClock(f, view, modifier)
+}
+
+@Composable
+private fun ScoreClock(f: Panel.Fixture, view: androidx.media3.ui.PlayerView?, modifier: Modifier) {
+    val sync = remember(f.id) { ScoreSync { Repo.store.clockDelay * 1000L } }
+    // The source's score and status as they were each time (for when the goals cannot be timed one by one).
+    val history = remember(f.id) { ArrayList<Triple<Long, Pair<Int, Int>, String>>() }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var shownScore by remember(f.id) { mutableStateOf<Pair<Int, Int>?>(null) }
+    var goal by remember(f.id) { mutableStateOf<Boolean?>(null) } // the side whose goal is being announced
+    val minute = ScoreSync.minuteOf(f.detail)
+    val source = (f.home.score.toIntOrNull() ?: 0) to (f.away.score.toIntOrNull() ?: 0)
+    // The source lists every goal: timed one by one. Otherwise the whole score is shown late by the delay.
+    val timed = f.goals.size == source.first + source.second
+
+    LaunchedEffect(f) {
+        val t = System.currentTimeMillis()
+        sync.onGoals(t, f.goals, if (f.state == "in") minute else -1)
+        history += Triple(t, source, f.detail)
+        if (history.size > 40) history.removeAt(0)
+    }
+    // The channel's clock and score, read from the picture: often until it is known, then less.
+    LaunchedEffect(f.id, view) {
+        while (true) {
+            val lines = FrameReader.read(view)
+            val t = System.currentTimeMillis()
+            if (lines != null) {
+                sync.onClockRead(t, ScoreSync.clockIn(lines, minute))
+                sync.onScoreRead(ScoreSync.scoreIn(lines))
+            }
+            delay(if (sync.channelClock(t) != null) 10_000 else 5_000)
+        }
+    }
+    // Every second: what may be shown now.
+    LaunchedEffect(f.id) {
+        while (true) {
+            now = System.currentTimeMillis()
+            val target: Pair<Int, Int>
+            var scorer: Boolean? = null
+            if (timed) {
+                val got = sync.release(now)
+                got.lastOrNull()?.let { scorer = it.goal.home }
+                val s = sync.shown()
+                target = s.home to s.away
+            } else {
+                val late = history.lastOrNull { now - it.first >= Repo.store.clockDelay * 1000L }?.second ?: history.firstOrNull()?.second ?: (0 to 0)
+                val before = shownScore
+                if (before != null && (late.first > before.first || late.second > before.second)) scorer = late.first > before.first
+                target = late
+            }
+            val before = shownScore
+            if (before == null) shownScore = target
+            else if (target != before) {
+                if (scorer != null && Repo.store.goalAnim) {
+                    goal = scorer
+                    delay(2_600) // the announcement first, then the new score
+                    goal = null
+                }
+                shownScore = target
+            }
+            delay(1_000)
+        }
+    }
+
+    val clock = sync.channelClock(now)
+    val late = history.lastOrNull { now - it.first >= Repo.store.clockDelay * 1000L }?.third ?: history.firstOrNull()?.third.orEmpty()
+    val time = when {
+        f.state == "post" -> S.FullTime.t
+        clock != null -> mmss(clock)
+        late.startsWith("HT", true) || late.contains("half", true) -> S.HalfTime.t
+        else -> late.substringBefore(" ").ifBlank { "" }
+    }
+    val score = shownScore ?: (0 to 0)
+    val accent = accentOf(f.code)
+    val gold = Color(0xFFFFD000)
+    val phone = Device.phone
+    val h = if (phone) 30.dp else 40.dp
+    val fs = if (phone) 13.sp else 18.sp
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(modifier) {
+            Column(Modifier.align(Alignment.TopStart).padding(if (phone) 10.dp else 28.dp)) {
+                Row(
+                    Modifier
+                        .height(h)
+                        .background(Brush.horizontalGradient(listOf(Color(0xF00B0B0D), accent.copy(alpha = 0.92f))), RoundedCornerShape(6.dp))
+                        .border(1.5.dp, gold.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("RAJA", color = Color.White, fontSize = fs, fontWeight = FontWeight.Black)
+                    Text("TV", color = Color.Black, fontSize = fs * 0.8f, fontWeight = FontWeight.Black,
+                        modifier = Modifier.background(gold, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp))
+                    Text(f.home.code.ifBlank { f.home.name.take(3) }.uppercase(), color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
+                    Text("${score.first}-${score.second}", color = Color.Black, fontSize = fs, fontWeight = FontWeight.Black,
+                        modifier = Modifier.background(gold, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp))
+                    Text(f.away.code.ifBlank { f.away.name.take(3) }.uppercase(), color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
+                    if (time.isNotBlank()) Text(time, color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
+                }
+                if (now - sync.correctedAt < 6_000) {
+                    Text(S.ScoreFixed.t, color = Color.White, fontSize = fs * 0.75f,
+                        modifier = Modifier.padding(top = 4.dp).background(Color(0xCC000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                }
+                AnimatedVisibility(
+                    visible = goal != null,
+                    enter = slideInHorizontally(tween(350)) { -it } + fadeIn(tween(250)),
+                    exit = slideOutHorizontally(tween(300)) { -it } + fadeOut(tween(250))
+                ) {
+                    val side = if (goal == true) f.home else f.away
+                    val team = colorOf(side.color, gold)
+                    Row(
+                        Modifier
+                            .padding(top = 8.dp)
+                            .background(Brush.horizontalGradient(listOf(Color(0xF00B0B0D), team)), RoundedCornerShape(8.dp))
+                            .border(2.dp, gold, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (side.logo.isNotBlank()) AsyncImage(side.logo, null, Modifier.size(if (phone) 30.dp else 44.dp))
+                        else Box(Modifier.size(if (phone) 24.dp else 34.dp).background(team, RoundedCornerShape(6.dp)).border(2.dp, gold, RoundedCornerShape(6.dp)))
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(S.GoalWord.t, color = Color.White, fontSize = fs * 1.6f, fontWeight = FontWeight.Black)
+                            Text(S.GoalFor.f(side.name), color = gold, fontSize = fs * 0.85f, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

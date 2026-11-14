@@ -91,7 +91,17 @@ object Panel {
         val venueAr: String = "",
         /** The stadium's city (Arabic when learnt, else as the source spells it; "" when the source gives none). */
         val city: String = "",
+        /** The competition's code ("ksa.1", "uefa.champions"): the score clock's colours. */
+        val code: String = "",
+        /** The goals so far, as the source lists them (for the score clock). */
+        val goals: List<Goal> = emptyList(),
     )
+
+    /**
+     * One goal: [key] stays the same for the same goal; [home]: the home side scored; [shown]: the minute as the
+     * source writes it ("67'", "45'+2'"); [sec]: the match time in seconds (0 when not given).
+     */
+    data class Goal(val key: String, val home: Boolean, val shown: String, val sec: Int)
 
     /** The stadium as shown: Arabic when known, with its city. "" when the source gives no stadium. */
     fun venueLine(f: Fixture): String {
@@ -239,7 +249,12 @@ object Panel {
                 side(m.optJSONObject("h"), m.optString("hs")), side(m.optJSONObject("a"), m.optString("as")),
                 m.optString("st"), m.optString("d"), m.optString("v"),
                 (0 until (ch?.length() ?: 0)).map { ch!!.optString(it) }.filter { it.isNotBlank() },
-                m.optString("va"), m.optString("ca").ifBlank { m.optString("vc") }
+                m.optString("va"), m.optString("ca").ifBlank { m.optString("vc") },
+                m.optString("c"),
+                m.optJSONArray("g")?.let { g ->
+                    (0 until g.length()).mapNotNull { k -> g.optJSONObject(k) }.filter { it.optString("t") == "h" || it.optString("t") == "a" }
+                        .map { Goal(it.optString("k"), it.optString("t") == "h", it.optString("m"), it.optInt("s")) }
+                }.orEmpty()
             )
         }
         return out.sortedBy { it.time }

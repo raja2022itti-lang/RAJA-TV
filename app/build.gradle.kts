@@ -93,6 +93,8 @@ dependencies {
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // Reads the match clock and score drawn on the channel's picture, on the device (no internet), for the score clock.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     testImplementation("junit:junit:4.13.2")
     // The real org.json for tests that read the panel's JSON (Android's copy is a stub on the JVM).

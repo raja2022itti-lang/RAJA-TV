@@ -491,6 +491,9 @@ fun SettingsScreen() {
     val info by produceState<AccountInfo?>(null) { value = Repo.accountInfo() }
     var openLast by remember { mutableStateOf(Repo.store.openLastChannel) }
     var showAdult by remember { mutableStateOf(Repo.store.showAdult) }
+    var scoreClock by remember { mutableStateOf(Repo.store.scoreClock) }
+    var goalAnim by remember { mutableStateOf(Repo.store.goalAnim) }
+    var clockDelay by remember { mutableStateOf(Repo.store.clockDelay) }
     var note by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(Repo.store.accounts) }
     var deleting by remember { mutableStateOf<Account?>(null) }
@@ -530,6 +533,21 @@ fun SettingsScreen() {
             Toggle(S.OpenLast.t, openLast) {
                 openLast = !openLast
                 Repo.store.openLastChannel = openLast
+            }
+            Toggle(S.ScoreClockOn.t, scoreClock) {
+                scoreClock = !scoreClock
+                Repo.store.scoreClock = scoreClock
+            }
+            if (scoreClock) {
+                Toggle(S.GoalAnimOn.t, goalAnim) {
+                    goalAnim = !goalAnim
+                    Repo.store.goalAnim = goalAnim
+                }
+                // Each press: the next delay (0 → 120 s), used only when the channel's clock cannot be read.
+                Btn(S.ClockDelay.f(clockDelay)) {
+                    clockDelay = listOf(0, 15, 30, 45, 60, 90, 120).let { l -> l[(l.indexOf(clockDelay) + 1) % l.size] }
+                    Repo.store.clockDelay = clockDelay
+                }
             }
             Toggle(S.ShowAdult.t, showAdult) {
                 showAdult = !showAdult

@@ -231,6 +231,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     val handedBack = remember { mutableStateOf(false) }
     val channels = (play as? LivePlay)?.channels ?: emptyList()
     var items by remember { mutableStateOf((play as? VodPlay)?.items ?: emptyList()) }
+    val playerView = remember { androidx.compose.runtime.mutableStateOf<PlayerView?>(null) }
     var index by remember {
         mutableIntStateOf(
             when (play) {
@@ -703,7 +704,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
         AndroidView(
             factory = { ctx ->
-                PlayerView(ctx).apply {
+                PlayerView(ctx).also { pv -> playerView.value = pv }.apply {
                     layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                     useController = false
                     this.player = player
@@ -733,6 +734,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
         if (live && com.raja.tv.ui.NewChannel.isIt(channels.getOrNull(index))) {
             com.raja.tv.ui.NewBroadcast(Modifier.fillMaxSize())
+        }
+        // RAJA TV's score clock, when this channel is showing a match being played.
+        val onAir = channels.getOrNull(index)
+        if (live && onAir != null && !com.raja.tv.ui.isAppChannel(onAir)) {
+            com.raja.tv.ui.ScoreClockOverlay(onAir.name, playerView.value, Modifier.fillMaxSize())
         }
 
         if (loading && status == null) {
