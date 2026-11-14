@@ -324,6 +324,17 @@ object Panel {
         }
     }
 
+    /** Why the app stopped last time, told to the panel once (then forgotten). Never throws. */
+    suspend fun reportCrash(context: android.content.Context) = withContext(Dispatchers.IO) {
+        val f = java.io.File(context.filesDir, "last_crash.txt")
+        if (!f.exists()) return@withContext
+        runCatching {
+            val device = android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + " · Android " + android.os.Build.VERSION.RELEASE + " · " + android.os.Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+            val (code, _) = post("/api/crash", JSONObject().put("text", f.readText().take(4000)).put("device", device))
+            if (code in 200..299) f.delete()
+        }
+    }
+
     /** The customer's requests, newest first; [seen]: the ones just shown as available. */
     suspend fun requests(seen: List<Int> = emptyList()): List<Ask> = withContext(Dispatchers.IO) {
         val body = creds().put("seen", org.json.JSONArray(seen))

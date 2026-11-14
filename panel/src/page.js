@@ -1847,6 +1847,11 @@ function viewSettings(main){
     '<div><label>كلمة سر أدمن اللوحة القديمة</label><input type="password" name="password"></div>' +
     '<div id="me"></div><button class="btn acc full" id="mgo">انقل البيانات</button></div>' +
     '<h2>إصدارات التطبيق</h2><div class="card stack" id="rel"><div class="small muted">جاري التحميل…</div></div>' +
+    '<h2>🛠️ أعطال التطبيق</h2><div class="card stack"><div class="small muted">آخر مرات توقف فيها التطبيق عند العملاء، مع سببها (بدون أي بيانات حساب). صوّرها وأرسلها عشان تنحل.</div>' +
+    ((S.data.crashes || []).length ? (S.data.crashes || []).slice(0, 5).map(function(c){
+      return '<div style="border-top:1px solid var(--line);padding-top:8px"><div class="small">' + esc(new Date(c.at).toLocaleString("ar-SA")) + ' · ' + esc(c.app) + ' · ' + esc(c.device) + '</div>' +
+        '<pre dir="ltr" style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;margin:6px 0 0">' + esc(c.text) + '</pre></div>';
+    }).join("") : '<div class="small muted">ما فيه أعطال مسجلة.</div>') + '</div>' +
     '<h2>أسعار الاشتراكات (ريال)</h2><div class="card stack" id="pr"><div class="small muted">تطلع في بوستر الأسعار بتبويب «دعاية». كل جمعة اختر الباقة اللي عليها العرض.</div>' +
     priceRow("سنة", "year", "offerYear") + priceRow("6 شهور", "half", "offerHalf") + priceRow("3 شهور", "quarter", "offerQuarter") +
     '<div><label>عرض الجمعة على</label><select name="offer"><option value="">بدون عرض</option><option value="year">سنة</option><option value="half">6 شهور</option><option value="quarter">3 شهور</option></select></div>' +

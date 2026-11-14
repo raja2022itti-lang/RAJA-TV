@@ -37,12 +37,10 @@ object FrameReader {
         val version = com.raja.tv.BuildConfig.VERSION_CODE
         if (!checked) {
             checked = true
-            // Still marked as reading from the last run: the app stopped inside a reading (closing the app does
-            // that too now and then). Three times in a row: reading is switched off until the next version.
+            // Still marked as reading from the last run: the app stopped inside a reading (a crash in the reader's
+            // own code, which leaves no error behind). Reading is switched off until the next version.
             if (sp.getBoolean("ocr_busy", false)) {
-                val n = sp.getInt("ocr_stops", 0) + 1
-                sp.edit().putBoolean("ocr_busy", false).putInt("ocr_stops", n).apply()
-                if (n >= 3) sp.edit().putInt("ocr_off_version", version).putInt("ocr_stops", 0).apply()
+                sp.edit().putBoolean("ocr_busy", false).putInt("ocr_off_version", version).apply()
             }
         }
         return sp.getInt("ocr_off_version", -1) != version
@@ -60,8 +58,15 @@ object FrameReader {
         guarded = true
         val before = Thread.getDefaultUncaughtExceptionHandler()
         val sp = context.applicationContext.getSharedPreferences("raja", android.content.Context.MODE_PRIVATE)
+        val app = context.applicationContext
+        // The app stopped inside a reading last time: told to the panel like any crash.
+        if (sp.getBoolean("ocr_busy", false)) runCatching {
+            java.io.File(app.filesDir, "last_crash.txt").writeText("Stopped while reading the picture (no Java error: a crash in native code).")
+        }
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             val trace = android.util.Log.getStackTraceString(e)
+            // Kept for the next start, which tells the panel (the error's lines only).
+            runCatching { java.io.File(app.filesDir, "last_crash.txt").writeText("Thread: " + t.name + "\n" + trace.take(3500)) }
             if (trace.contains("mlkit", true) || trace.contains("vision", true) || trace.contains("FrameReader") || trace.contains("PixelCopy")) {
                 sp.edit().putInt("ocr_off_version", com.raja.tv.BuildConfig.VERSION_CODE).commit()
             }

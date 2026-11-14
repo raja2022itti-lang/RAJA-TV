@@ -1,6 +1,7 @@
 package com.raja.tv
 
 import android.os.Bundle
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -41,6 +42,7 @@ class MainActivity : ComponentActivity() {
         if (!BuildConfig.DEBUG) quietPlayerLogs()
         Repo.init(this)
         com.raja.tv.player.FrameReader.guard(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { com.raja.tv.data.Panel.reportCrash(applicationContext) }
         // Downloads kept for watching without internet: their list comes back, unfinished ones go on.
         com.raja.tv.data.Downloads.init(this, Repo.http)
         // The newest titles of the customer's server go to the panel too (for a server the panel cannot reach).

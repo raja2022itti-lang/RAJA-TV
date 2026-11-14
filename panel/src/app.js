@@ -278,6 +278,7 @@ export class PanelApp {
       if (path === "/api/request" && method === "POST") return await this.appRequest(request);
       if (path === "/api/fresh-report" && method === "POST") return await this.freshReport(request);
       if (path === "/api/heartbeat" && method === "POST") return await this.heartbeat(request);
+      if (path === "/api/crash" && method === "POST") return await this.crash(request);
       if (path === "/api/lookup") return await this.lookup(url);
       if (path === "/api/requests" && method === "POST") return await this.appRequests(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
@@ -1057,6 +1058,23 @@ export class PanelApp {
     return json({ ok: true, kept: true });
   }
 
+  /**
+   * The app tells why it stopped last time (the error's lines only: no account, no link). The last 15 are kept
+   * for the settings tab, so a crash on a customer's TV can be seen and fixed.
+   */
+  async crash(request) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    if (this.limited("crash:" + ip, 10)) return fail(429, "too_many", "طلبات كثيرة.");
+    this.failed("crash:" + ip);
+    const b = await this.body(request);
+    const text = str(b.text, 4000).replace(/https?:\/\/\S+/g, "[link]");
+    if (!text) return fail(400, "text", "no text");
+    const list = JSON.parse(this.meta("crashes") || "[]");
+    list.unshift({ at: Date.now(), app: str(b.app, 40), device: str(b.device, 80), text });
+    this.setMeta("crashes", JSON.stringify(list.slice(0, 15)));
+    return json({ ok: true });
+  }
+
   /** A customer asks for a film or a series from the app. */
   async appRequest(request) {
     const ip = request.headers.get("cf-connecting-ip") || "local";
@@ -1526,7 +1544,8 @@ export class PanelApp {
     const code = this.meta("downloader_code");
     const open = this.db.one(`SELECT COUNT(DISTINCT server_id || ':' || norm) AS n FROM requests WHERE status = 'new'`).n;
     const prices = Object.assign({ year: 150, half: 100, quarter: 65, offer: "", offerYear: 120, offerHalf: 80, offerQuarter: 50 }, JSON.parse(this.meta("prices") || "{}"));
-    return { servers, customers, devices, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code, prices };
+    return { servers, customers, devices, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code, prices,
+      crashes: JSON.parse(this.meta("crashes") || "[]") };
   }
 
   serverByUrl(url) {
