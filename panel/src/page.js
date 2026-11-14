@@ -53,8 +53,8 @@ textarea{min-height:150px;resize:vertical;font-family:ui-monospace,Menlo,monospa
 .chip.soon{background:rgba(255,201,74,.15);color:var(--gold)}
 .kv{font-size:14px;color:var(--t2);display:flex;gap:12px;flex-wrap:wrap}
 .kv code{color:var(--t1);font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:embed}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(14,14,15,.97);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-nav.tabs button{flex:1;min-width:0;background:none;border:0;padding:8px 0;border-radius:10px;color:var(--t2);font-size:10px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;font-weight:600;cursor:pointer}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(14,14,15,.97);border-top:1px solid var(--line);display:flex;overflow-x:auto;scrollbar-width:none;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{flex:1 0 auto;min-width:44px;background:none;border:0;padding:8px 0;border-radius:10px;color:var(--t2);font-size:10px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;font-weight:600;cursor:pointer}
 nav.tabs button i{display:block;font-style:normal;font-size:20px;line-height:1.2}
 nav.tabs button.on{color:var(--acc);background:rgba(255,208,0,.10)}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -180,7 +180,7 @@ function ago(ms){
 
 function render(){
   var nreq = S.data.requests_new || 0;
-  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["ads","📣","دعاية"],["offers","🔥","عروض"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["ads","📣","دعاية"],["offers","🔥","عروض"],["features","✨","الميزات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
   app.innerHTML =
     '<header><div class="wrap"><div class="logo"><img src="/mark.webp" alt="">RAJA <b>Panel</b></div><div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
@@ -190,7 +190,7 @@ function render(){
     }).join("") + '</nav>';
   app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
   var main = document.getElementById("main");
-  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, ads: viewAds, offers: viewOffers, servers: viewServers, settings: viewSettings })[S.tab](main);
+  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, ads: viewAds, offers: viewOffers, features: viewFeatures, servers: viewServers, settings: viewSettings })[S.tab](main);
 }
 
 // ------------------------------------------------------------ the servers' newest titles (WhatsApp posters)
@@ -407,6 +407,83 @@ function showOffers(){
   document.getElementById("ofnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم 6 عروض جديدة…</div>'; makeOffers(); };
   box.querySelectorAll("img[data-o],button[data-s]").forEach(function(im){ im.onclick = function(){ var k = +(im.dataset.o || im.dataset.s); copyText(OF.texts[k]); shareCanvases([OF.ads[k]], "RAJA-TV-offer", OF.texts[k]); }; });
   box.querySelectorAll("button[data-t]").forEach(function(b){ b.onclick = function(){ copyText(OF.texts[+b.dataset.t], b); }; });
+}
+// ------------------------------------------------------------ «الميزات»: what the RAJA TV app has
+// Only what the app really has (the downloads are still being tried: not here). Each press: four posters,
+// each about one feature (in a look of the ads), its message, and the app's description to copy.
+var APP_FEATS = [
+  { i: "📺", t: ["تطبيق للتلفزيون والجوال", "شاشة البيت والجوال", "معك على كل شاشة"], d: "نسخة لأندرويد TV بالريموت، ونسخة للجوال باللمس" },
+  { i: "🔑", t: ["دخول بخطوة وحدة", "بدون روابط ولا تعقيد", "اسم وكلمة مرور بس"], d: "تدخل باسم المستخدم وكلمة المرور بس، بدون رابط سيرفر" },
+  { i: "📡", t: ["القنوات المباشرة", "كل القنوات مرتبة", "قنواتك بأقسامها"], d: "القنوات المباشرة مرتبة بالأقسام مع دليل البرامج" },
+  { i: "🎬", t: ["أفلام بصورها وتفاصيلها", "مكتبة أفلام كاملة", "اختر فيلمك براحتك"], d: "الأفلام بالبوستر والقصة والتصنيف والسنة" },
+  { i: "🍿", t: ["مسلسلات بالمواسم", "كل الحلقات مرتبة", "تابع مسلسلك"], d: "المسلسلات مرتبة بالمواسم والحلقات" },
+  { i: "⚽", t: ["قناة جدول المباريات", "مبارياتك بقناة خاصة", "جدول المباريات متحرك"], d: "قناة متحركة فيها مباريات اليوم والقناة الناقلة والملعب والتوقيت" },
+  { i: "🆕", t: ["قناة جديد الأفلام والمسلسلات", "الجديد يوصلك أول", "شوف آخر الإضافات"], d: "قناة تعرض آخر ما نزل في سيرفرك من أفلام وحلقات" },
+  { i: "▶️", t: ["كمّل من حيث وقفت", "ما يضيع مكانك", "كمّل المشاهدة"], d: "يرجعك لنفس الدقيقة اللي وقفت عندها" },
+  { i: "📩", t: ["اطلب فيلمك من التطبيق", "ما لقيت مسلسلك؟ اطلبه", "طلباتك توصلنا"], d: "تطلب الفيلم أو المسلسل اللي ما لقيته من داخل التطبيق" },
+  { i: "💎", t: ["جودة عالية", "يدعم H.265", "تشغيل سريع وثابت"], d: "مشغّل يدعم الجودة العالية وترميز H.265 ويبدأ بسرعة" },
+  { i: "🇸🇦", t: ["واجهة عربية", "مصمم بالعربي", "سهل على الكل"], d: "واجهة عربية واضحة بالأسود والذهبي، مريحة للكبار والصغار" }
+];
+var APP_DESC = "📺 RAJA TV\n\nتطبيق عربي للتلفزيون والجوال يجمع لك القنوات المباشرة والأفلام والمسلسلات والمباريات في مكان واحد.\n\n" +
+  APP_FEATS.map(function(f){ return f.i + " " + f.d; }).join("\n") +
+  "\n\nتدخل باسم المستخدم وكلمة المرور، وتبدأ المشاهدة على طول.";
+var FT = { ads: [], texts: [] };
+function featText(F, others, code){
+  var pick = function(a){ return a[Math.floor(Math.random() * a.length)]; };
+  var L = [pick(["✨ تعرّف على RAJA TV", "📺 ليش RAJA TV؟", "🔥 ميزة تفرق في RAJA TV", "👑 RAJA TV غير", "💡 تدري إن RAJA TV فيه…"]), "",
+    F.i + " " + pick(F.t), F.d, "", "وكمان فيه:"];
+  others.forEach(function(o){ L.push(o.i + " " + o.d); });
+  L.push("", pick(["📩 راسلنا للاشتراك", "💬 للاشتراك راسلني على الخاص", "✅ اشترك وجرّب بنفسك", "📲 ابدأ الحين، راسلنا"]));
+  if (code) L.push("⬇️ كود التطبيق في Downloader: " + code);
+  return L.join("\n");
+}
+function viewFeatures(main){
+  main.innerHTML = '<h2>ميزات التطبيق</h2><div class="small muted">بوسترات لميزات RAJA TV، ومع كل بوستر نص دعائي جاهز للرسايل الجماعية، وتحت وصف كامل للتطبيق.</div>' +
+    '<div id="fres2" class="stack" style="margin-top:12px"><div class="card muted">جاري التصميم…</div></div>';
+  if (FT.ads.length) showFeatures(); else makeFeatures();
+}
+function makeFeatures(){
+  var logo = new Image();
+  logo.onload = logo.onerror = function(){
+    var box = document.getElementById("fres2");
+    try {
+      var L = logo.complete && logo.naturalWidth ? logo : null, code = S.data.downloader_code, seen = adSeen();
+      if (seen.v !== 3) seen = { v: 3 };
+      var ads = [], texts = [], used = {};
+      for (var n = 0; n < 4; n++){
+        var k; do { k = adDeal(seen, "feat", APP_FEATS.length); } while (used[k] && Object.keys(used).length < APP_FEATS.length);
+        used[k] = 1;
+        var F = APP_FEATS[k], others = APP_FEATS.filter(function(_, j){ return j !== k; }).sort(function(){ return Math.random() - 0.5; }).slice(0, 4);
+        var sp = { title: F.t[adDeal(seen, "featT" + k, F.t.length)], sub: F.d, points: others.map(function(o){ return o.t[0]; }), icons: others.map(function(o){ return o.i; }),
+          foot: ["حمّل RAJA TV الحين 📲", "اشترك وجرّب بنفسك ✨", "@code", "راسلنا للاشتراك 📩"][n], look: adDeal(seen, "featL", 12), theme: adDeal(seen, "featB", 12) };
+        ads.push(keep(adPromo(sp, L, [], sp.look, code)));
+        texts.push(featText(F, others, code));
+      }
+      try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
+      AD_THEME = 0;
+      FT.ads = ads; FT.texts = texts;
+    } catch (e) {
+      if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم البوسترات: ' + esc(e.message || e) + '</div>';
+      return;
+    }
+    showFeatures();
+  };
+  logo.src = "/mark.webp";
+}
+function showFeatures(){
+  var box = document.getElementById("fres2"); if (!box) return;
+  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="ftnew">🔄 تصاميم جديدة</button></div>' +
+    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-start">' + FT.ads.map(function(c, i){
+      return '<div style="width:48%"><img data-f="' + i + '" src="' + c + '" style="width:100%;border-radius:10px;border:1px solid var(--line)">' +
+        '<div class="row" style="gap:4px;margin-top:6px"><button class="btn acc" style="flex:1;padding:8px 4px;font-size:13px" data-fs="' + i + '">📤 نشر</button><button class="btn" style="flex:1;padding:8px 4px;font-size:13px" data-ft="' + i + '">📋 نسخ النص</button></div>' +
+        '<div class="small muted" style="white-space:pre-line;font-size:11px;margin-top:6px;max-height:110px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px">' + esc(FT.texts[i]) + '</div></div>';
+    }).join("") + '</div>' +
+    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>وصف التطبيق</b><button class="btn" id="ftdesc">📋 نسخ الوصف</button></div>' +
+    '<div class="small" style="white-space:pre-line;margin-top:8px">' + esc(APP_DESC) + '</div></div>';
+  document.getElementById("ftnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم بوسترات جديدة…</div>'; makeFeatures(); };
+  document.getElementById("ftdesc").onclick = function(){ copyText(APP_DESC, this); };
+  box.querySelectorAll("img[data-f],button[data-fs]").forEach(function(b){ b.onclick = function(){ var k = +(b.dataset.f || b.dataset.fs); copyText(FT.texts[k]); shareCanvases([FT.ads[k]], "RAJA-TV-feature", FT.texts[k]); }; });
+  box.querySelectorAll("button[data-ft]").forEach(function(b){ b.onclick = function(){ copyText(FT.texts[+b.dataset.ft], b); }; });
 }
 function viewAds(main){
   main.innerHTML = '<h2>دعاية</h2><div class="small muted">8 بوسترات إعلانية لـ RAJA TV لحالة الواتساب. كل ساعة 8 إعلانات جديدة بأفكار وتصاميم مختلفة.</div>' +
