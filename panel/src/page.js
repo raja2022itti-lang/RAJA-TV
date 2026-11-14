@@ -350,8 +350,9 @@ function makeOffers(){
       if (seen.v !== 3) seen = { v: 3 };
       // One of each kind: a discount, free days, both, several devices, renewal, a friend.
       var offers = adOffers(P), made = [], texts = [];
-      if (seen.offerN !== offers.length){ for (var z = 0; z < 6; z++) seen["offer" + z] = null; seen.offerN = offers.length; }
-      [0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; }).forEach(function(kd){
+      if (seen.offerN !== offers.length){ for (var z = 0; z < 7; z++) seen["offer" + z] = null; seen.offerN = offers.length; }
+      // A «عرض خيالي» first each time, and five of the six other kinds.
+      [6].concat([0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; }).slice(0, 5)).forEach(function(kd){
         var mine = offers.filter(function(o){ return o.kind === kd; });
         var O = mine[adDeal(seen, "offer" + kd, mine.length)];
         made.push(keep(adOffer(L, P, O, adDeal(seen, "offerLook", 2), adDeal(seen, "offerBg", 12))));
@@ -911,6 +912,20 @@ function adOffers(P){
       add(["ادعُ صديقك", "شارك وخذ هدية", "صديقك يشترك وأنت تكسب", "هدية لكل صديق"],
         { kind: 5, plan: "كل صديق يشترك " + name, free: f + " مجاني لك" }); });
   });
+  // The big ones («عرض خيالي»): more time or more devices than usual for the price.
+  var big = [
+    [["سنتين بسعر خيالي", "اشترك سنتين ووفّر", "عرض السنتين"], { plan: "اشتراك سنتين كاملة", old: y * 2, now: y * 2 - 60, note: "وفّر 60 ريال" }],
+    [["18 شهر بسعر السنة", "سنة ونص بسعر سنة", "6 شهور علينا"], { plan: "اشترك سنة وخذ 6 شهور زيادة", now: y, free: "6 شهور مجانًا" }],
+    [["سنة + 3 شهور", "15 شهر بسعر 12", "ربع سنة هدية"], { plan: "اشتراك سنة ومعه 3 شهور هدية", now: y, free: "3 شهور مجانًا" }],
+    [["جهازين بسعر جهاز", "الجهاز الثاني علينا", "لك ولأهلك"], { plan: "سنة لجهازين", old: y * 2, now: y + 50, note: "الجهاز الثاني بـ50 بس" }],
+    [["3 أجهزة بسعر جهازين", "الجهاز الثالث مجاني", "البيت كله يشوف"], { plan: "سنة لـ3 أجهزة", old: y * 3, now: y * 2, free: "جهاز مجاني" }],
+    [["اشترك وصديقك علينا", "هدية لصديقك", "اثنين بسعر واحد ونص"], { plan: "اشترك سنة وخذ 3 شهور لصديقك", now: y, free: "3 شهور لصديقك" }],
+    [["6 شهور + شهرين", "8 شهور بسعر 6", "شهرين علينا"], { plan: "اشتراك 6 شهور ومعه شهرين هدية", now: h, free: "شهرين مجانًا" }],
+    [["الـ6 شهور بسعر خيالي", "نص سنة بسعر خاص", "أقوى خصم للـ6 شهور"], { plan: "اشتراك 6 شهور", old: h, now: h - 35, note: "وفّر 35 ريال" }],
+    [["السنة بسعر خيالي", "أقوى خصم على السنة", "سعر ما يتكرر"], { plan: "اشتراك سنة", old: y, now: y - 50, note: "وفّر 50 ريال" }],
+    [["3 شهور + شهر", "4 شهور بسعر 3", "شهر علينا"], { plan: "اشتراك 3 شهور ومعه شهر هدية", now: q, free: "شهر مجانًا" }]
+  ];
+  big.forEach(function(b){ b[1].kind = 6; add(b[0].concat(["عرض خيالي 💎", "عرض ما يتكرر", "الحق قبل لا يخلص"]), b[1]); });
   var seen = {}, list = [];
   out.forEach(function(o){ var k = o.head + "|" + o.plan + "|" + o.now + "|" + (o.free || "") + "|" + o.when; if (!seen[k]){ seen[k] = 1; list.push(o); } });
   return list;
@@ -921,7 +936,7 @@ function adOffer(logo, P, O, look, theme){
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
   if (logo) c.drawImage(logo, W / 2 - 75, 60, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
   // The red tag.
-  c.font = "900 46px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tag = "عرض خاص 🔥", tw = c.measureText(tag).width + 70;
+  c.font = "900 46px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tag = O.kind === 6 ? "عرض خيالي 💎" : "عرض خاص 🔥", tw = c.measureText(tag).width + 70;
   c.save(); c.translate(W / 2, 330); c.rotate(look ? 0 : -0.05); c.fillStyle = R; roundRect(-tw / 2, c, -50, tw, 90, 45); c.fill(); c.fillStyle = "#fff"; c.fillText(tag, 0, 16); c.restore();
   var tg = c.createLinearGradient(0, 420, 0, 540); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(0.5, Y); tg.addColorStop(1, "#B8860B");
   c.fillStyle = tg; fit(c, O.head, W - 120, 120, "900"); c.fillText(O.head, W / 2, 540);
