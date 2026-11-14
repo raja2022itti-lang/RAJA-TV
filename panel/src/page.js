@@ -248,7 +248,19 @@ function loadFresh(force){
 var AD_THEME = 0;
 function adBase(c, W, H){
   c.fillStyle = "#070708"; c.fillRect(0, 0, W, H);
-  var t = AD_THEME % 6, g;
+  var t = AD_THEME % 12, g, k2;
+  if (t >= 6){
+    c.save();
+    if (t === 6){ c.fillStyle = "rgba(255,208,0,.09)"; for (var y6 = 30; y6 < H; y6 += 60) for (var x6 = 30; x6 < W; x6 += 60){ c.beginPath(); c.arc(x6, y6, 5, 0, Math.PI * 2); c.fill(); } }
+    else if (t === 7){ g = c.createLinearGradient(W, 0, 0, H); g.addColorStop(0, "rgba(255,208,0,.35)"); g.addColorStop(0.35, "rgba(255,208,0,0)"); g.addColorStop(0.75, "rgba(255,208,0,0)"); g.addColorStop(1, "rgba(255,208,0,.2)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    else if (t === 8){ c.fillStyle = "rgba(255,208,0,.07)"; [-0.35, 0, 0.35].forEach(function(a){ c.save(); c.translate(W / 2, -40); c.rotate(a); c.beginPath(); c.moveTo(-40, 0); c.lineTo(40, 0); c.lineTo(320, H * 1.1); c.lineTo(-320, H * 1.1); c.closePath(); c.fill(); c.restore(); }); }
+    else if (t === 9){ c.strokeStyle = "rgba(255,208,0,.10)"; c.lineWidth = 3; var hr = 70, hw = hr * Math.sqrt(3);
+      for (var row = 0; row * hr * 1.5 < H + hr; row++) for (var col = -1; col * hw < W + hw; col++){ var cx = col * hw + (row % 2 ? hw / 2 : 0), cy = row * hr * 1.5; c.beginPath(); for (k2 = 0; k2 < 6; k2++){ var an = Math.PI / 6 + k2 * Math.PI / 3; c[k2 ? "lineTo" : "moveTo"](cx + hr * Math.cos(an), cy + hr * Math.sin(an)); } c.closePath(); c.stroke(); } }
+    else if (t === 10){ c.strokeStyle = "rgba(255,208,0,.12)"; c.lineWidth = 3; for (var wv = 0; wv < 14; wv++){ c.beginPath(); for (var xw = 0; xw <= W; xw += 20){ var yw = 200 + wv * 130 + Math.sin(xw / 140 + wv) * 40; c[xw ? "lineTo" : "moveTo"](xw, yw); } c.stroke(); } }
+    else { g = c.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 1300); g.addColorStop(0, "rgba(255,208,0,.10)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+      c.strokeStyle = "rgba(255,208,0,.7)"; c.lineWidth = 6; c.strokeRect(28, 28, W - 56, H - 56); c.lineWidth = 2; c.strokeRect(48, 48, W - 96, H - 96); }
+    c.restore(); return;
+  }
   if (t === 0 || t === 3){ g = c.createRadialGradient(t ? W * 0.2 : W * 0.8, 0, 60, t ? W * 0.2 : W * 0.8, 0, 1300); g.addColorStop(0, "rgba(255,208,0,.28)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   else if (t === 1){ g = c.createRadialGradient(W / 2, H, 80, W / 2, H, 1500); g.addColorStop(0, "rgba(255,208,0,.32)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
   else if (t === 2){ c.save(); c.globalAlpha = 0.08; c.fillStyle = "#FFD000"; for (var k = -4; k < 12; k++){ c.beginPath(); c.moveTo(k * 220, 0); c.lineTo(k * 220 + 90, 0); c.lineTo(k * 220 - 600, H); c.lineTo(k * 220 - 690, H); c.closePath(); c.fill(); } c.restore(); }
@@ -397,7 +409,110 @@ var AD_TITLE_PARTS = [
   [["الحق ", "لا تفوّت ", "استغل ", "اطلب ", "احجز ", "اسأل عن ", "خذ ", "فعّل ", "وفّر مع ", "استفد من "], ["عرض الجمعة", "خصم الاشتراك", "العرض الخاص", "عرض السنة", "عرض 6 شهور", "عرض 3 شهور", "سعر مخفّض", "عرض محدود", "عرض الأسبوع", "الباقة الأوفر"]]
 ];
 // Every subject's titles: the written ones, then each opening with each ending (12 + 100 each, 1344 in all).
-AD_SUBJECTS.forEach(function(S0, k){ var P = AD_TITLE_PARTS[k]; P[0].forEach(function(v){ P[1].forEach(function(o){ S0.t.push(v + o); }); }); });
+// More lines, points and icons for the first twelve subjects (in their order).
+var AD_MORE = [
+  [["سعر يناسبك وترفيه ما يخلص", "اشتراك واحد لكل البيت", "تفعيل خلال دقائق", "كل شي بمكان واحد"], ["قنوات عربية وعالمية", "أفلام مترجمة", "مسلسلات خليجية وعربية", "أكثر من جهاز"], ["🌍", "🎞️", "🎭", "📱"]],
+  [["مواعيد المباريات بتوقيتك", "القناة الناقلة قدامك", "كل مباراة في وقتها", "عيش أجواء الملعب"], ["الدوري الإنجليزي", "الدوري الإسباني", "كأس الملك", "البطولات الآسيوية"], ["🏴", "🇪🇸", "🏆", "🌏"]],
+  [["أفلام جديدة كل أسبوع", "سينما بدون تذاكر", "اختر فيلمك وارتاح", "لكل ذوق فيلم"], ["أفلام رعب", "أفلام إثارة", "أفلام عربية", "أفلام وثائقية"], ["👻", "🔪", "🎥", "🌿"]],
+  [["مسلسلات بدون انتظار", "مواسم كاملة", "حلقات أول بأول", "قصص تشدّك"], ["مسلسلات تركية", "مسلسلات كورية", "مواسم كاملة", "مسلسلات مترجمة"], ["🇹🇷", "🇰🇷", "📦", "💬"]],
+  [["محتوى يناسب كل البيت", "الصغار والكبار مبسوطين", "ترفيه آمن للعائلة", "سهرة تجمعكم"], ["رسوم متحركة", "برامج تعليمية", "أفلام عائلية", "برامج منوعة"], ["🎨", "📖", "🎬", "🎉"]],
+  [["في البيت والسفر", "على التلفزيون والجوال", "وين ما كنت تابع", "شاشتك معك"], ["أجهزة أندرويد", "أندرويد TV", "تابع من الجوال", "كمّل من نفس المكان"], ["🤖", "📺", "📲", "⏯️"]],
+  [["صورة واضحة وبث ثابت", "جودة تحسها", "مشاهدة بدون تقطيع", "وضوح يفرق"], ["جودة FHD", "جودة 4K حسب القناة", "تشغيل سريع", "ترجمة واضحة"], ["🔷", "💎", "⚡", "💬"]],
+  [["سهل وسريع", "بالعربي ومرتب", "كل شي بضغطة", "تصميم يريحك"], ["بحث سريع", "المفضلة", "كمّل المشاهدة", "ترتيب القنوات"], ["🔍", "❤️", "⏯️", "🗂️"]],
+  [["جديد كل يوم", "أول بأول من السيرفر", "آخر الإضافات قدامك", "قناة الجديد في التطبيق"], ["أفلام الأسبوع", "حلقات اليوم", "مواسم جديدة", "إضافات مستمرة"], ["📅", "🆕", "📦", "🔄"]],
+  [["اطلب من التطبيق", "طلبك يوصلنا على طول", "قول وش ناقصك", "نوفر لك اللي تبيه"], ["اطلب فيلم", "اطلب مسلسل", "تابع حالة طلبك", "يوصلك تنبيه"], ["🎬", "📺", "📋", "🔔"]],
+  [["ثبّت بكود واحد", "خطوات بسيطة", "جاهز خلال دقيقة", "نساعدك بالتثبيت"], ["عن طريق Downloader", "يدعم الرسيفرات", "يدعم الجوالات", "مساعدة بالتثبيت"], ["⬇️", "📡", "📱", "🤝"]],
+  [["عرض لفترة محدودة", "وفّر مع العرض", "الحق قبل لا يخلص", "أفضل سعر"], ["سعر مخفض", "تفعيل فوري", "نفس المحتوى كامل", "عرض كل جمعة"], ["💰", "⚡", "✅", "📅"]]
+];
+AD_MORE.forEach(function(m, k){ var S0 = AD_SUBJECTS[k]; S0.s = S0.s.concat(m[0]); S0.p = S0.p.concat(m[1]); S0.i = S0.i.concat(m[2]); });
+// New subjects. Those with "w" only in their season: Ramadan, the two Eids (by the Umm al-Qura calendar),
+// the National Day, the Founding Day, summer and winter. Their openings and endings are in v and o.
+var AD_EID_P = ["أفلام العيد", "مسرحيات العيد", "سهرات العائلة", "برامج العيد", "أفلام الأطفال", "عرض العيد", "قنوات منوعة", "ترفيه لكل البيت"],
+    AD_EID_I = ["🎬", "🎭", "👨‍👩‍👧", "🎉", "🧸", "🎁", "📺", "🏠"],
+    AD_EID_V = ["عيش ", "استمتع بـ", "احتفل بـ", "شاركهم ", "جهّز ", "لا تفوّت ", "افرح بـ", "اجمع العائلة على ", "ابدأ ", "خلك مع "],
+    AD_GEN_F = ["راسلنا للاشتراك 📩", "اشترك الحين ✨", "@code"];
+AD_SUBJECTS.push(
+  { t: ["سهرة الويكند", "الويكند علينا", "ويكندك أحلى", "نهاية أسبوع ممتعة", "ارتاح وتابع", "ويكند بلا ملل"],
+    s: ["أفلام ومسلسلات ومباريات", "سهرتك جاهزة", "وقت الراحة", "ويكند مع العائلة"],
+    p: ["فيلم السهرة", "مباريات الويكند", "مسلسل كامل", "قنوات منوعة", "سهرة العائلة", "سهرة الشباب", "أفلام جديدة", "بدون ملل"],
+    i: ["🎬", "⚽", "📺", "📡", "👨‍👩‍👧", "🎮", "🆕", "😎"], f: ["ويكندك مع RAJA TV 😎"].concat(AD_GEN_F),
+    v: ["عيش ", "استمتع بـ", "جهّز ", "لا تفوّت ", "شوف ", "ابدأ ", "خلك مع ", "اكتشف ", "رتّب ", "اختر "],
+    o: ["سهرة الويكند", "فيلم الويكند", "مباريات الويكند", "ويكند العائلة", "ليلة الخميس", "سهرة الجمعة", "ويكند هادي", "ويكند الشباب", "مسلسل الويكند", "ويكند ممتع"] },
+  { t: ["أهدِ اشتراك", "هدية تفرّحهم", "فاجئ أهلك", "هدية ما تُنسى", "هدية للعائلة", "شارك المتعة"],
+    s: ["اشتراك هدية لمن تحب", "فرحة لكل البيت", "هدية تدوم شهور", "أجمل هدية ترفيه"],
+    p: ["هدية للوالدين", "هدية للإخوان", "هدية للأصدقاء", "تفعيل باسمهم", "باقات مختلفة", "يوصلهم الكود", "دعم ومتابعة", "فرحة تدوم"],
+    i: ["👨‍👩‍👦", "🤝", "🎁", "✍️", "💳", "📩", "💬", "😊"], f: ["اطلب الهدية الحين 🎁"].concat(AD_GEN_F),
+    v: ["أهدِ ", "فاجئ أهلك بـ", "فرّحهم بـ", "شاركهم ", "قدّم ", "اختر ", "أرسل ", "خصّهم بـ", "جهّز ", "فاجئ أصحابك بـ"],
+    o: ["اشتراك RAJA TV", "هدية الترفيه", "اشتراك سنة", "اشتراك 6 شهور", "اشتراك 3 شهور", "هدية مختلفة", "سهرة كاملة", "باقة العائلة", "هدية الشهر", "متعة المشاهدة"] },
+  { t: ["سهرة الشباب", "جمعة الربع", "الاستراحة جاهزة", "قعدة الشباب", "سهرة الاستراحة", "الشلة كلها"],
+    s: ["المباراة والسهرة على شاشة وحدة", "جمعة الربع على RAJA TV", "مباريات وأفلام للشلة", "الاستراحة صارت أحلى"],
+    p: ["مباريات مباشرة", "أفلام أكشن", "سهرة ضحك", "على شاشة الاستراحة", "بث ثابت", "قنوات رياضية", "سهرة لآخر الليل", "تشغيل سريع"],
+    i: ["⚽", "💥", "😂", "📺", "📶", "🏆", "🌙", "⚡"], f: ["جهّز الاستراحة ⚽"].concat(AD_GEN_F),
+    v: ["جهّز ", "عيش ", "شغّل ", "لا تفوّت ", "تابع ", "استمتع بـ", "جمّع الشباب على ", "رتّب ", "ابدأ ", "استعد لـ"],
+    o: ["سهرة الشباب", "مباراة الاستراحة", "فيلم الشلة", "جمعة الربع", "سهرة الخميس", "قعدة الاستراحة", "تحدي الليلة", "الديربي مع الربع", "سهرة لآخر الليل", "ليلة المباراة"] },
+  { w: "ramadan", t: ["رمضان كريم", "رمضان على RAJA TV", "مسلسلات رمضان", "سهرات رمضان", "ليالي رمضان", "رمضانك أحلى"],
+    s: ["كل مسلسلات رمضان في مكان واحد", "تابع مسلسلك بعد الفطور", "برامج رمضان أول بأول", "سهرة رمضان مع العائلة"],
+    p: ["مسلسلات رمضان", "برامج دينية", "مسابقات رمضان", "برامج الطبخ", "الحلقة أول بأول", "كمّل من آخر حلقة", "قنوات عربية", "سهرة بعد التراويح"],
+    i: ["🌙", "🕌", "🎁", "🍲", "🆕", "▶️", "📺", "✨"], f: ["رمضان كريم 🌙"].concat(AD_GEN_F),
+    v: ["تابع ", "عيش ", "لا تفوّت ", "استمتع بـ", "شوف ", "كمّل ", "جهّز ", "اجمع العائلة على ", "ابدأ ", "خلك مع "],
+    o: ["مسلسلات رمضان", "ليالي رمضان", "سهرة رمضان", "برامج رمضان", "دراما رمضان", "حلقة اليوم", "مسابقات رمضان", "سهرة بعد الفطور", "مسلسل رمضان", "أجواء رمضان"] },
+  { w: "fitr", t: ["عيدكم مبارك", "عيد سعيد", "فرحة العيد", "العيد على RAJA TV", "كل عام وأنتم بخير", "عيدك أحلى"],
+    s: ["عيدية RAJA TV", "سهرات العيد مع العائلة", "أفلام العيد", "فرحة العيد في بيتك"],
+    p: AD_EID_P, i: AD_EID_I, f: ["عيدكم مبارك 🎉"].concat(AD_GEN_F), v: AD_EID_V,
+    o: ["فرحة العيد", "سهرة العيد", "أفلام العيد", "مسرحيات العيد", "عيدية RAJA TV", "أيام العيد", "ليالي العيد", "عرض العيد", "جمعة العيد", "أجواء العيد"] },
+  { w: "adha", t: ["عيد أضحى مبارك", "عيدكم مبارك", "أضحى سعيد", "إجازة العيد علينا", "العيد على RAJA TV", "كل عام وأنتم بخير"],
+    s: ["عيدية RAJA TV", "سهرات العيد مع العائلة", "أفلام إجازة العيد", "فرحة العيد في بيتك"],
+    p: AD_EID_P, i: AD_EID_I, f: ["عيدكم مبارك 🐑"].concat(AD_GEN_F), v: AD_EID_V,
+    o: ["عيد الأضحى", "سهرة العيد", "أفلام العيد", "إجازة العيد", "عيدية RAJA TV", "أيام العيد", "ليالي العيد", "عرض العيد", "جمعة العيد", "أجواء العيد"] },
+  { w: "national", t: ["اليوم الوطني", "دام عزك يا وطن", "همة حتى القمة", "فخر وطن", "عز الوطن", "يومنا الوطني"],
+    s: ["احتفل مع RAJA TV", "كل عام والوطن بخير", "أجواء اليوم الوطني", "فخورين بوطننا"],
+    p: ["قنوات سعودية", "الدوري السعودي", "برامج وطنية", "احتفالات اليوم الوطني", "أفلام سعودية", "مسلسلات سعودية", "عرض اليوم الوطني", "سهرة الاحتفال"],
+    i: ["🇸🇦", "⚽", "🎙️", "🎆", "🎬", "📺", "🎁", "✨"], f: ["دام عزك يا وطن 🇸🇦"].concat(AD_GEN_F),
+    v: ["احتفل بـ", "عيش ", "تابع ", "شاركنا ", "استمتع بـ", "لا تفوّت ", "اكتشف ", "شوف ", "جهّز ", "خلك مع "],
+    o: ["اليوم الوطني", "فرحة الوطن", "احتفالات الوطن", "أجواء اليوم الوطني", "عرض اليوم الوطني", "الدوري السعودي", "القنوات السعودية", "ليلة الوطن", "سهرة الاحتفال", "عز الوطن"] },
+  { w: "founding", t: ["يوم التأسيس", "يوم بدينا", "فخر التأسيس", "تاريخ وعز", "ذكرى التأسيس", "يوم التأسيس السعودي"],
+    s: ["احتفل مع RAJA TV", "تاريخ نفخر فيه", "أجواء يوم التأسيس", "عرض يوم التأسيس"],
+    p: ["قنوات سعودية", "برامج تاريخية", "وثائقيات", "احتفالات يوم التأسيس", "الدوري السعودي", "مسلسلات سعودية", "عرض خاص", "سهرة الاحتفال"],
+    i: ["🇸🇦", "📜", "🎥", "🎆", "⚽", "📺", "🎁", "✨"], f: ["يوم بدينا 🇸🇦"].concat(AD_GEN_F),
+    v: ["احتفل بـ", "عيش ", "تابع ", "شاركنا ", "استمتع بـ", "لا تفوّت ", "اكتشف ", "شوف ", "جهّز ", "خلك مع "],
+    o: ["يوم التأسيس", "ذكرى التأسيس", "أجواء يوم التأسيس", "عرض يوم التأسيس", "الوثائقيات التاريخية", "القنوات السعودية", "الدوري السعودي", "ليلة التأسيس", "سهرة الاحتفال", "تاريخنا"] },
+  { w: "summer", t: ["إجازة الصيف", "صيفك أحلى", "الإجازة علينا", "صيف بلا ملل", "إجازتك ممتعة", "صيف RAJA TV"],
+    s: ["أفلام ومسلسلات طول الإجازة", "ترفيه للصغار والكبار", "تابع وأنت مسافر", "إجازة بدون ملل"],
+    p: ["أفلام الصيف", "مسلسلات كاملة", "برامج الأطفال", "تابع في السفر", "بطولات الصيف", "سهرات طويلة", "على الجوال والتلفزيون", "جديد كل يوم"],
+    i: ["☀️", "📺", "🧸", "✈️", "🏆", "🌙", "📱", "🆕"], f: ["صيفك مع RAJA TV ☀️"].concat(AD_GEN_F),
+    v: ["عيش ", "استمتع بـ", "اكتشف ", "لا تفوّت ", "جهّز ", "شوف ", "ابدأ ", "خلك مع ", "رتّب ", "تابع "],
+    o: ["إجازة الصيف", "سهرات الصيف", "أفلام الصيف", "صيف ممتع", "الإجازة كاملة", "ليالي الصيف", "بطولات الصيف", "صيف العائلة", "مسلسلات الإجازة", "الصيف مع RAJA TV"] },
+  { w: "winter", t: ["ليالي الشتاء", "شتاء دافي", "سهرات الشتاء", "الشتاء علينا", "دفا الشتاء", "شتاؤك أحلى"],
+    s: ["بطانية وفيلم", "سهرة دافية في البيت", "ليل الشتاء طويل", "أفلام ومسلسلات للبرد"],
+    p: ["أفلام السهرة", "مسلسلات طويلة", "قعدة العائلة", "مباريات الشتاء", "قهوة وفيلم", "ليالي طويلة", "جديد كل أسبوع", "سهرة دافية"],
+    i: ["🎬", "📺", "👨‍👩‍👧", "⚽", "☕", "🌙", "🆕", "🔥"], f: ["شتاؤك مع RAJA TV ☕"].concat(AD_GEN_F),
+    v: ["عيش ", "استمتع بـ", "جهّز ", "لا تفوّت ", "شوف ", "ابدأ ", "خلك مع ", "استعد لـ", "اكتشف ", "تابع "],
+    o: ["ليالي الشتاء", "سهرة الشتاء", "أفلام الشتاء", "شتاء دافي", "قعدة الشتاء", "مسلسلات الشتاء", "ليل الشتاء الطويل", "سهرة البطانية", "شتاء العائلة", "مباريات الشتاء"] }
+);
+// "بـ" and "لـ" join the word after them (بالديربي، للديربي، لمباراة).
+function adJoin(v, o){
+  if (/(بـ|لـ)$/.test(v)){ var b = v.slice(0, -2), ch = v.slice(-2, -1);
+    if (ch === "ل" && o.indexOf("ال") === 0) return b + "ل" + o.slice(1);
+    return b + ch + o; }
+  return v + o;
+}
+// Whether a seasonal subject is in its time now.
+function adSeason(w){
+  var d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+  if (w === "national") return m === 9 && day >= 10 && day <= 25;
+  if (w === "founding") return m === 2 && day >= 12 && day <= 23;
+  if (w === "summer") return m >= 6 && m <= 8;
+  if (w === "winter") return m === 12 || m <= 2;
+  try {
+    var parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric", day: "numeric" }).formatToParts(d), hm = 0, hd = 0;
+    parts.forEach(function(x){ if (x.type === "month") hm = +x.value; if (x.type === "day") hd = +x.value; });
+    if (w === "ramadan") return hm === 9 || (hm === 8 && hd >= 20);
+    if (w === "fitr") return (hm === 9 && hd >= 25) || (hm === 10 && hd <= 8);
+    if (w === "adha") return (hm === 11 && hd >= 28) || (hm === 12 && hd <= 14);
+  } catch (e) {}
+  return false;
+}
+AD_SUBJECTS.forEach(function(S0, k){ var V = S0.v || AD_TITLE_PARTS[k][0], O = S0.o || AD_TITLE_PARTS[k][1]; V.forEach(function(v){ O.forEach(function(o){ S0.t.push(adJoin(v, o)); }); }); });
 // A shuffled deck per subject (kept on this phone): each card comes once before any comes back.
 function adDeal(seen, name, n){
   var d = seen[name];
@@ -407,9 +522,9 @@ function adDeal(seen, name, n){
 function adSpec(subject, seen){
   var S0 = AD_SUBJECTS[subject], r = function(n){ return Math.floor(Math.random() * n); };
   var ti = adDeal(seen, "t" + subject, S0.t.length), si = adDeal(seen, "s" + subject, S0.s.length);
-  var idx = [0, 1, 2, 3, 4, 5, 6, 7].sort(function(){ return Math.random() - 0.5; }).slice(0, 4);
+  var idx = S0.p.map(function(_, k){ return k; }).sort(function(){ return Math.random() - 0.5; }).slice(0, 4);
   return { title: S0.t[ti], sub: S0.s[si], points: idx.map(function(k){ return S0.p[k]; }), icons: idx.map(function(k){ return S0.i[k]; }),
-    foot: S0.f[r(S0.f.length)], look: r(6), theme: r(6) };
+    foot: S0.f[r(S0.f.length)], look: r(12), theme: r(12) };
 }
 function adPromo(P, logo, imgs, look, code){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000";
@@ -473,6 +588,97 @@ function adPromo(P, logo, imgs, look, code){
     fit(c, sub, tw - 120, 44, "800"); c.fillText(sub, W / 2, ty + 260);
     bullets.forEach(function(t, i){ fit(c, "★  " + t, tw - 140, 44, "800"); c.fillText("★  " + t, W / 2, ty + 420 + i * 110); });
     c.font = "900 54px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText("RAJA TV", W / 2, ty + 1050); c.direction = "rtl";
+  } else if (look === 6){
+    // A gold side band with RAJA TV standing up, the points listed with their icons.
+    c.fillStyle = Y; c.fillRect(W - 170, 0, 170, H);
+    c.save(); c.translate(W - 85, H / 2); c.rotate(-Math.PI / 2); c.fillStyle = "#171300"; c.textAlign = "center"; c.direction = "ltr";
+    c.font = "900 110px -apple-system, system-ui, sans-serif"; c.fillText("RAJA TV", 0, 38); c.restore(); c.direction = "rtl";
+    if (logo) c.drawImage(logo, 60, 70, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
+    c.textAlign = "right";
+    var tg6 = c.createLinearGradient(0, 330, 0, 450); tg6.addColorStop(0, "#FFE9A0"); tg6.addColorStop(1, "#B8860B"); c.fillStyle = tg6;
+    fit(c, title, W - 300, 110, "900"); c.fillText(title, W - 230, 440);
+    c.fillStyle = "#fff"; fit(c, sub, W - 300, 46, "700"); c.fillText(sub, W - 230, 520);
+    var ic6 = P.icons || [];
+    bullets.forEach(function(t, i){
+      var y = 760 + i * 190;
+      c.font = "80px -apple-system, system-ui, sans-serif"; c.fillText(ic6[i] || "★", W - 230, y);
+      c.fillStyle = "#fff"; fit(c, t, W - 460, 50, "800"); c.fillText(t, W - 350, y - 14);
+      c.fillStyle = "rgba(255,208,0,.35)"; c.fillRect(80, y + 50, W - 310, 3);
+    });
+  } else if (look === 7){
+    // Three posters fanned at the top, the title under them, the points as gold pills.
+    if (logo) c.drawImage(logo, W / 2 - 60, 40, 120, 120 * (logo.naturalHeight / logo.naturalWidth || 1));
+    [[-0.22, -300], [0, 0], [0.22, 300]].forEach(function(f, i){
+      var img = imgs[i]; c.save(); c.translate(W / 2 + f[1], 520 + Math.abs(f[1]) / 6); c.rotate(f[0]);
+      c.shadowColor = "rgba(0,0,0,.7)"; c.shadowBlur = 40; c.fillStyle = "#1c1c20"; roundRect(-160, c, -240, 320, 480, 22); c.fill(); c.shadowBlur = 0;
+      if (img){ roundRect(-160, c, -240, 320, 480, 22); c.save(); c.clip(); c.drawImage(img, -160, -240, 320, 480); c.restore(); }
+      else { c.textAlign = "center"; c.font = "150px -apple-system, system-ui, sans-serif"; c.fillStyle = "#fff"; c.fillText((P.icons || [])[i] || "📺", 0, 50); }
+      c.lineWidth = 5; c.strokeStyle = Y; roundRect(-160, c, -240, 320, 480, 22); c.stroke(); c.restore();
+    });
+    c.textAlign = "center";
+    var tg7 = c.createLinearGradient(0, 900, 0, 1010); tg7.addColorStop(0, "#FFE9A0"); tg7.addColorStop(1, "#B8860B"); c.fillStyle = tg7;
+    fit(c, title, W - 120, 110, "900"); c.fillText(title, W / 2, 1000);
+    c.fillStyle = "#fff"; fit(c, sub, W - 140, 46, "700"); c.fillText(sub, W / 2, 1080);
+    bullets.forEach(function(t, i){
+      var x = 80 + (i % 2) * 470, y = 1160 + Math.floor(i / 2) * 150;
+      c.fillStyle = Y; roundRect(x, c, y, 450, 110, 55); c.fill();
+      c.fillStyle = "#171300"; fit(c, t, 400, 40, "800"); c.fillText(t, x + 225, y + 70);
+    });
+  } else if (look === 8){
+    // One big icon in a glowing ring, the points in two columns.
+    var ic8 = P.icons || [];
+    c.save(); c.shadowColor = "rgba(255,208,0,.7)"; c.shadowBlur = 70; c.fillStyle = "#121214"; c.beginPath(); c.arc(W / 2, 470, 250, 0, Math.PI * 2); c.fill(); c.restore();
+    c.lineWidth = 8; c.strokeStyle = Y; c.beginPath(); c.arc(W / 2, 470, 250, 0, Math.PI * 2); c.stroke();
+    c.textAlign = "center"; c.font = "240px -apple-system, system-ui, sans-serif"; c.fillText(ic8[0] || "📺", W / 2, 555);
+    if (logo) c.drawImage(logo, 60, 60, 120, 120 * (logo.naturalHeight / logo.naturalWidth || 1));
+    var tg8 = c.createLinearGradient(0, 850, 0, 960); tg8.addColorStop(0, "#FFE9A0"); tg8.addColorStop(1, "#B8860B"); c.fillStyle = tg8;
+    fit(c, title, W - 120, 116, "900"); c.fillText(title, W / 2, 950);
+    c.fillStyle = "#fff"; fit(c, sub, W - 140, 48, "700"); c.fillText(sub, W / 2, 1035);
+    bullets.forEach(function(t, i){
+      var x = 80 + (i % 2) * 470, y = 1130 + Math.floor(i / 2) * 230;
+      c.fillStyle = "rgba(255,208,0,.10)"; roundRect(x, c, y, 450, 200, 30); c.fill();
+      c.fillStyle = "#fff"; c.font = "64px -apple-system, system-ui, sans-serif"; c.fillText(ic8[i] || "★", x + 225, y + 80);
+      c.fillStyle = "#fff"; fit(c, t, 410, 38, "800"); c.fillText(t, x + 225, y + 160);
+    });
+  } else if (look === 9){
+    // A magazine page: the title large to the right with a gold rule, big numbers before the points.
+    if (logo) c.drawImage(logo, 60, 70, 140, 140 * (logo.naturalHeight / logo.naturalWidth || 1));
+    c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, title, W - 140, 130, "900"); c.fillText(title, W - 70, 470);
+    c.fillStyle = Y; c.fillRect(W - 470, 510, 400, 12);
+    c.fillStyle = "#ccc"; fit(c, sub, W - 140, 46, "700"); c.fillText(sub, W - 70, 600);
+    bullets.forEach(function(t, i){
+      var y = 830 + i * 200;
+      c.fillStyle = Y; c.font = "900 120px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.textAlign = "left"; c.fillText("0" + (i + 1), 70, y + 30); c.direction = "rtl";
+      c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, t, W - 400, 52, "800"); c.fillText(t, W - 70, y);
+      c.fillStyle = "rgba(255,255,255,.12)"; c.fillRect(70, y + 70, W - 140, 2);
+    });
+  } else if (look === 10){
+    // A gold speech bubble holding the title.
+    if (logo) c.drawImage(logo, W / 2 - 75, 60, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
+    c.fillStyle = Y; roundRect(80, c, 280, W - 160, 520, 70); c.fill();
+    c.beginPath(); c.moveTo(W - 300, 790); c.lineTo(W - 180, 790); c.lineTo(W - 140, 900); c.closePath(); c.fill();
+    c.textAlign = "center"; c.fillStyle = "#171300"; fit(c, title, W - 260, 120, "900"); c.fillText(title, W / 2, 560);
+    fit(c, sub, W - 260, 48, "800"); c.fillText(sub, W / 2, 660);
+    var ic10 = P.icons || [];
+    bullets.forEach(function(t, i){
+      var y = 1010 + i * 150;
+      c.fillStyle = "#121214"; roundRect(90, c, y, W - 180, 120, 60); c.fill();
+      c.textAlign = "right"; c.font = "60px -apple-system, system-ui, sans-serif"; c.fillText(ic10[i] || "★", W - 130, y + 82);
+      c.fillStyle = "#fff"; fit(c, t, W - 380, 44, "800"); c.fillText(t, W - 230, y + 76);
+    });
+  } else if (look === 11){
+    // A white card with a gold header, the points ticked.
+    if (logo) c.drawImage(logo, W / 2 - 70, 50, 140, 140 * (logo.naturalHeight / logo.naturalWidth || 1));
+    c.save(); c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 50; c.fillStyle = "#f6f1e4"; roundRect(90, c, 250, W - 180, 1180, 44); c.fill(); c.restore();
+    c.save(); roundRect(90, c, 250, W - 180, 1180, 44); c.clip(); c.fillStyle = Y; c.fillRect(90, 250, W - 180, 340); c.restore();
+    c.textAlign = "center"; c.fillStyle = "#171300"; fit(c, title, W - 280, 110, "900"); c.fillText(title, W / 2, 430);
+    fit(c, sub, W - 280, 44, "800"); c.fillText(sub, W / 2, 520);
+    bullets.forEach(function(t, i){
+      var y = 760 + i * 200;
+      c.fillStyle = "#171300"; roundRect(W - 230, c, y - 60, 80, 80, 18); c.fill();
+      c.fillStyle = Y; c.font = "900 56px -apple-system, system-ui, sans-serif"; c.fillText("✓", W - 190, y);
+      c.textAlign = "right"; c.fillStyle = "#2a2410"; fit(c, t, W - 420, 50, "800"); c.fillText(t, W - 270, y - 4); c.textAlign = "center";
+    });
   } else {
     // Four gold-edged tiles.
     adHead(c, W, logo, title, sub);
@@ -508,12 +714,14 @@ function makeAds(){
           // Seven posters, each from its own mix of title, line, points, ending, look and background.
           // Seven different subjects each time, chosen anew (each press of «تصاميم جديدة» or each hour).
           var last = A.subjects || [];
-          var order = AD_SUBJECTS.map(function(_, k){ return k; }).sort(function(){ return Math.random() - 0.5; });
-          var subjects = order.filter(function(k){ return last.indexOf(k) < 0; }).concat(order.filter(function(k){ return last.indexOf(k) >= 0; })).slice(0, 7);
+          // Subjects of the season now (Ramadan, Eid, National Day…) always come in; others only in their time.
+          var order = AD_SUBJECTS.map(function(_, k){ return k; }).filter(function(k){ var w = AD_SUBJECTS[k].w; return !w || adSeason(w); }).sort(function(){ return Math.random() - 0.5; });
+          var inSeason = order.filter(function(k){ return AD_SUBJECTS[k].w; }), rest = order.filter(function(k){ return !AD_SUBJECTS[k].w; });
+          var subjects = inSeason.concat(rest.filter(function(k){ return last.indexOf(k) < 0; }), rest.filter(function(k){ return last.indexOf(k) >= 0; })).slice(0, 7);
           A.subjects = subjects;
-          var seen = adSeen(); if (seen.v !== 2) seen = { v: 2 };
+          var seen = adSeen(); if (seen.v !== 3) seen = { v: 3 };
           var looks = [0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; });
-          var specs = subjects.map(function(k, n){ var sp = adSpec(k, seen); sp.look = adDeal(seen, "l" + k, 6); sp.theme = adDeal(seen, "b" + k, 6); return sp; });
+          var specs = subjects.map(function(k, n){ var sp = adSpec(k, seen); sp.look = adDeal(seen, "l" + k, 12); sp.theme = adDeal(seen, "b" + k, 12); return sp; });
           try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
           var list = specs.map(function(sp){ return function(){ return adPromo(sp, L, imgs, sp.look, code); }; });
           var prices = function(){ return adPrices(L, P, isFriday()); };
