@@ -27,7 +27,8 @@ object NewFeed {
     const val POLL_MS = 15 * 60_000L
     const val RETRY_MS = 60_000L
     const val REBUILD_MS = 12 * 3_600_000L
-    private const val FILE = "newfeed.json"
+    /** One kept show per subscription (a customer with several servers never sees one in another's). */
+    private fun fileOf(acc: String?) = "newfeed-" + (acc ?: "none") + ".json"
 
     data class Entry(
         val key: String,
@@ -67,7 +68,11 @@ object NewFeed {
     private val NONE = MovieInfo(null, null, null, null, null, null, null, null, null)
 
     /** The details of [e], or null when the server gives none (an M3U list, or no answer). Nothing is made up. */
+    private var detailsFor: String? = null
+
     suspend fun detailsOf(e: Entry): MovieInfo? {
+        val acc = accountKey()
+        if (acc != detailsFor) { details.clear(); detailsFor = acc }
         details[e.key]?.let { return it.takeIf { d -> d !== NONE } }
         val asked = withContext(Dispatchers.IO) {
             runCatching {
@@ -76,7 +81,7 @@ object NewFeed {
             }
         }
         // An answer (even an empty one) is kept; a failed request is asked again next time round.
-        if (asked.isSuccess) {
+        if (asked.isSuccess && accountKey() == acc) {
             if (details.size > 200) details.clear()
             details[e.key] = asked.getOrNull() ?: NONE
         }
@@ -145,6 +150,8 @@ object NewFeed {
                 arrived.value = emptySet()
             }
             val c = Repo.catalog.value
+            // Lists not loaded yet (just after signing in or switching): nothing is built from them.
+            if (c.movies.isEmpty() && c.shows.isEmpty()) return@withContext
             val now = System.currentTimeMillis()
             val x = Repo.xtream()
             val hiddenS = Repo.hiddenCategoryIds(c.showCats)
@@ -172,6 +179,8 @@ object NewFeed {
                 }
             }
             val list = assemble(c, Repo.hiddenCategoryIds(c.movieCats), hiddenS, now, { fetched[it.id] })
+            // The customer switched to another subscription meanwhile: this show is not theirs any more.
+            if (accountKey() != id) return@withContext
             dated.value = c.movies.any { it.added > 0 } || c.shows.any { it.added > 0 } || (c.movies.isEmpty() && c.shows.isEmpty())
             if (before.isNotEmpty()) arrived.value = list.map { it.key }.filter { it !in before }.toSet()
             entries.value = list
@@ -228,9 +237,11 @@ object NewFeed {
 
     /** The last show built, kept for when the server cannot be reached (and the app was closed). */
     fun load() {
+        // Another subscription than the show in memory: that show goes, this one's kept show comes.
+        if (account != null && account != accountKey()) { entries.value = emptyList(); arrived.value = emptySet(); builtAt.value = 0L; episodeCache.clear() }
         if (entries.value.isNotEmpty()) return
-        val o = runCatching { JSONObject(Repo.readPrivate(FILE) ?: return) }.getOrNull() ?: return
         val acc = accountKey()
+        val o = runCatching { JSONObject(Repo.readPrivate(fileOf(acc)) ?: return) }.getOrNull() ?: return
         if (o.optString("account") != acc) return
         val a = o.optJSONArray("e") ?: return
         entries.value = (0 until a.length()).mapNotNull { i ->
@@ -253,6 +264,6 @@ object NewFeed {
                 .put("m", e.movieId.orEmpty()).put("h", e.showId.orEmpty()))
         }
         val acc = accountKey()
-        Repo.writePrivate(FILE, JSONObject().put("account", acc).put("at", at).put("e", a).toString())
+        Repo.writePrivate(fileOf(acc), JSONObject().put("account", acc).put("at", at).put("e", a).toString())
     }
 }
