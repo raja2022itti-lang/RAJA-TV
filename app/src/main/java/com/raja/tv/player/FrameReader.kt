@@ -61,7 +61,8 @@ object FrameReader {
         val app = context.applicationContext
         // The app stopped inside a reading last time: told to the panel like any crash.
         if (sp.getBoolean("ocr_busy", false)) runCatching {
-            java.io.File(app.filesDir, "last_crash.txt").writeText("Stopped while reading the picture (no Java error: a crash in native code).")
+            java.io.File(app.filesDir, "last_crash.txt").writeText("Stopped while reading the picture, at step: " + sp.getString("ocr_stage", "?") +
+                " (no Java error: a crash in native code).")
         }
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             val trace = android.util.Log.getStackTraceString(e)
@@ -83,6 +84,7 @@ object FrameReader {
             try {
                 if (!sv.holder.surface.isValid || sv.width == 0) return@withLock null
                 val b = Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888)
+                sp.edit().putString("ocr_stage", "copy (PixelCopy)").commit()
                 val ok = withTimeoutOrNull(3_000) {
                     suspendCancellableCoroutine<Boolean> { c ->
                         try {
@@ -93,6 +95,7 @@ object FrameReader {
                     }
                 } ?: false
                 if (!ok) return@withLock null
+                sp.edit().putString("ocr_stage", "read (ML Kit)").commit()
                 val text = withTimeoutOrNull(5_000) {
                     suspendCancellableCoroutine<List<String>?> { c ->
                         try {

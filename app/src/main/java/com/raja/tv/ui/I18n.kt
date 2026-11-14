@@ -210,6 +210,8 @@ enum class S(val ar: String, val en: String) {
     GoalAnimOn("أنميشن الأهداف", "Goal animation"),
     ClockDelay("تأخير البث إذا ما انقرت ساعة القناة: %s ثانية", "Stream delay when the channel clock cannot be read: %s s"),
     GoalWord("هدف!", "GOAL!"),
+    ScoreSection("ساعة النتائج: اربط القناة بمباراة", "Score clock: link this channel to a match"),
+    ScoreUnlink("إلغاء ربط المباراة", "Unlink the match"),
     GoalFor("هدف لـ%s", "Goal for %s"),
     ScoreFixed("تصحيح النتيجة", "Score corrected"),
     HalfTime("استراحة", "Half-time"),

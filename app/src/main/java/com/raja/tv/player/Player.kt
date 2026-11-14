@@ -864,7 +864,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     aspect = it
                     Repo.store.pictureSize = it
                     show(ASPECTS[it].second.t)
-                }
+                },
+                channelName = channels.getOrNull(index)?.name
             ) { if (panel == Panel.TRACKS) closePanel() }
         }
 
@@ -1159,11 +1160,27 @@ private fun TracksPanel(
     onMixOff: () -> Unit,
     modifier: Modifier,
     onAspect: (Int) -> Unit,
+    channelName: String? = null,
     onDone: () -> Unit
 ) {
     val focus = rememberListFocus()
     val opts = remember {
         val out = ArrayList<Opt>()
+        // The score clock: the matches being played now, to link this channel to one by hand (when the guide and
+        // the channel's own scoreboard could not tell which).
+        if (live && channelName != null && Repo.store.scoreClock) {
+            val linked = com.raja.tv.ui.ScoreLink.pinned[channelName]
+            com.raja.tv.ui.ScoreLink.live.value.forEach { f ->
+                out += Opt(S.ScoreSection.t, "⚽ " + f.home.name + " × " + f.away.name, linked == f.id) {
+                    com.raja.tv.ui.ScoreLink.pinned[channelName] = f.id
+                    onDone()
+                }
+            }
+            if (linked != null) out += Opt(S.ScoreSection.t, S.ScoreUnlink.t, false) {
+                com.raja.tv.ui.ScoreLink.pinned.remove(channelName)
+                onDone()
+            }
+        }
         if (mix != null) {
             out += Opt(S.MixSection.t, S.MixOption.t, mix) { onMix() }
             if (mix) {

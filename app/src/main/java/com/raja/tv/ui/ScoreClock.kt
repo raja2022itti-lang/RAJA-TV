@@ -43,6 +43,12 @@ import com.raja.tv.data.ScoreSync
 import com.raja.tv.player.FrameReader
 import kotlinx.coroutines.delay
 
+/** Matches being played now (for linking a channel by hand) and the links made, for this run of the app. */
+object ScoreLink {
+    val live = androidx.compose.runtime.mutableStateOf<List<Panel.Fixture>>(emptyList())
+    val pinned = androidx.compose.runtime.mutableStateMapOf<String, String>()
+}
+
 /** The competition's colour on the score clock (RAJA TV's gold stays on the frame and the score). */
 private fun accentOf(code: String): Color = when {
     code.startsWith("ksa") -> Color(0xFF0E8A4A)
@@ -76,7 +82,8 @@ fun ScoreClockOverlay(channelName: String?, view: androidx.media3.ui.PlayerView?
     var fixture by remember(channelName) { mutableStateOf<Panel.Fixture?>(null) }
     val viewNow = androidx.compose.runtime.rememberUpdatedState(view)
     // The match on this channel, asked again every minute (the panel keeps the score and goals fresh).
-    LaunchedEffect(channelName) {
+    val pin = ScoreLink.pinned[channelName]
+    LaunchedEffect(channelName, pin) {
         val want = norm(channelName)
         val opened = System.currentTimeMillis()
         var list: List<Panel.Fixture>? = null
@@ -88,8 +95,10 @@ fun ScoreClockOverlay(channelName: String?, view: androidx.media3.ui.PlayerView?
                 askedAt = now
             }
             val live = list.orEmpty().filter { f -> f.state == "in" || (f.state == "post" && now - f.time < 3 * 3600_000L) }
-            // 1. The schedule names this channel for the match.
-            var found = live.firstOrNull { f -> f.channels.any { norm(it) == want } }
+            ScoreLink.live.value = live.filter { it.state == "in" }
+            // 0. Linked by hand to a match. 1. The schedule names this channel for the match.
+            var found = ScoreLink.pinned[channelName]?.let { id -> live.firstOrNull { it.id == id } }
+                ?: live.firstOrNull { f -> f.channels.any { norm(it) == want } }
             // 2. Otherwise the channel's own scoreboard names both teams ("POR 0-0 DEN"): that match, and no other.
             if (found == null && live.isNotEmpty()) {
                 val text = FrameReader.read(viewNow.value)?.joinToString(" ")?.uppercase()
