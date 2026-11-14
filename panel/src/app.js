@@ -11,6 +11,7 @@
 import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
 import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
+import { smartFetch } from "./sockfetch.js";
 
 export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
 /** The Downloader app's short code for the download link (changeable in the panel's settings). */
@@ -202,7 +203,8 @@ export class PanelApp {
   constructor(db, env = {}) {
     this.db = db;
     this.env = env || {};
-    this.http = this.env.http || ((...a) => fetch(...a));
+    // Servers on another port or on an IP are reached over a socket (fetch cannot).
+    this.http = this.env.http || smartFetch();
     this.attempts = new Map();
     migrate(db);
   }
@@ -1339,7 +1341,7 @@ export class PanelApp {
       for (const x of top) if (!/^\d{4}$/.test(x.y || "")) delete x.y;
       if (top.length) out.servers.push({ id: s.id, name: s.name, items: top });
       else out.missed.push({ name: s.name, why:
-        !Array.isArray(vod) && !Array.isArray(ser) ? (status === -1 ? "السيرفر تأخر في الرد (مكتبته كبيرة أو بطيء)." : status === -2 ? "السيرفر ما رد (ممكن يحجب طلبات Cloudflare)." : "السيرفر رفض الطلب" + (status ? " (HTTP " + status + ")" : "") + ": ممكن خط العميل منتهي.")
+        !Array.isArray(vod) && !Array.isArray(ser) ? (status === -1 ? "السيرفر تأخر في الرد (مكتبته كبيرة أو بطيء)." : status === -2 ? "السيرفر ما رد على اللوحة حتى بالاتصال المباشر: غالبًا يحجب سيرفرات Cloudflare. في التطبيق يشتغل عادي لأن العميل يتصل من جهازه." : "السيرفر رفض الطلب" + (status ? " (HTTP " + status + ")" : "") + ": ممكن خط العميل منتهي.")
         : "السيرفر ما يعطي تاريخ إضافة للأفلام والمسلسلات، فما نقدر نعرف الجديد." });
     }
     this.setMeta("fresh", JSON.stringify(out));
