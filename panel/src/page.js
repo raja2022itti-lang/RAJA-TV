@@ -199,7 +199,7 @@ function render(){
 var F = { data: null, posters: [] };
 // A title with no picture from its server: the panel finds one for it by name.
 function picOf(x){ return "item:" + x.k + ":" + x.id; }
-function artUrl(u){ return "/admin/api/art?u=" + encodeURIComponent(u); }
+function artUrl(u){ return "/admin/api/art?v=3&u=" + encodeURIComponent(u); }
 function loadImg(u){
   return new Promise(function(done){ if (!u) return done(null); var i = new Image(); i.onload = function(){ done(i); }; i.onerror = function(){ done(null); }; i.src = artUrl(u); setTimeout(function(){ done(i.complete && i.naturalWidth ? i : null); }, 8000); });
 }

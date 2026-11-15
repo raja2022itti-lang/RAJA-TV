@@ -1228,7 +1228,7 @@ export class PanelApp {
     return json({ ok: true, country: w.c || null, poster: w.p || null });
   }
 
-  workKey(title, year, kind) { return "cty2:" + kind + "|" + normTitle(cleanWorkTitle(title)) + "|" + year; }
+  workKey(title, year, kind) { return "cty3:" + kind + "|" + normTitle(cleanWorkTitle(title)) + "|" + year; }
 
   workKept(title, year, kind) {
     const kept = this.meta(this.workKey(title, year, kind));
@@ -1245,7 +1245,7 @@ export class PanelApp {
     if (clean.length < 2) return { c: null, p: "" };
     const key = this.workKey(title, year, kind);
     // With it, a poster from IMDb or Apple's catalogue for a work whose server picture is missing or broken.
-    let [c, p] = await Promise.all([this.countryOf(clean, year, kind).catch(() => undefined), this.findPoster(clean, kind, year).catch(() => "")]);
+    let [c, p] = await Promise.all([this.countryOf(clean, year, kind).catch(() => undefined), this.strictPoster(clean, kind, year).catch(() => "")]);
     // An Arabic name Wikidata does not settle: Arabic Wikipedia's article of exactly this name says it
     // («مسلسل تلفزيوني مصري»), and has its poster.
     if ((!c || !p) && /[\u0600-\u06FF]/.test(clean)) {
@@ -1255,7 +1255,7 @@ export class PanelApp {
         "جزائري", "تونسي", "فلسطيني", "يمني", "تركي", "كوري", "هندي", "إيراني", "باكستاني", "أمريكي", "بريطاني", "ياباني", "صيني"];
       const found = [...new Set(w.map((x) => ADJ.find((a) => new RegExp("(^|\\s)" + a + "(ة|ي)?(\\s|$|،|\\.)").test(x.about))).filter(Boolean))];
       if (!c && found.length === 1) c = found[0];
-      if (!p && w.length === 1 && w[0].poster) p = w[0].poster;
+      if (!p && w.length === 1 && w[0].poster && /^\d{4}$/.test(year) && w[0].year) p = w[0].poster;
     }
     if (c !== undefined) this.setMeta(key, JSON.stringify({ at: Date.now(), c, p: p || "" }));
     return { c: c || null, p: p || "" };
@@ -1264,6 +1264,8 @@ export class PanelApp {
   async countryOf(title, year, kind) {
     const api = "https://www.wikidata.org/w/api.php?format=json&origin=*";
     const lang = /[\u0600-\u06FF]/.test(title) ? "ar" : "en";
+    // A short Arabic name is shared by many works (Indian, Turkish, Arab…): only with its year.
+    if (lang === "ar" && !/^\d{4}$/.test(year)) return null;
     const found = await this.getJson(`${api}&action=wbsearchentities&type=item&limit=8&language=${lang}&uselang=${lang}&search=${encodeURIComponent(title)}`);
     if (!found) return undefined; // no answer: asked again next time
     const ids = (found.search || []).map((x) => x.id).filter((x) => /^Q\d+$/.test(x));
@@ -1388,6 +1390,21 @@ export class PanelApp {
       out.push(x);
     }
     return out;
+  }
+
+  /**
+   * A poster only for the one work of exactly this name and kind (and year, when known; an Arabic name always
+   * needs its year). No AI reading and no "closest" pick: a wrong poster is worse than none.
+   */
+  async strictPoster(title, kind, year) {
+    const ar = /[\u0600-\u06FF]/.test(title);
+    const y = /^\d{4}$/.test(String(year || "")) ? +year : 0;
+    if (ar && !y) return "";
+    const [wd, wiki, imdb] = await Promise.all([ar ? this.arabic(title) : [], ar ? this.arWiki(title) : [], ar ? [] : this.imdb(title)]);
+    const want = normTitle(title);
+    const hits = [...wd, ...wiki, ...imdb].filter((x) => x.kind === kind && x.poster && normTitle(x.title) === want &&
+      (y ? x.year && Math.abs(+x.year - y) <= 1 : true));
+    return new Set(hits.map((x) => x.year)).size === 1 ? hits[0].poster : "";
   }
 
   async imdbPoster(title, kind, year) {
