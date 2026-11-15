@@ -284,7 +284,7 @@ function loadFresh(force){
         box.querySelectorAll("button[data-cv]").forEach(function(b){ b.onclick = function(){ pickCover(itemOf(b.dataset.cv), function(){ loadFresh(false); }); }; });
         box.querySelectorAll("button[data-cx]").forEach(function(b){ b.onclick = function(){
           var x = itemOf(b.dataset.cx);
-          api("cover?t=" + encodeURIComponent(x.n) + "&k=" + x.k, "DELETE").then(function(){ ART_V = Date.now(); loadFresh(false); });
+          api("cover?t=" + encodeURIComponent(x.n) + "&k=" + x.k, "DELETE", {}).then(function(){ ART_V = Date.now(); loadFresh(false); }).catch(function(e){ alert(e.message); });
         }; });
         box.querySelectorAll("button[data-sv]").forEach(function(b){ b.onclick = function(){
           var s = r.servers[+b.dataset.sv];

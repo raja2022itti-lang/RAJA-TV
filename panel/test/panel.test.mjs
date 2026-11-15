@@ -642,6 +642,6 @@ test("a picture chosen by hand for a title", async () => {
   assert.equal(await r.text(), "fake-jpeg");
   const c = await call(app, "GET", "/api/country?t=" + encodeURIComponent("في الظل - مدبلج") + "&k=series");
   assert.match(c.body.chosen, /\/api\/cover\?t=/);
-  await call(app, "DELETE", "/admin/api/cover?t=" + encodeURIComponent("في الظل") + "&k=series");
-  assert.equal((await app.fetch(new Request("https://p.example/api/cover?t=x&k=series"))).status, 404);
+  assert.equal((await call(app, "DELETE", "/admin/api/cover?t=" + encodeURIComponent("في الظل") + "&k=series", {})).status, 200);
+  assert.equal((await app.fetch(new Request("https://p.example/api/cover?t=" + encodeURIComponent("في الظل") + "&k=series"))).status, 404);
 });
