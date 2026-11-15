@@ -223,9 +223,11 @@ private fun Scene(e: NewFeed.Entry, justIn: Boolean, now: Long, lite: Boolean, a
     val drift = rememberInfiniteTransition(label = "drift")
     val zoom by drift.animateFloat(1.0f, if (lite) 1.0f else 1.07f, infiniteRepeatable(tween(HOLD_MS.toInt(), easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
 
-    // Behind everything: the poster, loaded tiny and stretched (soft on every Android).
+    // Behind everything: the poster that loaded in the frame (the chosen one, the server's, or one found),
+    // loaded tiny and stretched (soft on every Android).
+    var shown by remember(e.key) { mutableStateOf(e.poster) }
     AsyncImage(
-        model = remember(e.poster) { ImageRequest.Builder(context).data(e.poster).size(36, 54).build() },
+        model = remember(shown) { ImageRequest.Builder(context).data(shown).size(36, 54).build() },
         contentDescription = null, contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = zoom * 1.1f; scaleY = zoom * 1.1f; alpha = 0.6f }
     )
@@ -300,7 +302,7 @@ private fun Scene(e: NewFeed.Entry, justIn: Boolean, now: Long, lite: Boolean, a
             run {
                 Spacer(Modifier.width(d(30f)))
                 SmallPoster(
-                    e, info, t,
+                    e, info, t, { shown = it },
                     Modifier
                         .fillMaxHeight(if (wide) 0.78f else 0.86f)
                         .aspectRatio(2f / 3f)
@@ -326,13 +328,13 @@ private fun Tag(text: String, bg: Color, fg: Color, t: (Float) -> Int, d: (Float
  * the next one is tried when one fails to load. With none, RAJA TV's mark and the title, neatly.
  */
 @Composable
-private fun SmallPoster(e: NewFeed.Entry, info: MovieInfo?, t: (Float) -> Int, modifier: Modifier) {
+private fun SmallPoster(e: NewFeed.Entry, info: MovieInfo?, t: (Float) -> Int, onShown: (String) -> Unit, modifier: Modifier) {
     val urls = remember(e.key, info) { listOfNotNull(info?.chosen, e.poster, info?.poster, info?.alt, info?.backdrop).filter { it.startsWith("http") }.distinct() }
     var n by remember(e.key, urls) { mutableStateOf(0) }
     Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF1C1A12), Color(0xFF0B0B0D)))), contentAlignment = Alignment.Center) {
         val u = urls.getOrNull(n)
         if (u != null) {
-            AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, onError = { n++ }, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, onError = { n++ }, onSuccess = { onShown(u) }, modifier = Modifier.fillMaxSize())
             // Every poster in RAJA TV's look (one chosen in the panel already has it): dark at the top and the
             // foot, the mark at the top, a gold line and the name RAJA TV at the foot.
             if (u != info?.chosen) {
