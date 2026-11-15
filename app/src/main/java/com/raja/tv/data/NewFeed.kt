@@ -65,6 +65,7 @@ object NewFeed {
 
     /** What the server says about a title beyond the lists (its wide picture, story, genre, year): asked once, kept while the app runs. */
     private val details = java.util.concurrent.ConcurrentHashMap<String, MovieInfo>()
+    private val detailsAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val NONE = MovieInfo(null, null, null, null, null, null, null, null, null)
 
     /** The details of [e], or null when the server gives none (an M3U list, or no answer). Nothing is made up. */
@@ -73,7 +74,8 @@ object NewFeed {
     suspend fun detailsOf(e: Entry): MovieInfo? {
         val acc = accountKey()
         if (acc != detailsFor) { details.clear(); detailsFor = acc }
-        details[e.key]?.let { return it.takeIf { d -> d !== NONE } }
+        // Kept 30 minutes: a picture chosen in the panel meanwhile shows without restarting the app.
+        if (System.currentTimeMillis() - (detailsAt[e.key] ?: 0L) < 30 * 60_000L) details[e.key]?.let { return it.takeIf { d -> d !== NONE } }
         val asked = withContext(Dispatchers.IO) {
             runCatching {
                 val x = Repo.xtream() ?: return@runCatching null
@@ -105,6 +107,7 @@ object NewFeed {
         if (asked.isSuccess && accountKey() == acc) {
             if (details.size > 200) details.clear()
             details[e.key] = got ?: NONE
+            detailsAt[e.key] = System.currentTimeMillis()
         }
         return got
     }

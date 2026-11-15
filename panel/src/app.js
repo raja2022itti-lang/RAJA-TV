@@ -1264,7 +1264,7 @@ export class PanelApp {
     return new Response(bin, { headers: { "content-type": r.type, "cache-control": "public, max-age=600" } });
   }
 
-  workKey(title, year, kind) { return "cty3:" + kind + "|" + normTitle(cleanWorkTitle(title)) + "|" + year; }
+  workKey(title, year, kind) { return "cty4:" + kind + "|" + normTitle(cleanWorkTitle(title)) + "|" + year; }
 
   workKept(title, year, kind) {
     const kept = this.meta(this.workKey(title, year, kind));
@@ -1300,8 +1300,6 @@ export class PanelApp {
   async countryOf(title, year, kind) {
     const api = "https://www.wikidata.org/w/api.php?format=json&origin=*";
     const lang = /[\u0600-\u06FF]/.test(title) ? "ar" : "en";
-    // A short Arabic name is shared by many works (Indian, Turkish, Arab…): only with its year.
-    if (lang === "ar" && !/^\d{4}$/.test(year)) return null;
     const found = await this.getJson(`${api}&action=wbsearchentities&type=item&limit=8&language=${lang}&uselang=${lang}&search=${encodeURIComponent(title)}`);
     if (!found) return undefined; // no answer: asked again next time
     const ids = (found.search || []).map((x) => x.id).filter((x) => /^Q\d+$/.test(x));
