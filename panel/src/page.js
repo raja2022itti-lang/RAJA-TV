@@ -201,6 +201,26 @@ var F = { data: null, posters: [] };
 function picOf(x){ return "item:" + x.k + ":" + x.id; }
 var ART_V = 3;
 function artUrl(u){ return "/admin/api/art?v=" + ART_V + "&u=" + encodeURIComponent(u); }
+// A picture made into a RAJA TV poster (600×900): the picture filling it, dark at the foot, a gold frame,
+// RAJA TV's mark at the top and the title in gold at the foot.
+function brandCover(img, logo, x){
+  var W = 600, H = 900, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+  c.fillStyle = "#070708"; c.fillRect(0, 0, W, H);
+  var s = Math.max(W / img.naturalWidth, H / img.naturalHeight), iw = img.naturalWidth * s, ih = img.naturalHeight * s;
+  c.drawImage(img, (W - iw) / 2, (H - ih) / 2, iw, ih);
+  var g = c.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, "rgba(7,7,8,0)"); g.addColorStop(1, "rgba(7,7,8,.96)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  var t = c.createLinearGradient(0, 0, 0, 160); t.addColorStop(0, "rgba(7,7,8,.75)"); t.addColorStop(1, "rgba(7,7,8,0)"); c.fillStyle = t; c.fillRect(0, 0, W, 160);
+  if (logo){ var lw = 64, lh = lw * (logo.naturalHeight / logo.naturalWidth || 1); c.drawImage(logo, 26, 24, lw, lh); }
+  c.direction = "ltr"; c.textAlign = "left"; c.fillStyle = "#FFD000"; c.font = "900 30px -apple-system, system-ui, sans-serif"; c.fillText("RAJA TV", logo ? 100 : 28, 66);
+  c.direction = "rtl"; c.textAlign = "center";
+  var tg = c.createLinearGradient(0, H - 190, 0, H - 120); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(0.5, "#FFD000"); tg.addColorStop(1, "#B8860B");
+  c.fillStyle = tg; fit(c, x.n, W - 70, 54, "900"); c.fillText(x.n, W / 2, H - 120);
+  c.fillStyle = "#FFD000"; c.fillRect(W / 2 - 60, H - 96, 120, 4);
+  c.fillStyle = "#fff"; c.font = "700 22px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("متوفر الآن على RAJA TV", W / 2, H - 52);
+  c.lineWidth = 8; c.strokeStyle = "#FFD000"; roundRect(4, c, 4, W - 8, H - 8, 26); c.stroke();
+  var out = cv.toDataURL("image/jpeg", 0.88); cv.width = 1;
+  return out;
+}
 // A picture from the phone for a title: made smaller (600 wide at most) and kept in the panel for that title.
 function pickCover(x, done){
   var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
@@ -210,8 +230,25 @@ function pickCover(x, done){
     img.onload = function(){
       var w = Math.min(600, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
       var cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(img, 0, 0, w, h);
-      var data = cv.toDataURL("image/jpeg", 0.85); cv.width = 1; URL.revokeObjectURL(url);
-      api("cover", "POST", { t: x.n, k: x.k, data: data }).then(function(){ ART_V = Date.now(); done(); }).catch(function(e){ alert(e.message); });
+      var plain = cv.toDataURL("image/jpeg", 0.85); cv.width = 1;
+      var logo = new Image();
+      logo.onload = logo.onerror = function(){
+        var branded = brandCover(img, logo.complete && logo.naturalWidth ? logo : null, x);
+        URL.revokeObjectURL(url);
+        // Two choices: the picture as it is, or made into a RAJA TV poster.
+        var o = document.createElement("div");
+        o.style.cssText = "position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px";
+        o.innerHTML = '<div style="color:#fff;font-weight:700">اختر شكل الصورة</div><div class="row" style="gap:10px;justify-content:center">' +
+          '<div style="text-align:center;width:44%"><img src="' + branded + '" style="width:100%;border-radius:10px"><button class="btn acc full" id="cvb" style="margin-top:8px">🎨 بهوية RAJA TV</button></div>' +
+          '<div style="text-align:center;width:44%"><img src="' + plain + '" style="width:100%;border-radius:10px"><button class="btn full" id="cvp" style="margin-top:8px">كما هي</button></div></div>' +
+          '<button class="btn" id="cvx">إلغاء</button>';
+        document.body.appendChild(o);
+        var send = function(data){ o.remove(); api("cover", "POST", { t: x.n, k: x.k, data: data }).then(function(){ ART_V = Date.now(); done(); }).catch(function(e){ alert(e.message); }); };
+        document.getElementById("cvb").onclick = function(){ send(branded); };
+        document.getElementById("cvp").onclick = function(){ send(plain); };
+        document.getElementById("cvx").onclick = function(){ o.remove(); };
+      };
+      logo.src = "/mark.webp";
     };
     img.src = url;
   };
