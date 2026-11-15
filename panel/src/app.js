@@ -1220,13 +1220,30 @@ export class PanelApp {
   async countryRoute(request, url) {
     const ip = request.headers.get("cf-connecting-ip") || "local";
     const title = str(url.searchParams.get("t"), 150), year = str(url.searchParams.get("y"), 4), kind = url.searchParams.get("k") === "series" ? "series" : "movie";
-    const clean = cleanWorkTitle(title);
-    if (clean.length < 2) return json({ ok: true, country: null });
-    const key = "cty2:" + kind + "|" + normTitle(clean) + "|" + year;
-    const kept = this.meta(key);
-    if (kept) { const o = JSON.parse(kept); if (Date.now() - o.at < 30 * 86400_000) return json({ ok: true, country: o.c, poster: o.p || null }); }
+    const known = this.workKept(title, year, kind);
+    if (known) return json({ ok: true, country: known.c || null, poster: known.p || null });
     if (this.limited("cty:" + ip, 300)) return fail(429, "too_many", "طلبات كثيرة.");
     this.failed("cty:" + ip);
+    const w = await this.workInfo(title, year, kind);
+    return json({ ok: true, country: w.c || null, poster: w.p || null });
+  }
+
+  workKey(title, year, kind) { return "cty2:" + kind + "|" + normTitle(cleanWorkTitle(title)) + "|" + year; }
+
+  workKept(title, year, kind) {
+    const kept = this.meta(this.workKey(title, year, kind));
+    if (!kept) return null;
+    const o = JSON.parse(kept);
+    return Date.now() - o.at < 30 * 86400_000 ? o : null;
+  }
+
+  /** A work's country and a poster (looked up once, kept 30 days): { c, p }. */
+  async workInfo(title, year, kind) {
+    const k = this.workKept(title, year, kind);
+    if (k) return k;
+    const clean = cleanWorkTitle(title);
+    if (clean.length < 2) return { c: null, p: "" };
+    const key = this.workKey(title, year, kind);
     // With it, a poster from IMDb or Apple's catalogue for a work whose server picture is missing or broken.
     let [c, p] = await Promise.all([this.countryOf(clean, year, kind).catch(() => undefined), this.findPoster(clean, kind, year).catch(() => "")]);
     // An Arabic name Wikidata does not settle: Arabic Wikipedia's article of exactly this name says it
@@ -1241,7 +1258,7 @@ export class PanelApp {
       if (!p && w.length === 1 && w[0].poster) p = w[0].poster;
     }
     if (c !== undefined) this.setMeta(key, JSON.stringify({ at: Date.now(), c, p: p || "" }));
-    return json({ ok: true, country: c || null, poster: p || null });
+    return { c: c || null, p: p || "" };
   }
 
   async countryOf(title, year, kind) {
@@ -1535,10 +1552,24 @@ export class PanelApp {
   /** A picture named in the kept «جديد السيرفرات» list (only those), for the posters drawn in the page. */
   async art(u) {
     const kept = JSON.parse(this.meta("fresh") || "null");
-    const known = !!kept && kept.servers.some((s) => s.items.some((x) => x.p === u || x.b === u));
-    if (!known) return fail(404, "not_found", "Not a known picture");
-    const r = await this.http(u, { headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
-    if (!r.ok) return fail(502, "art", "ما قدرنا نجيب الصورة.");
+    let item = null;
+    if (kept) for (const s of kept.servers) for (const x of s.items) if ((u && (x.p === u || x.b === u)) || u === "item:" + x.k + ":" + x.id) item = item || x;
+    if (!item) return fail(404, "not_found", "Not a known picture");
+    const get = async (link) => {
+      try {
+        const r = await this.http(link, { headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
+        const type = r.headers.get("content-type") || "";
+        return r.ok && !/text|json|html/i.test(type) ? r : null;
+      } catch { return null; }
+    };
+    // The server's picture; when it cannot be had (a server that refuses Cloudflare, a dead link), a poster of
+    // the same work from IMDb or Wikipedia (by its exact name).
+    let r = u && !u.startsWith("item:") ? await get(u) : null;
+    if (!r) {
+      const w = await this.workInfo(item.n, item.y || "", item.k === "series" ? "series" : "movie").catch(() => null);
+      if (w && w.p) r = await get(w.p);
+    }
+    if (!r) return fail(502, "art", "ما قدرنا نجيب الصورة.");
     return new Response(r.body, { headers: { "content-type": r.headers.get("content-type") || "image/jpeg", "cache-control": "private, max-age=86400" } });
   }
 
