@@ -333,6 +333,19 @@ private fun SmallPoster(e: NewFeed.Entry, info: MovieInfo?, t: (Float) -> Int, m
         val u = urls.getOrNull(n)
         if (u != null) {
             AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, onError = { n++ }, modifier = Modifier.fillMaxSize())
+            // Every poster in RAJA TV's look (one chosen in the panel already has it): dark at the top and the
+            // foot, the mark at the top, a gold line and the name RAJA TV at the foot.
+            if (u != info?.chosen) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0xB3070708), 0.18f to Color.Transparent, 0.78f to Color.Transparent, 1f to Color(0xE6070708))))
+                Row(Modifier.align(Alignment.TopStart).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BrandMark(Modifier.height(t(30f).dp))
+                }
+                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.width(40.dp).height(3.dp).background(K.Accent))
+                    Spacer(Modifier.height(6.dp))
+                    Text("RAJA TV", style = txt(t(15f), true).copy(brush = GoldText))
+                }
+            }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
                 Text("RAJA TV", style = txt(t(26f), true).copy(brush = GoldText))

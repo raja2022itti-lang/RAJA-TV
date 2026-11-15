@@ -230,23 +230,13 @@ function pickCover(x, done){
     img.onload = function(){
       var w = Math.min(600, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
       var cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(img, 0, 0, w, h);
-      var plain = cv.toDataURL("image/jpeg", 0.85); cv.width = 1;
+      cv.width = 1;
       var logo = new Image();
       logo.onload = logo.onerror = function(){
         var branded = brandCover(img, logo.complete && logo.naturalWidth ? logo : null, x);
         URL.revokeObjectURL(url);
-        // Two choices: the picture as it is, or made into a RAJA TV poster.
-        var o = document.createElement("div");
-        o.style.cssText = "position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px";
-        o.innerHTML = '<div style="color:#fff;font-weight:700">اختر شكل الصورة</div><div class="row" style="gap:10px;justify-content:center">' +
-          '<div style="text-align:center;width:44%"><img src="' + branded + '" style="width:100%;border-radius:10px"><button class="btn acc full" id="cvb" style="margin-top:8px">🎨 بهوية RAJA TV</button></div>' +
-          '<div style="text-align:center;width:44%"><img src="' + plain + '" style="width:100%;border-radius:10px"><button class="btn full" id="cvp" style="margin-top:8px">كما هي</button></div></div>' +
-          '<button class="btn" id="cvx">إلغاء</button>';
-        document.body.appendChild(o);
-        var send = function(data){ o.remove(); api("cover", "POST", { t: x.n, k: x.k, data: data }).then(function(){ ART_V = Date.now(); done(); }).catch(function(e){ alert(e.message); }); };
-        document.getElementById("cvb").onclick = function(){ send(branded); };
-        document.getElementById("cvp").onclick = function(){ send(plain); };
-        document.getElementById("cvx").onclick = function(){ o.remove(); };
+        // Made into a RAJA TV poster, always.
+        api("cover", "POST", { t: x.n, k: x.k, data: branded }).then(function(){ ART_V = Date.now(); done(); }).catch(function(e){ alert(e.message); });
       };
       logo.src = "/mark.webp";
     };
