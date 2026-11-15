@@ -208,7 +208,9 @@ class Xtream(private val http: OkHttpClient, private val account: Account) {
             rating = i.optString("rating").ifBlank { null }?.takeIf { it != "0" },
             trailer = i.optString("youtube_trailer").ifBlank { null },
             backdrop = backdrop,
-            year = i.optString("releaseDate").ifBlank { i.optString("release_date") }.take(4).ifBlank { null }?.takeIf { it.all(Char::isDigit) }
+            year = i.optString("releaseDate").ifBlank { i.optString("release_date") }.take(4).ifBlank { null }?.takeIf { it.all(Char::isDigit) },
+            poster = listOf("cover", "cover_big", "movie_image").map { i.optString(it) }.firstOrNull { it.startsWith("http") },
+            country = i.optString("country").trim().ifBlank { null },
         )
     }
 
@@ -225,7 +227,9 @@ class Xtream(private val http: OkHttpClient, private val account: Account) {
             rating = i.optString("rating").ifBlank { null }?.takeIf { it != "0" },
             trailer = i.optString("youtube_trailer").ifBlank { null },
             backdrop = backdrop,
-            year = i.optString("releasedate").ifBlank { i.optString("release_date") }.take(4).ifBlank { null }
+            year = i.optString("releasedate").ifBlank { i.optString("release_date") }.take(4).ifBlank { null },
+            poster = listOf("movie_image", "cover_big", "cover").map { i.optString(it) }.firstOrNull { it.startsWith("http") },
+            country = i.optString("country").trim().ifBlank { null },
         )
     }
 }

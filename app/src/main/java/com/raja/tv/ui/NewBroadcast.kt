@@ -264,6 +264,7 @@ private fun Scene(e: NewFeed.Entry, justIn: Boolean, now: Long, lite: Boolean, a
                 // Only what the server gives: kind, season and episode, genre, year, rating, length.
                 val facts = listOfNotNull(
                     if (e.kind == "movie") S.KindMovie.t else S.KindSeries.t,
+                    info?.country?.let { countryLabel(it) },
                     if (e.kind == "episode" && e.season != null && e.episode != null) S.NewEpisode.t + "  " + S.NewSeasonEpisode.f(e.season, e.episode) else null,
                     info?.genre?.split(',', '/', '،')?.take(2)?.joinToString(" · ") { it.trim() }?.takeIf { it.isNotBlank() },
                     info?.year,
@@ -295,13 +296,13 @@ private fun Scene(e: NewFeed.Entry, justIn: Boolean, now: Long, lite: Boolean, a
                     }
                 }
             }
-            // No wide picture: the poster itself stands beside the words, whole.
-            if (!wide) {
+            // The poster in its frame beside the words, always (over the wide picture when there is one).
+            run {
                 Spacer(Modifier.width(d(30f)))
-                Picture(
-                    e.poster,
+                SmallPoster(
+                    e, info, t,
                     Modifier
-                        .fillMaxHeight(0.86f)
+                        .fillMaxHeight(if (wide) 0.78f else 0.86f)
                         .aspectRatio(2f / 3f)
                         .graphicsLayer { alpha = text.value }
                         .clip(RoundedCornerShape(d(14f)))
@@ -318,6 +319,45 @@ private fun Tag(text: String, bg: Color, fg: Color, t: (Float) -> Int, d: (Float
         text, style = txt(t(15f), true, fg),
         modifier = Modifier.clip(RoundedCornerShape(d(7f))).background(bg).padding(horizontal = d(12f), vertical = d(4f))
     )
+}
+
+/**
+ * The poster in the frame: the list's picture, else the poster in the server's details, else its wide picture;
+ * the next one is tried when one fails to load. With none, RAJA TV's mark and the title, neatly.
+ */
+@Composable
+private fun SmallPoster(e: NewFeed.Entry, info: MovieInfo?, t: (Float) -> Int, modifier: Modifier) {
+    val urls = remember(e.key, info) { listOfNotNull(e.poster, info?.poster, info?.backdrop).filter { it.startsWith("http") }.distinct() }
+    var n by remember(e.key, urls) { mutableStateOf(0) }
+    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF1C1A12), Color(0xFF0B0B0D)))), contentAlignment = Alignment.Center) {
+        val u = urls.getOrNull(n)
+        if (u != null) {
+            AsyncImage(model = u, contentDescription = null, contentScale = ContentScale.Crop, onError = { n++ }, modifier = Modifier.fillMaxSize())
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(16.dp)) {
+                Text("RAJA TV", style = txt(t(26f), true).copy(brush = GoldText))
+                Text(e.title, style = txt(t(18f), true, Color.White), textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** The country as an Arabic adjective for the common ones («تركي»), else as the server writes it; English as given. */
+internal fun countryLabel(raw: String): String? {
+    val first = raw.split(',', '/', '،', '|').map { it.trim() }.firstOrNull { it.isNotBlank() } ?: return null
+    if (Lang.en) return first
+    val k = first.lowercase()
+    val ar = mapOf(
+        "saudi" to "سعودي", "kuwait" to "كويتي", "turk" to "تركي", "egypt" to "مصري", "emirates" to "إماراتي", "uae" to "إماراتي",
+        "qatar" to "قطري", "bahrain" to "بحريني", "oman" to "عماني", "jordan" to "أردني", "syria" to "سوري", "leban" to "لبناني",
+        "iraq" to "عراقي", "morocc" to "مغربي", "alger" to "جزائري", "tunis" to "تونسي", "palestin" to "فلسطيني", "yemen" to "يمني",
+        "united states" to "أمريكي", "usa" to "أمريكي", "america" to "أمريكي", "united kingdom" to "بريطاني", "uk" to "بريطاني",
+        "britain" to "بريطاني", "england" to "بريطاني", "france" to "فرنسي", "spain" to "إسباني", "germany" to "ألماني", "ital" to "إيطالي",
+        "india" to "هندي", "korea" to "كوري", "japan" to "ياباني", "china" to "صيني", "canada" to "كندي", "mexic" to "مكسيكي",
+        "brazil" to "برازيلي", "russia" to "روسي", "iran" to "إيراني", "pakistan" to "باكستاني", "australia" to "أسترالي",
+        "سعود" to "سعودي", "كويت" to "كويتي", "ترك" to "تركي", "مصر" to "مصري", "إمارات" to "إماراتي", "امارات" to "إماراتي",
+    )
+    return ar.entries.firstOrNull { (key, _) -> if (key in setOf("uk", "usa", "uae")) k == key else k.contains(key) }?.value ?: first
 }
 
 private fun ago(at: Long, now: Long): String {

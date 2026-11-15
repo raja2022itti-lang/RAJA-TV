@@ -106,7 +106,11 @@ data class MovieInfo(
     val rating: String?,
     val trailer: String?,
     val backdrop: String?,
-    val year: String?
+    val year: String?,
+    /** The server's own poster in its details (when the list's picture is missing or broken). */
+    val poster: String? = null,
+    /** The country of production as the server writes it ("Turkey", "Saudi Arabia"); null when it gives none. */
+    val country: String? = null,
 )
 
 data class Programme(val channel: String, val start: Long, val end: Long, val title: String, val desc: String?)
