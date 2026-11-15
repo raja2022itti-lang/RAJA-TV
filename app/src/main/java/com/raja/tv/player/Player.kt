@@ -588,6 +588,12 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         // On the clock test channel: the numbers fire test events, ◀ ▶ change the channel under the clock.
         if (com.raja.tv.ui.ClockTestChannel.isIt(channels.getOrNull(index))) {
             digitOf(code)?.let { d -> if (repeat == 0) com.raja.tv.ui.ClockTestChannel.key(d); return true }
+            val t = com.raja.tv.ui.ClockTestChannel
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> { if (repeat == 0) t.ok(); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> if (t.menu) { t.move(-1); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> if (t.menu) { t.move(1); return true }
+            }
             if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (repeat == 0) com.raja.tv.ui.ClockTestChannel.step(if (code == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
                 return true
@@ -683,6 +689,12 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 }
                 // The lists and the settings take the remote themselves.
                 if (panel == Panel.LIST || panel == Panel.TRACKS || panel == Panel.MIX || panel == Panel.SYNC) return@onPreviewKeyEvent false
+                // Back on the clock test channel closes its menu first.
+                if (n.keyCode == KeyEvent.KEYCODE_BACK && live && com.raja.tv.ui.ClockTestChannel.menu &&
+                    com.raja.tv.ui.ClockTestChannel.isIt(channels.getOrNull(index))) {
+                    if (e.type == KeyEventType.KeyUp) com.raja.tv.ui.ClockTestChannel.menu = false
+                    return@onPreviewKeyEvent true
+                }
                 if (n.keyCode == KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
                 // OK held down opens the settings (picture size, audio, subtitles): many remotes (TCL, Haier)
                 // have no menu key the app can see. A short OK does what it always did, on release.

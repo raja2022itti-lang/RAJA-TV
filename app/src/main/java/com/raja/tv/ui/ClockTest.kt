@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -89,8 +90,22 @@ object ClockTestChannel {
     /** The link played: as the server gives it, or its HLS form when asked for (Xtream: ".ts" → ".m3u8"). */
     fun urlOf(ch: Channel): String = if (hls && ch.url.endsWith(".ts", true)) ch.url.dropLast(3) + ".m3u8" else ch.url
 
-    /** A number pressed on this channel: 1-7 an event, 8 TS/HLS, 0 start again. */
+    /** A number pressed on this channel (remotes that have them): 1-7 an event, 8 TS/HLS, 0 start again. */
     fun key(d: Int) { if (d == 8) toggleHls() else queue += d }
+
+    /** The test menu (for remotes without numbers, like TCL): OK opens it, ▲ ▼ move, OK fires, Back closes. */
+    var menu by mutableStateOf(false)
+    var sel by mutableIntStateOf(0)
+    val items = listOf(1, 2, 3, 4, 5, 6, 7, 8, 0)
+
+    fun label(d: Int): String = when (d) {
+        1 -> S.MenuGoalA.t; 2 -> S.MenuGoalB.t; 3 -> S.MenuRed.t; 4 -> S.MenuSecondYellow.t; 5 -> S.MenuOffside.t
+        6 -> S.MenuVarStands.t; 7 -> S.MenuVarOff.t; 8 -> if (hls) S.MenuToTs.t else S.MenuToHls.t; else -> S.MenuReset.t
+    }
+
+    /** OK on this channel: opens the menu, or fires the chosen line. */
+    fun ok() { if (!menu) menu = true else key(items[sel]) }
+    fun move(d: Int) { sel = (sel + d + items.size) % items.size }
 }
 
 /** The channel's preview in the list: what it is and how to use it. */
@@ -132,6 +147,7 @@ fun ClockTestOverlay(player: ExoPlayer, view: androidx.media3.ui.PlayerView?, mo
     // The test events, one after another.
     LaunchedEffect(Unit) {
         ClockTestChannel.queue.clear()
+        ClockTestChannel.menu = false
         while (true) {
             val k = ClockTestChannel.queue.removeFirstOrNull()
             if (k == null) { delay(150); continue }
@@ -235,13 +251,31 @@ fun ClockTestOverlay(player: ExoPlayer, view: androidx.media3.ui.PlayerView?, mo
                     }
                 }
             }
-            // The remote's keys on this channel.
+            // The test menu, or how to open it.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                Text(
-                    S.TestKeys.t, color = Color.White, fontSize = fs * 0.75f,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
-                        .background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp)
-                )
+                if (ClockTestChannel.menu) {
+                    Column(
+                        Modifier.align(Alignment.BottomEnd).padding(if (Device.phone) 10.dp else 28.dp)
+                            .background(Color(0xE60B0B0D), RoundedCornerShape(8.dp)).border(1.dp, ClockGold, RoundedCornerShape(8.dp))
+                            .padding(8.dp).width(IntrinsicSize.Max)
+                    ) {
+                        Text(S.MenuTitle.t, color = ClockGold, fontSize = fs * 0.85f, fontWeight = FontWeight.Black, modifier = Modifier.padding(6.dp))
+                        ClockTestChannel.items.forEachIndexed { i, d ->
+                            val on = i == ClockTestChannel.sel
+                            Text(
+                                ClockTestChannel.label(d), color = if (on) Color.Black else Color.White, fontSize = fs * 0.85f, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth().background(if (on) ClockGold else Color.Transparent, RoundedCornerShape(5.dp)).padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                        Text(S.MenuHint.t, color = Color.White.copy(alpha = 0.7f), fontSize = fs * 0.65f, modifier = Modifier.padding(6.dp))
+                    }
+                } else {
+                    Text(
+                        S.MenuOpenHint.t, color = Color.White, fontSize = fs * 0.8f,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
+                            .background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 14.dp, vertical = 8.dp)
+                    )
+                }
             }
         }
     }
