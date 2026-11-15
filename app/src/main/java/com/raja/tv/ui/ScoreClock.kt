@@ -197,84 +197,121 @@ private fun ScoreClock(f: Panel.Fixture, view: androidx.media3.ui.PlayerView?, m
         else -> late.substringBefore(" ").ifBlank { "" }
     }
     val score = shownScore ?: (0 to 0)
-    val accent = accentOf(f.code)
-    val gold = Color(0xFFFFD000)
     val phone = Device.phone
-    val h = if (phone) 30.dp else 40.dp
     val fs = if (phone) 13.sp else 18.sp
-
-    val ink = Color(0xF20B0B0D)
-    val bar = if (phone) 1.5.dp else 2.dp
-    val goalTitle = fs * 1.05f
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(modifier) {
             Column(Modifier.align(Alignment.TopStart).padding(if (phone) 10.dp else 28.dp).width(IntrinsicSize.Max)) {
-                // The clock: one flat bar between two gold lines, the falcon, home, score, away, time.
-                Column(Modifier.background(ink)) {
-                    Box(Modifier.fillMaxWidth().height(bar).background(gold))
-                    Row(
-                        Modifier.height(h).padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 16.dp)
-                    ) {
-                        androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(com.raja.tv.R.drawable.logo_mark), null,
-                            Modifier.size(h * 0.8f)
-                        )
-                        Box(Modifier.width(1.dp).height(h * 0.55f).background(gold))
-                        Text(f.home.code.ifBlank { f.home.name.take(3) }.uppercase(), color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
-                        // No live data yet (the match is on by the clock only): no score is shown rather than a wrong one.
-                        Text(if (f.state == "pre") "–" else "${score.first} - ${score.second}", color = gold, fontSize = fs, fontWeight = FontWeight.Black)
-                        Text(f.away.code.ifBlank { f.away.name.take(3) }.uppercase(), color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
-                        if (time.isNotBlank()) {
-                            Box(Modifier.width(1.dp).height(h * 0.55f).background(gold))
-                            Text(time, color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().height(bar).background(gold))
-                }
-                // The goal: slides in under the clock, with the scoring side's name (its colour when the source has one).
+                // No live data yet (the match is on by the clock only): no score is shown rather than a wrong one.
+                ClockBar(sideCode(f.home), sideCode(f.away), if (f.state == "pre") "–" else "${score.first} - ${score.second}", time)
                 AnimatedVisibility(
                     visible = goal != null,
                     enter = slideInHorizontally(tween(400)) { -it } + fadeIn(tween(250)),
                     exit = slideOutHorizontally(tween(350)) { -it } + fadeOut(tween(250))
                 ) {
                     val side = if (goal == true) f.home else f.away
-                    val team = colorOf(side.color, gold)
-                    Column(Modifier.fillMaxWidth().padding(top = if (phone) 6.dp else 10.dp).background(ink)) {
-                        Box(Modifier.fillMaxWidth().height(bar).background(gold))
-                        Row(
-                            Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color(0xFF141416), Color(0xFF141416), team.copy(alpha = 0.35f))))
-                                .padding(horizontal = 10.dp, vertical = if (phone) 6.dp else 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (side.logo.isNotBlank()) AsyncImage(side.logo, null, Modifier.size(if (phone) 26.dp else 36.dp))
-                            else Box(Modifier.size(if (phone) 22.dp else 30.dp).background(gold), contentAlignment = Alignment.Center) {
-                                Text("G", color = Color.Black, fontSize = fs, fontWeight = FontWeight.Black)
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Text("GOAL", color = gold, fontSize = goalTitle, fontWeight = FontWeight.Black)
-                            Spacer(Modifier.weight(1f).widthIn(min = 24.dp))
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("هدف", color = Color.White, fontSize = goalTitle, fontWeight = FontWeight.Black)
-                                Text(side.name, color = Color.White.copy(alpha = 0.85f), fontSize = fs * 0.7f, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Box(Modifier.fillMaxWidth().height(bar).background(gold))
-                    }
+                    EventCard(ClockEvent.GOAL, side.name, tint = colorOf(side.color, ClockGold), logo = side.logo)
                 }
                 // How the score is timed: by the channel's own clock, or by the manual delay (never shown as measured).
-                Text(
-                    if (clock != null) S.SyncOn.t else S.SyncManual.f(Repo.store.clockDelay),
-                    color = Color.White.copy(alpha = 0.8f), fontSize = fs * 0.6f,
-                    modifier = Modifier.padding(top = 4.dp).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-                if (now - sync.correctedAt < 6_000) {
-                    Text(S.ScoreFixed.t, color = Color.White, fontSize = fs * 0.75f,
-                        modifier = Modifier.padding(top = 4.dp).background(Color(0xCC000000)).padding(horizontal = 6.dp, vertical = 2.dp))
-                }
+                ClockNote(if (clock != null) S.SyncOn.t else S.SyncManual.f(Repo.store.clockDelay))
+                if (now - sync.correctedAt < 6_000) ClockNote(S.ScoreFixed.t)
             }
         }
     }
+}
+
+internal fun sideCode(s: Panel.Side) = s.code.ifBlank { s.name.take(3) }.uppercase()
+
+internal val ClockGold = Color(0xFFFFD000)
+private val ClockInk = Color(0xF20B0B0D)
+private val CardRed = Color(0xFFFF3B4E)
+private val CardYellow = Color(0xFFFFD000)
+
+/** What a card under the clock announces. */
+enum class ClockEvent { GOAL, RED, SECOND_YELLOW, OFFSIDE, VAR }
+
+/** The clock: one flat bar between two gold lines, the falcon, home, score, away, time. */
+@Composable
+internal fun ClockBar(home: String, away: String, score: String, time: String) {
+    val phone = Device.phone
+    val h = if (phone) 30.dp else 40.dp
+    val fs = if (phone) 13.sp else 18.sp
+    val line = if (phone) 1.5.dp else 2.dp
+    Column(Modifier.background(ClockInk)) {
+        Box(Modifier.fillMaxWidth().height(line).background(ClockGold))
+        Row(
+            Modifier.height(h).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 16.dp)
+        ) {
+            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.raja.tv.R.drawable.logo_mark), null, Modifier.size(h * 0.8f))
+            Box(Modifier.width(1.dp).height(h * 0.55f).background(ClockGold))
+            Text(home, color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
+            Text(score, color = ClockGold, fontSize = fs, fontWeight = FontWeight.Black)
+            Text(away, color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
+            if (time.isNotBlank()) {
+                Box(Modifier.width(1.dp).height(h * 0.55f).background(ClockGold))
+                Text(time, color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(line).background(ClockGold))
+    }
+}
+
+/**
+ * A card under the clock, as in design 19: its sign, the English title in gold, the Arabic title and [sub] on the
+ * right. [tint]: the side's colour when known. [subGold]: a decision (VAR) shown in gold.
+ */
+@Composable
+internal fun EventCard(kind: ClockEvent, sub: String, tint: Color? = null, logo: String = "", ar: String? = null, subGold: Boolean = false) {
+    val phone = Device.phone
+    val fs = if (phone) 13.sp else 18.sp
+    val line = if (phone) 1.5.dp else 2.dp
+    val icon = if (phone) 22.dp else 30.dp
+    val (en, arTitle) = when (kind) {
+        ClockEvent.GOAL -> "GOAL" to "هدف"
+        ClockEvent.RED -> "RED CARD" to "بطاقة حمراء"
+        ClockEvent.SECOND_YELLOW -> "SECOND YELLOW" to "إنذار ثانٍ"
+        ClockEvent.OFFSIDE -> "OFFSIDE" to "تسلل"
+        ClockEvent.VAR -> "VAR REVIEW" to "تقنية الفيديو"
+    }
+    val base = Color(0xFF141416)
+    Column(Modifier.fillMaxWidth().padding(top = if (phone) 6.dp else 10.dp).background(ClockInk)) {
+        Box(Modifier.fillMaxWidth().height(line).background(ClockGold))
+        Row(
+            Modifier.fillMaxWidth()
+                .background(Brush.horizontalGradient(listOf(base, base, (tint ?: base).copy(alpha = if (tint != null) 0.35f else 1f))))
+                .padding(horizontal = 10.dp, vertical = if (phone) 6.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            when {
+                kind == ClockEvent.GOAL && logo.isNotBlank() -> AsyncImage(logo, null, Modifier.size(icon * 1.2f))
+                kind == ClockEvent.RED -> Box(Modifier.width(icon * 0.7f).height(icon).background(CardRed))
+                kind == ClockEvent.SECOND_YELLOW -> Box(Modifier.width(icon).height(icon)) {
+                    Box(Modifier.width(icon * 0.6f).height(icon * 0.85f).align(Alignment.BottomStart).background(CardYellow))
+                    Box(Modifier.width(icon * 0.6f).height(icon * 0.85f).align(Alignment.TopEnd).background(CardRed))
+                }
+                else -> Box(Modifier.height(icon).width(if (kind == ClockEvent.VAR) icon * 1.5f else icon).background(ClockGold), contentAlignment = Alignment.Center) {
+                    Text(when (kind) { ClockEvent.OFFSIDE -> "!"; ClockEvent.VAR -> "VAR"; else -> "G" }, color = Color.Black, fontSize = fs * 0.85f, fontWeight = FontWeight.Black)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(en, color = ClockGold, fontSize = fs * 1.05f, fontWeight = FontWeight.Black)
+            Spacer(Modifier.weight(1f).widthIn(min = 24.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(ar ?: arTitle, color = Color.White, fontSize = fs * 1.05f, fontWeight = FontWeight.Black)
+                if (sub.isNotBlank()) Text(sub, color = if (subGold) ClockGold else Color.White.copy(alpha = 0.85f), fontSize = fs * 0.7f, fontWeight = FontWeight.Bold)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(line).background(ClockGold))
+    }
+}
+
+/** A small line under the clock (how it is synced, a correction, a test label). */
+@Composable
+internal fun ClockNote(text: String, color: Color = Color.White.copy(alpha = 0.85f)) {
+    val fs = if (Device.phone) 13.sp else 18.sp
+    Text(text, color = color, fontSize = fs * 0.62f,
+        modifier = Modifier.padding(top = 4.dp).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp))
 }

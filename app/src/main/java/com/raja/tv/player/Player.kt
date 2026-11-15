@@ -368,6 +368,16 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         loading = true
         if (live) {
             val ch = channels[index]
+            // The clock test channel: one of the customer's own channels plays under the test clock.
+            if (com.raja.tv.ui.ClockTestChannel.isIt(ch)) {
+                adoptedUrl = null
+                val src = com.raja.tv.ui.ClockTestChannel.pick()
+                if (src == null) { player.stop(); player.clearMediaItems(); loading = false; return@LaunchedEffect }
+                player.setMediaItem(item(com.raja.tv.ui.ClockTestChannel.urlOf(src)))
+                player.prepare()
+                player.playWhenReady = true
+                return@LaunchedEffect
+            }
             // The app's own schedule channel: nothing to play, its picture is drawn over the video.
             if (com.raja.tv.ui.isAppChannel(ch)) {
                 adoptedUrl = null
@@ -575,6 +585,14 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     }
 
     fun liveKey(code: Int, repeat: Int): Boolean {
+        // On the clock test channel: the numbers fire test events, ◀ ▶ change the channel under the clock.
+        if (com.raja.tv.ui.ClockTestChannel.isIt(channels.getOrNull(index))) {
+            digitOf(code)?.let { d -> if (repeat == 0) com.raja.tv.ui.ClockTestChannel.key(d); return true }
+            if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (repeat == 0) com.raja.tv.ui.ClockTestChannel.step(if (code == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
+                return true
+            }
+        }
         digitOf(code)?.let { d ->
             digits = (digits + d).take(4)
             return true
@@ -734,6 +752,20 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
         if (live && com.raja.tv.ui.NewChannel.isIt(channels.getOrNull(index))) {
             com.raja.tv.ui.NewBroadcast(Modifier.fillMaxSize())
+        }
+        if (live && com.raja.tv.ui.ClockTestChannel.isIt(channels.getOrNull(index))) {
+            // A new channel or TS/HLS picked under the test clock: played at once.
+            val src = com.raja.tv.ui.ClockTestChannel.source
+            val hls = com.raja.tv.ui.ClockTestChannel.hls
+            LaunchedEffect(src, hls) {
+                if (src == null) return@LaunchedEffect
+                val url = com.raja.tv.ui.ClockTestChannel.urlOf(src)
+                if (player.currentMediaItem?.localConfiguration?.uri?.toString() == url) return@LaunchedEffect
+                player.setMediaItem(item(url))
+                player.prepare()
+                player.playWhenReady = true
+            }
+            com.raja.tv.ui.ClockTestOverlay(player, playerView.value, Modifier.fillMaxSize())
         }
         // RAJA TV's score clock, when this channel is showing a match being played.
         val onAir = channels.getOrNull(index)

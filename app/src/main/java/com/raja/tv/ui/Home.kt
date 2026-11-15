@@ -495,6 +495,7 @@ fun SettingsScreen() {
     var external by remember { mutableStateOf(Repo.store.externalPlayer) }
     var goalAnim by remember { mutableStateOf(Repo.store.goalAnim) }
     var clockDelay by remember { mutableStateOf(Repo.store.clockDelay) }
+    var clockTest by remember { mutableStateOf(Repo.store.clockTest) }
     var note by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(Repo.store.accounts) }
     var deleting by remember { mutableStateOf<Account?>(null) }
@@ -552,6 +553,10 @@ fun SettingsScreen() {
                 Btn(S.ClockDelay.f(clockDelay)) {
                     clockDelay = listOf(0, 15, 30, 45, 60, 90, 120).let { l -> l[(l.indexOf(clockDelay) + 1) % l.size] }
                     Repo.store.clockDelay = clockDelay
+                }
+                Toggle(S.ClockTestOn.t, clockTest) {
+                    clockTest = !clockTest
+                    Repo.store.clockTest = clockTest
                 }
             }
             Toggle(S.ShowAdult.t, showAdult) {

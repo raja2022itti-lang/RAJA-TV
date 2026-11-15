@@ -70,7 +70,7 @@ import java.util.Locale
 
 /** The channels of a category (or the favourites / all), without the hidden ones. */
 fun channelsOf(catalog: Catalog, cat: String, favorites: Set<String>): List<Channel> {
-    if (cat == HomeState.RAJA) return listOf(ScheduleChannel.channel(), NewChannel.channel())
+    if (cat == HomeState.RAJA) return listOf(ScheduleChannel.channel(), NewChannel.channel()) + (if (Repo.store.clockTest) listOf(ClockTestChannel.channel()) else emptyList())
     val hidden = Repo.hiddenCategoryIds(catalog.liveCats)
     val list = when (cat) {
         HomeState.FAVORITES -> catalog.channels.filter { "live:${it.id}" in favorites }
@@ -331,6 +331,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
                 // The app's own channel: its picture is drawn here, the player stays stopped.
                 if (ScheduleChannel.isIt(ch)) ScheduleBroadcast(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
                 if (NewChannel.isIt(ch)) NewBroadcast(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
+                if (ClockTestChannel.isIt(ch)) ClockTestPreview(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)))
             }
             if (ch != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

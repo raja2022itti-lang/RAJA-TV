@@ -124,6 +124,11 @@ class Store(context: Context) {
         get() = sp.getBoolean("goal_anim", true)
         set(v) = sp.edit().putBoolean("goal_anim", v).apply()
 
+    /** «قناة اختبار ساعة المباراة» listed under RAJA TV (off: customers never see it unless they turn it on). */
+    var clockTest: Boolean
+        get() = sp.getBoolean("clock_test", false)
+        set(v) = sp.edit().putBoolean("clock_test", v).apply()
+
     var clockDelay: Int
         get() = sp.getInt("clock_delay", 60)
         set(v) = sp.edit().putInt("clock_delay", v).apply()
