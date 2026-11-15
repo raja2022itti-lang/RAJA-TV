@@ -80,12 +80,20 @@ object NewFeed {
                 if (e.movieId != null) x.movieInfo(e.movieId) else e.showId?.let { x.showInfo(it) }
             }
         }
+        var got = asked.getOrNull()
+        // The server gave no country or no poster: the panel is asked (by the exact name; nothing guessed).
+        if (asked.isSuccess && (got?.country == null || got.poster == null)) {
+            Panel.work(e.title, got?.year, e.kind != "movie")?.let { (c, p) ->
+                val base = got ?: NONE
+                got = base.copy(country = base.country ?: c, poster = base.poster ?: p)
+            }
+        }
         // An answer (even an empty one) is kept; a failed request is asked again next time round.
         if (asked.isSuccess && accountKey() == acc) {
             if (details.size > 200) details.clear()
-            details[e.key] = asked.getOrNull() ?: NONE
+            details[e.key] = got ?: NONE
         }
-        return asked.getOrNull()
+        return got
     }
 
     /** Server dates are seconds (a few send milliseconds); before 2000 or in the future: not trusted. */

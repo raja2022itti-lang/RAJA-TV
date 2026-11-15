@@ -81,7 +81,17 @@ import { LEAGUES, TEAM_AR, COMP_AR, TAG_AR, matchOf, channelsFor, riyadhDay } fr
  * A title reduced for matching ("AR - Maraya 99 (2023) 4K", "مَرايا ٩٩" → "maraya99", "مرايا99"):
  * one spelling for the Arabic letters, no marks, years, quality tags or punctuation.
  */
-export function normTitle(t) {
+export /** A server's title without its extras: «AR - », «- مدبلج», «(2025)», «4K»… */
+function cleanWorkTitle(t) {
+  return String(t || "")
+    .replace(/^\s*[A-Z]{2,3}\s*[-|:]\s*/, "")
+    .replace(/\((?:19|20)\d\d\)|\[(?:19|20)\d\d\]/g, " ")
+    .replace(/[-–|]\s*(مدبلج|مترجم|dubbed|subbed)\b.*$/i, " ")
+    .replace(/\b(4k|uhd|fhd|hd|sd|multi|vip)\b/gi, " ")
+    .replace(/\s+/g, " ").trim();
+}
+
+function normTitle(t) {
   return String(t || "")
     .normalize("NFKC")
     .toLowerCase()
@@ -279,6 +289,7 @@ export class PanelApp {
       if (path === "/api/fresh-report" && method === "POST") return await this.freshReport(request);
       if (path === "/api/heartbeat" && method === "POST") return await this.heartbeat(request);
       if (path === "/api/crash" && method === "POST") return await this.crash(request);
+      if (path === "/api/country" && method === "GET") return await this.countryRoute(request, url);
       if (path === "/api/lookup") return await this.lookup(url);
       if (path === "/api/requests" && method === "POST") return await this.appRequests(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
@@ -1199,6 +1210,60 @@ export class PanelApp {
     } catch {
       return [];
     }
+  }
+
+  /**
+   * The country a film or series was made in, for the app's «جديد الأفلام والمسلسلات» when the server does
+   * not say: Wikidata's "country of origin" of the one work whose name (and year, when given) is exactly this
+   * title and of this kind. Two different answers, or none: null (nothing is guessed). Kept 30 days.
+   */
+  async countryRoute(request, url) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    const title = str(url.searchParams.get("t"), 150), year = str(url.searchParams.get("y"), 4), kind = url.searchParams.get("k") === "series" ? "series" : "movie";
+    const clean = cleanWorkTitle(title);
+    if (clean.length < 2) return json({ ok: true, country: null });
+    const key = "cty:" + kind + "|" + normTitle(clean) + "|" + year;
+    const kept = this.meta(key);
+    if (kept) { const o = JSON.parse(kept); if (Date.now() - o.at < 30 * 86400_000) return json({ ok: true, country: o.c, poster: o.p || null }); }
+    if (this.limited("cty:" + ip, 300)) return fail(429, "too_many", "طلبات كثيرة.");
+    this.failed("cty:" + ip);
+    // With it, a poster from IMDb or Apple's catalogue for a work whose server picture is missing or broken.
+    const [c, p] = await Promise.all([this.countryOf(clean, year, kind).catch(() => undefined), this.findPoster(clean, kind, year).catch(() => "")]);
+    if (c !== undefined) this.setMeta(key, JSON.stringify({ at: Date.now(), c, p: p || "" }));
+    return json({ ok: true, country: c || null, poster: p || null });
+  }
+
+  async countryOf(title, year, kind) {
+    const api = "https://www.wikidata.org/w/api.php?format=json&origin=*";
+    const lang = /[\u0600-\u06FF]/.test(title) ? "ar" : "en";
+    const found = await this.getJson(`${api}&action=wbsearchentities&type=item&limit=8&language=${lang}&uselang=${lang}&search=${encodeURIComponent(title)}`);
+    if (!found) return undefined; // no answer: asked again next time
+    const ids = (found.search || []).map((x) => x.id).filter((x) => /^Q\d+$/.test(x));
+    if (!ids.length) return null;
+    const o = await this.getJson(`${api}&action=wbgetentities&props=claims|labels|aliases&languages=ar|en&ids=${ids.join("|")}`);
+    if (!o) return undefined;
+    const SERIES = new Set(["Q5398426", "Q1259759", "Q526877", "Q581714", "Q117467246", "Q63952888", "Q3464665", "Q1366112"]);
+    const FILM = new Set(["Q11424", "Q24869", "Q506240", "Q202866", "Q17123180", "Q20650540"]);
+    const want = normTitle(title);
+    const hits = ids.map((id) => (o.entities || {})[id]).filter((e) => {
+      if (!e) return false;
+      const types = ((e.claims || {}).P31 || []).map((c) => c.mainsnak?.datavalue?.value?.id);
+      if (!types.some((t) => (kind === "series" ? SERIES : FILM).has(t))) return false;
+      const names = [...Object.values(e.labels || {}).map((l) => l.value), ...Object.values(e.aliases || {}).flat().map((l) => l.value)];
+      if (!names.some((n) => normTitle(n) === want)) return false;
+      if (/^\d{4}$/.test(year)) {
+        const d = ((((e.claims || {}).P580 || (e.claims || {}).P577 || [])[0] || {}).mainsnak?.datavalue?.value || {}).time || "";
+        const y = +((d.match(/^\+?(\d{4})/) || [])[1] || 0);
+        if (y && Math.abs(y - +year) > 1) return false;
+      }
+      return true;
+    });
+    const countries = [...new Set(hits.map((e) => (((e.claims || {}).P495 || [])[0] || {}).mainsnak?.datavalue?.value?.id).filter(Boolean))];
+    if (countries.length !== 1) return null;
+    const l = await this.getJson(`${api}&action=wbgetentities&props=labels&languages=en|ar&ids=${countries[0]}`);
+    if (!l) return undefined;
+    const labels = ((l.entities || {})[countries[0]] || {}).labels || {};
+    return (labels.en && labels.en.value) || (labels.ar && labels.ar.value) || null;
   }
 
   /**
