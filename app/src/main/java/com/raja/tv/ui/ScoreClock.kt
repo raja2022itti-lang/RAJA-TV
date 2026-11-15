@@ -91,7 +91,7 @@ fun ScoreClockOverlay(channelName: String?, view: androidx.media3.ui.PlayerView?
         while (true) {
             val now = System.currentTimeMillis()
             if (list == null || now - askedAt >= 60_000) {
-                runCatching { withOwnChannels(Panel.fixtures()) }.getOrNull()?.let { list = it }
+                runCatching { withOwnChannels(Panel.fixtures(recent = true)) }.getOrNull()?.let { list = it }
                 askedAt = now
             }
             // On now: as the schedule says, or by the clock (kicked off, under 2½ hours ago) when its state lags.

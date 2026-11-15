@@ -186,16 +186,20 @@ object Panel {
      * The day's matches (Riyadh time) from RAJA Panel's schedule: every competition the source covers,
      * Arabic names, venues, and the channels found in the TV guide. Public data: no login sent.
      */
-    suspend fun fixtures(now: Long = System.currentTimeMillis()): List<Fixture> = withContext(Dispatchers.IO) {
+    /** [recent]: also matches that kicked off in the last 4 hours on the day before (the score clock after midnight). */
+    suspend fun fixtures(now: Long = System.currentTimeMillis(), recent: Boolean = false): List<Fixture> = withContext(Dispatchers.IO) {
         // Only the days around today (a small answer), and no longer than 20 seconds.
         val quick = Repo.secureHttp.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
         val list = quick.newCall(Request.Builder().url("$url/api/schedule?days=2").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val text = r.body?.string().orEmpty()
+            if (recent) return@use parseFixtures(JSONObject(text), now, 4 * 3600_000L)
             parseFixtures(JSONObject(text), now).also { if (it.isNotEmpty()) Repo.writePrivate(FIXTURES_FILE, text) }
         }
-        lastFixtures = list
-        lastFixturesAt = now
+        if (!recent) {
+            lastFixtures = list
+            lastFixturesAt = now
+        }
         list
     }
 
@@ -257,7 +261,7 @@ object Panel {
     }
 
     /** The day of [now] in Riyadh, from the schedule's JSON (kept apart to be tested). */
-    fun parseFixtures(o: JSONObject, now: Long): List<Fixture> {
+    fun parseFixtures(o: JSONObject, now: Long, recentMs: Long = 0L): List<Fixture> {
         val riyadh = 3 * 3600_000L
         val day = (now + riyadh) / 86_400_000L
         val comps = HashMap<String, String>()
@@ -267,7 +271,7 @@ object Panel {
         for (i in 0 until list.length()) {
             val m = list.optJSONObject(i) ?: continue
             val ko = m.optLong("ko")
-            if ((ko + riyadh) / 86_400_000L != day) continue
+            if ((ko + riyadh) / 86_400_000L != day && !(recentMs > 0 && now - ko in 0..recentMs)) continue
             // Small clubs' friendlies fill the list without anyone watching them.
             if (m.optString("c") == "club.friendly") continue
             // Never shown: matches with Israeli teams, Israeli competitions, or played in Israel.

@@ -23,6 +23,12 @@ class FixturesTest {
      ]}
     """.trimIndent()
 
+    @Test fun lastNightsMatchKeptForTheClockAfterMidnight() {
+        // "yesterday" kicked off 13 h before noon: not today, but within 14 h for a clock asked with that span.
+        assertEquals(true, Panel.parseFixtures(JSONObject(json), noon, 14 * 3600_000L).any { it.id == "yesterday" })
+        assertEquals(false, Panel.parseFixtures(JSONObject(json), noon).any { it.id == "yesterday" })
+    }
+
     @Test fun todayInRiyadhOnlySortedByTime() {
         val list = Panel.parseFixtures(JSONObject(json), noon)
         assertEquals(listOf("a", "b"), list.map { it.id })
