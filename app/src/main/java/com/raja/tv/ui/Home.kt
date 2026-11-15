@@ -544,6 +544,11 @@ fun SettingsScreen() {
                 scoreClock = !scoreClock
                 Repo.store.scoreClock = scoreClock
             }
+            // Shown whether the score clock is on or off: the test channel draws its own clock.
+            Toggle(S.ClockTestOn.t, clockTest) {
+                clockTest = !clockTest
+                Repo.store.clockTest = clockTest
+            }
             if (scoreClock) {
                 Toggle(S.GoalAnimOn.t, goalAnim) {
                     goalAnim = !goalAnim
@@ -553,10 +558,6 @@ fun SettingsScreen() {
                 Btn(S.ClockDelay.f(clockDelay)) {
                     clockDelay = listOf(0, 15, 30, 45, 60, 90, 120).let { l -> l[(l.indexOf(clockDelay) + 1) % l.size] }
                     Repo.store.clockDelay = clockDelay
-                }
-                Toggle(S.ClockTestOn.t, clockTest) {
-                    clockTest = !clockTest
-                    Repo.store.clockTest = clockTest
                 }
             }
             Toggle(S.ShowAdult.t, showAdult) {
