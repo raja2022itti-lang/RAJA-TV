@@ -98,9 +98,10 @@ object NewFeed {
         // The panel too (by the exact name; nothing guessed): the country when still missing, and a poster of
         // its own to try when the server's pictures do not load.
         if (asked.isSuccess) {
-            Panel.work(e.title, got?.year, e.kind != "movie")?.let { (c, p, mine) ->
+            Panel.work(e.title, got?.year, e.kind != "movie")?.let { w ->
                 val base = got ?: NONE
-                got = base.copy(country = base.country ?: c, alt = p, chosen = mine)
+                // Set by hand in the panel («غير معروف»): before anything else.
+                got = base.copy(country = w.setCountry ?: base.country ?: w.country, year = w.setYear ?: base.year, alt = w.poster, chosen = w.chosen)
             }
         }
         // An answer (even an empty one) is kept; a failed request is asked again next time round.

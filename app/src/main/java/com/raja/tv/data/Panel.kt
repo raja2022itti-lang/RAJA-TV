@@ -328,14 +328,20 @@ object Panel {
      * The country of a work (and a poster for it) when the server does not give them: the panel looks them up
      * (Wikidata, IMDb), only for the one work of exactly this name. Null when not known. Never throws.
      */
-    suspend fun work(title: String, year: String?, series: Boolean): Triple<String?, String?, String?>? = withContext(Dispatchers.IO) {
+    /** What the panel knows of a work: found country and poster, the picture chosen, the country and year set by hand. */
+    data class Work(val country: String?, val poster: String?, val chosen: String?, val setCountry: String?, val setYear: String?)
+
+    suspend fun work(title: String, year: String?, series: Boolean): Work? = withContext(Dispatchers.IO) {
         runCatching {
             val q = "t=" + java.net.URLEncoder.encode(title, "UTF-8") + "&y=" + (year ?: "").take(4) + "&k=" + (if (series) "series" else "movie")
             Repo.secureHttp.newCall(Request.Builder().url("$url/api/country?$q").build()).execute().use { r ->
                 if (!r.isSuccessful) return@use null
                 val o = JSONObject(r.body?.string().orEmpty())
                 fun get(k: String) = if (o.isNull(k)) null else o.optString(k).ifBlank { null }
-                Triple(get("country"), get("poster")?.takeIf { it.startsWith("https://") }, get("chosen")?.takeIf { it.startsWith("https://") })
+                val set = o.optJSONObject("set")
+                fun setOf(k: String) = set?.takeIf { !it.isNull(k) }?.optString(k)?.ifBlank { null }
+                Work(get("country"), get("poster")?.takeIf { it.startsWith("https://") }, get("chosen")?.takeIf { it.startsWith("https://") },
+                    setOf("country"), setOf("year"))
             }
         }.getOrNull()
     }

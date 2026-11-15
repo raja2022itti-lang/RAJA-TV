@@ -71,6 +71,8 @@ export function migrate(db) {
   db.all(`CREATE TABLE IF NOT EXISTS team_ar(en TEXT PRIMARY KEY, ar TEXT NOT NULL)`);
   db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
   // Pictures the reseller chose for a work (by its name and kind), over any the server or the lookups give.
+  // A work's country and year set by hand (Arabic works the lookups do not know).
+  db.all(`CREATE TABLE IF NOT EXISTS work_meta(key TEXT PRIMARY KEY, country TEXT NOT NULL DEFAULT '', year TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`);
   db.all(`CREATE TABLE IF NOT EXISTS covers(key TEXT PRIMARY KEY, type TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL)`);
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
@@ -83,7 +85,13 @@ import { LEAGUES, TEAM_AR, COMP_AR, TAG_AR, matchOf, channelsFor, riyadhDay } fr
  * A title reduced for matching ("AR - Maraya 99 (2023) 4K", "مَرايا ٩٩" → "maraya99", "مرايا99"):
  * one spelling for the Arabic letters, no marks, years, quality tags or punctuation.
  */
-export /** A server's title without its extras: «AR - », «- مدبلج», «(2025)», «4K»… */
+export /** The country a server's category names («مسلسلات خليجية» → «خليجي»), or "". */
+function categoryCountry(c) {
+  const m = String(c || "").match(/(^|\s|ال)(سعود|كويت|إمارات|امارات|قطر|بحرين|عمان|عُمان|يمن|عراق|سوري|لبنان|أردن|اردن|فلسطين|مصر|سودان|ليبي|تونس|جزائر|مغرب|موريتان|خليج|ترك|كوري|هند|ياباني|صين)/);
+  return m ? m[2] : "";
+}
+
+/** A server's title without its extras: «AR - », «- مدبلج», «(2025)», «4K»… */
 function cleanWorkTitle(t) {
   return String(t || "")
     .replace(/^\s*[A-Z]{2,3}\s*[-|:]\s*/, "")
@@ -690,6 +698,16 @@ export class PanelApp {
       for (const sv of f.servers || []) for (const x of sv.items) x.cv = have.has(this.coverKey(x.n, x.k)) ? 1 : 0;
       return json({ ok: true, ...f });
     }
+    if (route === "work-meta" && method === "POST") {
+      const b = await this.body(request);
+      const country = str(b.country, 30), year = /^(19|20)\d\d$/.test(str(b.year, 4)) ? str(b.year, 4) : "";
+      if (!str(b.t, 150)) return fail(400, "t", "no title");
+      if (!country && !year) this.db.all(`DELETE FROM work_meta WHERE key = ?`, this.coverKey(str(b.t, 150), b.k));
+      else this.db.all(`INSERT INTO work_meta(key, country, year, at) VALUES(?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET country = excluded.country, year = excluded.year, at = excluded.at`,
+        this.coverKey(str(b.t, 150), b.k), country, year, Date.now());
+      return json({ ok: true });
+    }
+    if (route === "unknown" && method === "GET") return json({ ok: true, ...this.unknownWorks() });
     if (route === "cover" && method === "POST") {
       const b = await this.body(request);
       const m = String(b.data || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
@@ -1243,15 +1261,42 @@ export class PanelApp {
   async countryRoute(request, url) {
     const ip = request.headers.get("cf-connecting-ip") || "local";
     const title = str(url.searchParams.get("t"), 150), year = str(url.searchParams.get("y"), 4), kind = url.searchParams.get("k") === "series" ? "series" : "movie";
+    // A country and year set by hand come first.
+    const own = this.db.one(`SELECT country, year FROM work_meta WHERE key = ?`, this.coverKey(title, kind));
+    const set = own ? { country: own.country || null, year: own.year || null } : null;
     // A picture chosen by hand comes first (the app shows it before the server's own).
     const chosen = this.db.one(`SELECT at FROM covers WHERE key = ?`, this.coverKey(title, kind));
     const mine = chosen ? url.origin + "/api/cover?t=" + encodeURIComponent(title) + "&k=" + kind + "&v=" + chosen.at : null;
     const known = this.workKept(title, year, kind);
-    if (known) return json({ ok: true, country: known.c || null, poster: known.p || null, chosen: mine });
+    if (known) return json({ ok: true, country: known.c || null, poster: known.p || null, chosen: mine, set });
     if (this.limited("cty:" + ip, 300)) return fail(429, "too_many", "طلبات كثيرة.");
     this.failed("cty:" + ip);
     const w = await this.workInfo(title, year, kind);
-    return json({ ok: true, country: w.c || null, poster: w.p || null, chosen: mine });
+    return json({ ok: true, country: w.c || null, poster: w.p || null, chosen: mine, set });
+  }
+
+  /**
+   * The newest Arabic works on the servers whose country nobody could tell (not the server's category, not the
+   * lookups): for the «غير معروف» tab, where the reseller sets it. Those already set are listed apart.
+   */
+  unknownWorks() {
+    const kept = JSON.parse(this.meta("fresh") || "null");
+    const unknown = [], set = [], seen = new Set();
+    for (const sv of (kept && kept.servers) || []) for (const x of sv.items) {
+      const key = this.coverKey(x.n, x.k);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // Arabic works only: an Arabic name that is not a dubbed or subtitled copy.
+      if (!/[\u0600-\u06FF]/.test(x.n) || /مدبلج|مترجم/.test(x.n)) continue;
+      const m = this.db.one(`SELECT country, year FROM work_meta WHERE key = ?`, key);
+      const row = { n: x.n, k: x.k, c: x.c || "", y: x.y || "", server: sv.name, country: m ? m.country : "", year: m ? m.year : "" };
+      if (m && m.country) { set.push(row); continue; }
+      if (categoryCountry(x.c)) continue;
+      const w = this.workKept(x.n, x.y || "", x.k === "series" ? "series" : "movie");
+      if (w && w.c) continue;
+      unknown.push(row);
+    }
+    return { unknown, set };
   }
 
   coverKey(title, kind) { return (kind === "series" ? "series" : "movie") + "|" + normTitle(cleanWorkTitle(title)); }

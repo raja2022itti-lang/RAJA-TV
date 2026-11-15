@@ -180,7 +180,7 @@ function ago(ms){
 
 function render(){
   var nreq = S.data.requests_new || 0;
-  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["ads","📣","دعاية"],["offers","🔥","عروض"],["features","✨","الميزات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["unknown","❓","غير معروف"],["ads","📣","دعاية"],["offers","🔥","عروض"],["features","✨","الميزات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
   app.innerHTML =
     '<header><div class="wrap"><div class="logo"><img src="/mark.webp" alt="">RAJA <b>Panel</b></div><div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
@@ -190,7 +190,7 @@ function render(){
     }).join("") + '</nav>';
   app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
   var main = document.getElementById("main");
-  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, ads: viewAds, offers: viewOffers, features: viewFeatures, servers: viewServers, settings: viewSettings })[S.tab](main);
+  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, unknown: viewUnknown, ads: viewAds, offers: viewOffers, features: viewFeatures, servers: viewServers, settings: viewSettings })[S.tab](main);
 }
 
 // ------------------------------------------------------------ the servers' newest titles (WhatsApp posters)
@@ -246,6 +246,35 @@ function pickCover(x, done){
 }
 function loadImg(u){
   return new Promise(function(done){ if (!u) return done(null); var i = new Image(); i.onload = function(){ done(i); }; i.onerror = function(){ done(null); }; i.src = artUrl(u); setTimeout(function(){ done(i.complete && i.naturalWidth ? i : null); }, 8000); });
+}
+// ------------------------------------------------------------ «غير معروف»: Arabic works without a country
+var AR_COUNTRIES = [["سعودي","السعودية"],["كويتي","الكويت"],["إماراتي","الإمارات"],["قطري","قطر"],["بحريني","البحرين"],["عماني","عُمان"],
+  ["يمني","اليمن"],["عراقي","العراق"],["سوري","سوريا"],["لبناني","لبنان"],["أردني","الأردن"],["فلسطيني","فلسطين"],["مصري","مصر"],
+  ["سوداني","السودان"],["ليبي","ليبيا"],["تونسي","تونس"],["جزائري","الجزائر"],["مغربي","المغرب"],["موريتاني","موريتانيا"],
+  ["صومالي","الصومال"],["جيبوتي","جيبوتي"],["قمري","جزر القمر"],["خليجي","خليجي (أكثر من دولة خليجية)"],["عربي مشترك","عربي مشترك"]];
+function viewUnknown(main){
+  main.innerHTML = '<h2>غير معروف</h2><div class="card small muted">هنا المسلسلات والبرامج العربية الجديدة اللي ما قدرنا نعرف دولتها: لا السيرفر يذكرها في قسمها، ولا لقيناها في ويكيبيديا أو Wikidata. هي أعمال عربية، بس دولتها غير معروفة. حدد دولتها وسنة إنتاجها، وتطلع في قناة «جديد الأفلام والمسلسلات» عند كل العملاء. لو ما تعرفها خلّها، وما يطلع شي غلط.</div>' +
+    '<div id="unk" class="stack" style="margin-top:12px"><div class="card muted">جاري التحميل…</div></div>';
+  api("unknown").then(function(r){
+    var box = document.getElementById("unk"); if (!box) return;
+    var row = function(x, i, group){
+      var opts = '<option value="">— الدولة —</option>' + AR_COUNTRIES.map(function(c){ return '<option value="' + c[0] + '"' + (x.country === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join("");
+      return '<div class="card stack"><div><b>' + (x.k === "movie" ? "🎬 " : "📺 ") + esc(x.n) + '</b></div><div class="small muted">' + esc(x.server) + (x.c ? ' · القسم: ' + esc(x.c) : '') + '</div>' +
+        '<div class="row" style="gap:8px"><select data-c="' + group + i + '" style="flex:2">' + opts + '</select><input data-y="' + group + i + '" inputmode="numeric" placeholder="سنة الإنتاج" maxlength="4" dir="ltr" value="' + esc(x.year || x.y || "") + '" style="flex:1"></div>' +
+        '<button class="btn acc" data-s="' + group + i + '">حفظ</button></div>';
+    };
+    var h = '';
+    h += r.unknown.length ? r.unknown.map(function(x, i){ return row(x, i, "u"); }).join("") : '<div class="card muted">كل الأعمال العربية الجديدة معروفة دولتها 👍</div>';
+    if (r.set.length) h += '<h2>تم تحديدها</h2>' + r.set.map(function(x, i){ return row(x, i, "s"); }).join("");
+    box.innerHTML = h;
+    box.querySelectorAll("button[data-s]").forEach(function(b){ b.onclick = function(){
+      var id = b.dataset.s, x = (id[0] === "u" ? r.unknown : r.set)[+id.slice(1)];
+      var c = box.querySelector('[data-c="' + id + '"]').value, y = box.querySelector('[data-y="' + id + '"]').value.trim();
+      if (y && !/^(19|20)\d\d$/.test(y)){ alert("اكتب السنة بأربعة أرقام، مثل 2025"); return; }
+      b.disabled = true; b.textContent = "…";
+      api("work-meta", "POST", { t: x.n, k: x.k, country: c, year: y }).then(function(){ viewUnknown(document.getElementById("main")); }).catch(function(e){ b.disabled = false; b.textContent = "حفظ"; alert(e.message); });
+    }; });
+  }).catch(function(e){ var box = document.getElementById("unk"); if (box) box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 function viewFresh(main){
   main.innerHTML = '<h2>جديد السيرفرات</h2><div class="small muted">أحدث الأفلام والمسلسلات في كل سيرفر، ومعها 5 بوسترات جاهزة لحالة الواتساب. تتجدد كل ساعة.</div>' +
