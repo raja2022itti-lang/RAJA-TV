@@ -626,3 +626,22 @@ test("newest titles reported by the app for a server that refuses the panel", as
   f = (await call(app, "GET", "/admin/api/fresh?force=1")).body;
   assert.equal(f.servers[0].items[1].se, 2);
 });
+
+test("a picture chosen by hand for a title", async () => {
+  cookie = "";
+  const d = new DatabaseSync(":memory:");
+  const db = { all: (q, ...a) => d.prepare(q).all(...a), one: (q, ...a) => d.prepare(q).all(...a)[0] ?? null };
+  const app = new PanelApp(db, { http: async () => new Response("", { status: 404 }) });
+  await call(app, "POST", "/admin/api/setup", { password: "secret-pass-1" });
+  const png = "data:image/jpeg;base64," + Buffer.from("fake-jpeg").toString("base64");
+  assert.equal((await call(app, "POST", "/admin/api/cover", { t: "في الظل - مدبلج", k: "series", data: "nope" })).status, 400);
+  assert.equal((await call(app, "POST", "/admin/api/cover", { t: "في الظل - مدبلج", k: "series", data: png })).status, 200);
+  // The same work with or without «مدبلج» has the picture.
+  const r = await app.fetch(new Request("https://p.example/api/cover?t=" + encodeURIComponent("في الظل") + "&k=series"));
+  assert.equal(r.status, 200);
+  assert.equal(await r.text(), "fake-jpeg");
+  const c = await call(app, "GET", "/api/country?t=" + encodeURIComponent("في الظل - مدبلج") + "&k=series");
+  assert.match(c.body.chosen, /\/api\/cover\?t=/);
+  await call(app, "DELETE", "/admin/api/cover?t=" + encodeURIComponent("في الظل") + "&k=series");
+  assert.equal((await app.fetch(new Request("https://p.example/api/cover?t=x&k=series"))).status, 404);
+});

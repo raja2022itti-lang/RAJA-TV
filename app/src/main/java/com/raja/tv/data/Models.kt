@@ -113,6 +113,8 @@ data class MovieInfo(
     val country: String? = null,
     /** Another poster of the same work found by the panel (IMDb, Wikipedia), tried when the server's fail. */
     val alt: String? = null,
+    /** The picture the reseller chose for this work in the panel: shown before any other. */
+    val chosen: String? = null,
 )
 
 data class Programme(val channel: String, val start: Long, val end: Long, val title: String, val desc: String?)

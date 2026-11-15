@@ -96,9 +96,9 @@ object NewFeed {
         // The panel too (by the exact name; nothing guessed): the country when still missing, and a poster of
         // its own to try when the server's pictures do not load.
         if (asked.isSuccess) {
-            Panel.work(e.title, got?.year, e.kind != "movie")?.let { (c, p) ->
+            Panel.work(e.title, got?.year, e.kind != "movie")?.let { (c, p, mine) ->
                 val base = got ?: NONE
-                got = base.copy(country = base.country ?: c, alt = p)
+                got = base.copy(country = base.country ?: c, alt = p, chosen = mine)
             }
         }
         // An answer (even an empty one) is kept; a failed request is asked again next time round.

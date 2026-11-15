@@ -199,7 +199,24 @@ function render(){
 var F = { data: null, posters: [] };
 // A title with no picture from its server: the panel finds one for it by name.
 function picOf(x){ return "item:" + x.k + ":" + x.id; }
-function artUrl(u){ return "/admin/api/art?v=3&u=" + encodeURIComponent(u); }
+var ART_V = 3;
+function artUrl(u){ return "/admin/api/art?v=" + ART_V + "&u=" + encodeURIComponent(u); }
+// A picture from the phone for a title: made smaller (600 wide at most) and kept in the panel for that title.
+function pickCover(x, done){
+  var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = function(){
+    var f = inp.files && inp.files[0]; if (!f) return;
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onload = function(){
+      var w = Math.min(600, img.naturalWidth), h = Math.round(img.naturalHeight * w / img.naturalWidth);
+      var cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").drawImage(img, 0, 0, w, h);
+      var data = cv.toDataURL("image/jpeg", 0.85); cv.width = 1; URL.revokeObjectURL(url);
+      api("cover", "POST", { t: x.n, k: x.k, data: data }).then(function(){ ART_V = Date.now(); done(); }).catch(function(e){ alert(e.message); });
+    };
+    img.src = url;
+  };
+  inp.click();
+}
 function loadImg(u){
   return new Promise(function(done){ if (!u) return done(null); var i = new Image(); i.onload = function(){ done(i); }; i.onerror = function(){ done(null); }; i.src = artUrl(u); setTimeout(function(){ done(i.complete && i.naturalWidth ? i : null); }, 8000); });
 }
@@ -231,10 +248,17 @@ function loadFresh(force){
         if (missed) h += '<div class="card stack">' + missed + '</div>';
         r.servers.forEach(function(s, k){
           h += '<div class="card stack"><div class="row"><b>🖥️ ' + esc(s.name) + '</b>' + (s.app ? '<span class="small muted">📱 من تطبيق عميل</span>' : '') + '<span class="sp"></span><button class="btn sm" data-sv="' + k + '">📤 نشر</button></div>' +
-            s.items.map(function(x){ return '<div class="small">' + (x.k === "movie" ? "🎬" : "📺") + ' ' + esc(x.n) + (x.se ? ' · م' + x.se + ' ح' + x.ep : '') + ' <span class="muted">' + esc(x.c || "") + '</span></div>'; }).join("") + '</div>';
+            s.items.map(function(x, j){ return '<div class="row small" style="gap:6px;align-items:center"><span style="flex:1">' + (x.k === "movie" ? "🎬" : "📺") + ' ' + esc(x.n) + (x.se ? ' · م' + x.se + ' ح' + x.ep : '') + ' <span class="muted">' + esc(x.c || "") + '</span></span>' +
+              '<button class="btn sm" data-cv="' + k + ':' + j + '">🖼️ ' + (x.cv ? 'غيّر' : 'صورة') + '</button>' + (x.cv ? '<button class="btn sm" data-cx="' + k + ':' + j + '">✕</button>' : '') + '</div>'; }).join("") + '</div>';
         });
         box.innerHTML = h;
         document.getElementById("fshare").onclick = function(){ shareCanvases(F.posters, "RAJA-TV-new"); };
+        var itemOf = function(v){ var p = v.split(":"); return r.servers[+p[0]].items[+p[1]]; };
+        box.querySelectorAll("button[data-cv]").forEach(function(b){ b.onclick = function(){ pickCover(itemOf(b.dataset.cv), function(){ loadFresh(false); }); }; });
+        box.querySelectorAll("button[data-cx]").forEach(function(b){ b.onclick = function(){
+          var x = itemOf(b.dataset.cx);
+          api("cover?t=" + encodeURIComponent(x.n) + "&k=" + x.k, "DELETE").then(function(){ ART_V = Date.now(); loadFresh(false); });
+        }; });
         box.querySelectorAll("button[data-sv]").forEach(function(b){ b.onclick = function(){
           var s = r.servers[+b.dataset.sv];
           b.disabled = true; b.textContent = "…";

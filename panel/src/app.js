@@ -70,6 +70,8 @@ export function migrate(db) {
   // Team names in Arabic learnt from the AI (for the match schedule), kept so it is asked once per team.
   db.all(`CREATE TABLE IF NOT EXISTS team_ar(en TEXT PRIMARY KEY, ar TEXT NOT NULL)`);
   db.all(`CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT)`);
+  // Pictures the reseller chose for a work (by its name and kind), over any the server or the lookups give.
+  db.all(`CREATE TABLE IF NOT EXISTS covers(key TEXT PRIMARY KEY, type TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL)`);
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
 
@@ -86,7 +88,7 @@ function cleanWorkTitle(t) {
   return String(t || "")
     .replace(/^\s*[A-Z]{2,3}\s*[-|:]\s*/, "")
     .replace(/\((?:19|20)\d\d\)|\[(?:19|20)\d\d\]/g, " ")
-    .replace(/[-–|]\s*(مدبلج|مترجم|dubbed|subbed)\b.*$/i, " ")
+    .replace(/\s*[-–|(]?\s*(مدبلج|مترجم|dubbed|subbed)\s*\)?\s*$/i, " ")
     .replace(/\b(4k|uhd|fhd|hd|sd|multi|vip)\b/gi, " ")
     .replace(/\s+/g, " ").trim();
 }
@@ -290,6 +292,7 @@ export class PanelApp {
       if (path === "/api/heartbeat" && method === "POST") return await this.heartbeat(request);
       if (path === "/api/crash" && method === "POST") return await this.crash(request);
       if (path === "/api/country" && method === "GET") return await this.countryRoute(request, url);
+      if (path === "/api/cover" && method === "GET") return this.coverOf(str(url.searchParams.get("t"), 150), url.searchParams.get("k")) || fail(404, "none", "No picture");
       if (path === "/api/lookup") return await this.lookup(url);
       if (path === "/api/requests" && method === "POST") return await this.appRequests(request);
       if (path === "/api/ping") return json({ ok: true, name: "RAJA Panel" });
@@ -680,7 +683,27 @@ export class PanelApp {
     if (route === "requests" && method === "GET") return json({ ok: true, ...this.requestGroups() });
     if (route === "poster" && method === "GET") return await this.poster(new URL(request.url).searchParams.get("u"));
     if (route === "requests/status" && method === "POST") return this.setRequests(await this.body(request));
-    if (route === "fresh" && method === "GET") return json({ ok: true, ...(await this.freshTitles(new URL(request.url).searchParams.get("force") === "1")) });
+    if (route === "fresh" && method === "GET") {
+      const f = await this.freshTitles(new URL(request.url).searchParams.get("force") === "1");
+      // Which titles have a picture chosen by hand (so the page can offer to remove it).
+      const have = new Set(this.db.all(`SELECT key FROM covers`).map((r) => r.key));
+      for (const sv of f.servers || []) for (const x of sv.items) x.cv = have.has(this.coverKey(x.n, x.k)) ? 1 : 0;
+      return json({ ok: true, ...f });
+    }
+    if (route === "cover" && method === "POST") {
+      const b = await this.body(request);
+      const m = String(b.data || "").match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+      if (!m || !str(b.t, 150)) return fail(400, "cover", "اختر صورة.");
+      if (m[2].length > 900_000) return fail(413, "cover", "الصورة كبيرة.");
+      this.db.all(`INSERT INTO covers(key, type, data, at) VALUES(?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET type = excluded.type, data = excluded.data, at = excluded.at`,
+        this.coverKey(str(b.t, 150), b.k), m[1], m[2], Date.now());
+      return json({ ok: true });
+    }
+    if (route === "cover" && method === "DELETE") {
+      const q = new URL(request.url).searchParams;
+      this.db.all(`DELETE FROM covers WHERE key = ?`, this.coverKey(str(q.get("t"), 150), q.get("k")));
+      return json({ ok: true });
+    }
     if (route === "art" && method === "GET") return await this.art(new URL(request.url).searchParams.get("u"));
     if (route === "matches" && method === "GET") return json({ ok: true, ...(await this.matches(new URL(request.url).searchParams.get("date"))) });
     if (route === "lines/refresh" && method === "POST") return json({ ok: true, checked: await this.refreshLines(60) });
@@ -1220,12 +1243,25 @@ export class PanelApp {
   async countryRoute(request, url) {
     const ip = request.headers.get("cf-connecting-ip") || "local";
     const title = str(url.searchParams.get("t"), 150), year = str(url.searchParams.get("y"), 4), kind = url.searchParams.get("k") === "series" ? "series" : "movie";
+    // A picture chosen by hand comes first (the app shows it before the server's own).
+    const chosen = this.db.one(`SELECT at FROM covers WHERE key = ?`, this.coverKey(title, kind));
+    const mine = chosen ? url.origin + "/api/cover?t=" + encodeURIComponent(title) + "&k=" + kind + "&v=" + chosen.at : null;
     const known = this.workKept(title, year, kind);
-    if (known) return json({ ok: true, country: known.c || null, poster: known.p || null });
+    if (known) return json({ ok: true, country: known.c || null, poster: known.p || null, chosen: mine });
     if (this.limited("cty:" + ip, 300)) return fail(429, "too_many", "طلبات كثيرة.");
     this.failed("cty:" + ip);
     const w = await this.workInfo(title, year, kind);
-    return json({ ok: true, country: w.c || null, poster: w.p || null });
+    return json({ ok: true, country: w.c || null, poster: w.p || null, chosen: mine });
+  }
+
+  coverKey(title, kind) { return (kind === "series" ? "series" : "movie") + "|" + normTitle(cleanWorkTitle(title)); }
+
+  /** The picture chosen by hand for a work, as a response, or null. */
+  coverOf(title, kind) {
+    const r = this.db.one(`SELECT type, data FROM covers WHERE key = ?`, this.coverKey(title, kind));
+    if (!r) return null;
+    const bin = Uint8Array.from(atob(r.data), (ch) => ch.charCodeAt(0));
+    return new Response(bin, { headers: { "content-type": r.type, "cache-control": "public, max-age=600" } });
   }
 
   workKey(title, year, kind) { return "cty3:" + kind + "|" + normTitle(cleanWorkTitle(title)) + "|" + year; }
@@ -1572,6 +1608,8 @@ export class PanelApp {
     let item = null;
     if (kept) for (const s of kept.servers) for (const x of s.items) if ((u && (x.p === u || x.b === u)) || u === "item:" + x.k + ":" + x.id) item = item || x;
     if (!item) return fail(404, "not_found", "Not a known picture");
+    const own = this.coverOf(item.n, item.k);
+    if (own) return own;
     const get = async (link) => {
       try {
         const r = await this.http(link, { headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
