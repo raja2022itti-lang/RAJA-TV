@@ -81,7 +81,19 @@ object NewFeed {
             }
         }
         var got = asked.getOrNull()
-        // The server gave no country or no poster: the panel is asked (by the exact name; nothing guessed).
+        // No country or no poster from the server: first what the server itself shows elsewhere. Its category
+        // when it names a country («مسلسلات تركية»); for a dubbed or subtitled copy, the original's poster and
+        // category (the same name without «مدبلج»).
+        if (asked.isSuccess && (got?.country == null || got.poster == null)) {
+            val sib = original(e)
+            val c = com.raja.tv.ui.countryKnown(e.category) ?: sib?.second?.let { com.raja.tv.ui.countryKnown(it) }
+            val p = sib?.first
+            if (c != null || p != null) {
+                val base = got ?: NONE
+                got = base.copy(country = base.country ?: c, poster = base.poster ?: p)
+            }
+        }
+        // Still missing: the panel is asked (by the exact name; nothing guessed).
         if (asked.isSuccess && (got?.country == null || got.poster == null)) {
             Panel.work(e.title, got?.year, e.kind != "movie")?.let { (c, p) ->
                 val base = got ?: NONE
@@ -94,6 +106,30 @@ object NewFeed {
             details[e.key] = got ?: NONE
         }
         return got
+    }
+
+    private val COPY = Regex("\\s*[-–|(]?\\s*(مدبلج|مترجم|dubbed|subbed|arabic dub)\\s*\\)?", RegexOption.IGNORE_CASE)
+
+    /** A name without its copy's mark: «احتمال حب! - مدبلج» → «احتمال حب!». */
+    fun baseName(t: String) = t.replace(COPY, " ").replace(Regex("\\s+"), " ").trim().lowercase()
+
+    /**
+     * The original of a dubbed or subtitled copy on the same server (same name without the mark, same kind):
+     * its poster and its category's name. Null when this is not a copy or there is no such original.
+     */
+    private fun original(e: Entry): Pair<String?, String>? {
+        if (!COPY.containsMatchIn(e.title)) return null
+        val b = baseName(e.title)
+        val c = Repo.catalog.value
+        return if (e.kind == "movie") {
+            val cats = c.movieCats.associate { it.id to it.name }
+            c.movies.filter { "m:${it.id}" != e.key && baseName(it.name) == b }
+                .sortedByDescending { !it.poster.isNullOrBlank() }.firstOrNull()?.let { it.poster to cats[it.categoryId].orEmpty() }
+        } else {
+            val cats = c.showCats.associate { it.id to it.name }
+            c.shows.filter { it.id != e.showId && baseName(it.name) == b }
+                .sortedByDescending { !it.poster.isNullOrBlank() }.firstOrNull()?.let { it.poster to cats[it.categoryId].orEmpty() }
+        }
     }
 
     /** Server dates are seconds (a few send milliseconds); before 2000 or in the future: not trusted. */

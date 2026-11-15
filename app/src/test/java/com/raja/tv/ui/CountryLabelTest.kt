@@ -16,6 +16,16 @@ class CountryLabelTest {
         assertEquals("تركي", countryLabel("تركيا"))
     }
 
+    @Test fun categoriesNamingACountry() {
+        assertEquals("تركي", countryKnown("مسلسلات تركية"))
+        assertEquals("تركي", countryKnown("الدراما التركية"))
+        assertEquals("كوري", countryKnown("Korean Series"))
+        assertNull(countryKnown("مسلسلات مشتركة"))
+        assertNull(countryKnown("Romance"))
+        assertNull(countryKnown("Asian"))
+        assertNull(countryKnown("أنمي"))
+    }
+
     @Test fun unknownAsGivenAndNothingWhenEmpty() {
         assertEquals("Iceland", countryLabel("Iceland"))
         assertNull(countryLabel(" , "))

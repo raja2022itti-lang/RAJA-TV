@@ -346,8 +346,10 @@ private fun SmallPoster(e: NewFeed.Entry, info: MovieInfo?, t: (Float) -> Int, m
 internal fun countryLabel(raw: String): String? {
     val first = raw.split(',', '/', '،', '|').map { it.trim() }.firstOrNull { it.isNotBlank() } ?: return null
     if (Lang.en) return first
-    val k = first.lowercase()
-    val ar = mapOf(
+    return countryKnown(first) ?: first
+}
+
+private val COUNTRIES = mapOf(
         "saudi" to "سعودي", "kuwait" to "كويتي", "turk" to "تركي", "egypt" to "مصري", "emirates" to "إماراتي", "uae" to "إماراتي",
         "qatar" to "قطري", "bahrain" to "بحريني", "oman" to "عماني", "jordan" to "أردني", "syria" to "سوري", "leban" to "لبناني",
         "iraq" to "عراقي", "morocc" to "مغربي", "alger" to "جزائري", "tunis" to "تونسي", "palestin" to "فلسطيني", "yemen" to "يمني",
@@ -356,8 +358,19 @@ internal fun countryLabel(raw: String): String? {
         "india" to "هندي", "korea" to "كوري", "japan" to "ياباني", "china" to "صيني", "canada" to "كندي", "mexic" to "مكسيكي",
         "brazil" to "برازيلي", "russia" to "روسي", "iran" to "إيراني", "pakistan" to "باكستاني", "australia" to "أسترالي",
         "سعود" to "سعودي", "كويت" to "كويتي", "ترك" to "تركي", "مصر" to "مصري", "إمارات" to "إماراتي", "امارات" to "إماراتي",
+        "خليج" to "خليجي", "سوري" to "سوري", "لبنان" to "لبناني", "عراق" to "عراقي", "هند" to "هندي", "كوري" to "كوري",
+        "ياباني" to "ياباني", "صين" to "صيني", "اسبان" to "إسباني", "إسبان" to "إسباني", "مغرب" to "مغربي", "اردن" to "أردني", "أردن" to "أردني",
     )
-    return ar.entries.firstOrNull { (key, _) -> if (key in setOf("uk", "usa", "uae")) k == key else k.contains(key) }?.value ?: first
+
+/** The Arabic adjective when [raw] names a country in the list («Turkey», «مسلسلات تركية» → «تركي»), else null. */
+internal fun countryKnown(raw: String): String? {
+    val k = raw.trim().lowercase()
+    if (k.isEmpty()) return null
+    // A key counts only at the start of a word (or after «ال»): «romance» is not Oman, «مشتركة» is not Turkish.
+    return COUNTRIES.entries.firstOrNull { (key, _) ->
+        if (key in setOf("uk", "usa", "uae")) k == key || Regex("(^|[^\\p{L}])$key([^\\p{L}]|$)").containsMatchIn(k)
+        else Regex("(^|[^\\p{L}]|ال)$key").containsMatchIn(k)
+    }?.value
 }
 
 private fun ago(at: Long, now: Long): String {
