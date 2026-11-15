@@ -201,6 +201,40 @@ object Panel {
 
     private const val FIXTURES_FILE = "fixtures.json"
 
+    /**
+     * The match as ESPN has it this minute, asked from the device itself (the panel's own reading can lag or
+     * fail): its state, minute, score and goals. Null when ESPN does not answer; never throws.
+     */
+    suspend fun espnLive(f: Fixture): Fixture? = withContext(Dispatchers.IO) {
+        if (f.code.isBlank() || f.id.isBlank()) return@withContext null
+        runCatching {
+            val day = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(f.time))
+            val quick = Repo.secureHttp.newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+            val req = Request.Builder().url("https://site.api.espn.com/apis/site/v2/sports/soccer/${f.code}/scoreboard?dates=$day").build()
+            quick.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) return@use null
+                val events = JSONObject(r.body?.string().orEmpty()).optJSONArray("events") ?: return@use null
+                val ev = (0 until events.length()).map { events.getJSONObject(it) }.firstOrNull { it.optString("id") == f.id } ?: return@use null
+                val comp = ev.optJSONArray("competitions")?.optJSONObject(0) ?: return@use null
+                val st = (comp.optJSONObject("status") ?: ev.optJSONObject("status"))?.optJSONObject("type")
+                val teams = comp.optJSONArray("competitors") ?: return@use null
+                val list = (0 until teams.length()).map { teams.getJSONObject(it) }
+                val h = list.firstOrNull { it.optString("homeAway") == "home" } ?: return@use null
+                val a = list.firstOrNull { it.optString("homeAway") == "away" } ?: return@use null
+                val det = comp.optJSONArray("details")
+                val goals = (0 until (det?.length() ?: 0)).mapNotNull { det!!.optJSONObject(it) }.filter { it.optBoolean("scoringPlay") }.mapNotNull { g ->
+                    val team = g.optJSONObject("team")?.optString("id").orEmpty()
+                    val home = when (team) { h.optString("id") -> true; a.optString("id") -> false; else -> return@mapNotNull null }
+                    val clock = g.optJSONObject("clock")
+                    Goal(g.optString("id").ifBlank { team + ":" + clock?.optDouble("value") }, home, clock?.optString("displayValue").orEmpty(), (clock?.optDouble("value") ?: 0.0).toInt())
+                }
+                fun side(s: Side, o: JSONObject) = Side(s.name, s.code, s.color, o.optString("score"), s.en, s.logo)
+                f.copy(state = st?.optString("state")?.ifBlank { null } ?: f.state, detail = st?.optString("shortDetail").orEmpty(),
+                    home = side(f.home, h), away = side(f.away, a), goals = goals)
+            }
+        }.getOrNull()
+    }
+
     /** The day's matches as last loaded: shown at once while they are loaded again. */
     @Volatile var lastFixtures: List<Fixture>? = null
         private set

@@ -94,8 +94,11 @@ fun ScoreClockOverlay(channelName: String?, view: androidx.media3.ui.PlayerView?
                 runCatching { withOwnChannels(Panel.fixtures()) }.getOrNull()?.let { list = it }
                 askedAt = now
             }
-            val live = list.orEmpty().filter { f -> f.state == "in" || (f.state == "post" && now - f.time < 3 * 3600_000L) }
-            ScoreLink.live.value = live.filter { it.state == "in" }
+            // On now: as the schedule says, or by the clock (kicked off, under 2½ hours ago) when its state lags.
+            val live = list.orEmpty().filter { f ->
+                f.state == "in" || (f.state == "post" && now - f.time < 3 * 3600_000L) || (f.state == "pre" && now >= f.time && now - f.time < 150 * 60_000L)
+            }
+            ScoreLink.live.value = live.filter { it.state != "post" }
             // 0. Linked by hand to a match. 1. The schedule names this channel for the match.
             var found = ScoreLink.pinned[channelName]?.let { id -> live.firstOrNull { it.id == id } }
                 ?: live.firstOrNull { f -> f.channels.any { norm(it) == want } }
@@ -110,7 +113,7 @@ fun ScoreClockOverlay(channelName: String?, view: androidx.media3.ui.PlayerView?
                 }
             }
             // Kept while its match is on (the channel's scoreboard is not always there to be read again).
-            if (list != null) fixture = found ?: fixture?.let { f -> live.firstOrNull { it.id == f.id } }
+            if (list != null) fixture = (found ?: fixture?.let { f -> live.firstOrNull { it.id == f.id } })?.let { f -> Panel.espnLive(f) ?: f }
             // Found: checked again with the schedule each minute. Not found: the picture is looked at often at
             // first, then now and then (a match can start later on this channel).
             delay(if (fixture != null) 60_000 else if (now - opened < 120_000) 10_000 else 45_000)
@@ -213,7 +216,8 @@ private fun ScoreClock(f: Panel.Fixture, view: androidx.media3.ui.PlayerView?, m
                     Text("TV", color = Color.Black, fontSize = fs * 0.8f, fontWeight = FontWeight.Black,
                         modifier = Modifier.background(gold, RoundedCornerShape(3.dp)).padding(horizontal = 4.dp))
                     Text(f.home.code.ifBlank { f.home.name.take(3) }.uppercase(), color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
-                    Text("${score.first}-${score.second}", color = Color.Black, fontSize = fs, fontWeight = FontWeight.Black,
+                    // No live data yet (the match is on by the clock only): no score is shown rather than a wrong one.
+                    Text(if (f.state == "pre") "–" else "${score.first}-${score.second}", color = Color.Black, fontSize = fs, fontWeight = FontWeight.Black,
                         modifier = Modifier.background(gold, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp))
                     Text(f.away.code.ifBlank { f.away.name.take(3) }.uppercase(), color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
                     if (time.isNotBlank()) Text(time, color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
