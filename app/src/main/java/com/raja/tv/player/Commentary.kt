@@ -151,6 +151,7 @@ internal fun CommentaryPlayer(main: ExoPlayer, sound: Channel?, offsetMs: () -> 
         onDispose {
             main.removeListener(m)
             audio.removeListener(a)
+            cancelHold(audio)
             audio.release()
             main.volume = 1f
         }
@@ -333,14 +334,23 @@ internal fun CommentaryPreview(audio: ExoPlayer?, name: String, modifier: Modifi
     }
 }
 
+private val holdJobs = java.util.WeakHashMap<ExoPlayer, kotlinx.coroutines.Job>()
+
 /** Holds a player still for [ms] (live streams keep arriving meanwhile), so it plays that much later. */
 internal fun holdFor(scope: kotlinx.coroutines.CoroutineScope, p: ExoPlayer, ms: Long) {
     if (ms <= 0) return
-    scope.launch {
+    // A newer hold replaces the older one on the same player, so the older one cannot start it early.
+    holdJobs.remove(p)?.cancel()
+    holdJobs[p] = scope.launch {
         p.pause()
         delay(ms)
         p.play()
     }
+}
+
+/** Stops a pending hold before its player is released, so nothing plays a released player. */
+internal fun cancelHold(p: ExoPlayer) {
+    holdJobs.remove(p)?.cancel()
 }
 
 @Composable
