@@ -287,7 +287,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 // The line cannot play two channels at once: back to the picture's own sound, said plainly.
                 if (com.raja.tv.ui.MatchChannel.isIt(channels.getOrNull(index))) Repo.store.matchSound = null
                 mixCh = null
-                show(S.MixTooMany.t)
+                note = S.MixTooMany.t
+                noteTick++
             }
         )
         LaunchedEffect(mixCh?.url, pic?.url) {
