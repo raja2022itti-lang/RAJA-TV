@@ -222,6 +222,12 @@ private fun ScoreClock(f: Panel.Fixture, view: androidx.media3.ui.PlayerView?, m
                     Text(f.away.code.ifBlank { f.away.name.take(3) }.uppercase(), color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
                     if (time.isNotBlank()) Text(time, color = Color.White, fontSize = fs, fontWeight = FontWeight.Bold)
                 }
+                // Says how the score is timed: by the channel's own clock, or by the manual delay (never shown as measured).
+                Text(
+                    if (clock != null) S.SyncOn.t else S.SyncManual.f(Repo.store.clockDelay),
+                    color = Color.White, fontSize = fs * 0.7f,
+                    modifier = Modifier.padding(top = 4.dp).background(Color(0x99000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                )
                 if (now - sync.correctedAt < 6_000) {
                     Text(S.ScoreFixed.t, color = Color.White, fontSize = fs * 0.75f,
                         modifier = Modifier.padding(top = 4.dp).background(Color(0xCC000000), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))

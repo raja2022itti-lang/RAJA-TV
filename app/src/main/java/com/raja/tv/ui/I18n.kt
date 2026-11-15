@@ -209,6 +209,8 @@ enum class S(val ar: String, val en: String) {
     ScoreClockOn("ساعة نتائج RAJA TV فوق المباريات", "RAJA TV score clock over matches"),
     GoalAnimOn("أنميشن الأهداف", "Goal animation"),
     ClockDelay("تأخير البث إذا ما انقرت ساعة القناة: %s ثانية", "Stream delay when the channel clock cannot be read: %s s"),
+    SyncOn("المزامنة: بساعة القناة", "Sync: channel clock"),
+    SyncManual("المزامنة: تأخير يدوي %s ثانية", "Sync: manual delay %s s"),
     GoalWord("هدف!", "GOAL!"),
     ExternalPlayerOn("شغّل بمشغل خارجي (RAJA Player أو VLC أو MX)", "Play in an external player (RAJA Player, VLC, MX)"),
     NoExternalPlayer("ما فيه مشغل خارجي مثبت. يشتغل هنا.", "No external player installed. Playing here."),
