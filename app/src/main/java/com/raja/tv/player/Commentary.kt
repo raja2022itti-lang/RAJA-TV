@@ -117,7 +117,10 @@ object Commentary {
  * player rebuilt or reset cannot bring the original sound back over the commentary); both sides at normal speed.
  */
 @Composable
-internal fun CommentaryPlayer(main: ExoPlayer, sound: Channel?, offsetMs: () -> Long, onHold: (ExoPlayer, Long) -> Unit, onReady: (ExoPlayer) -> Unit) {
+internal fun CommentaryPlayer(
+    main: ExoPlayer, sound: Channel?, offsetMs: () -> Long, onHold: (ExoPlayer, Long) -> Unit, onReady: (ExoPlayer) -> Unit,
+    onPictureStarved: () -> Unit = {},
+) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     DisposableEffect(sound?.url, main) {
@@ -210,9 +213,17 @@ internal fun CommentaryPlayer(main: ExoPlayer, sound: Channel?, offsetMs: () -> 
         audio.addListener(listenAudio)
         main.addListener(listenMain)
         // Every 2 seconds: the original sound kept off, and the two brought back together when they drifted.
+        var starvedSince = -1L
         val watch = scope.launch {
             while (true) {
                 delay(2_000)
+                // The commentary plays but the picture gets nothing for 12 seconds: the line takes one stream at a
+                // time (the second one starves the first). The commentary is given up, so the picture comes back.
+                val now0 = SystemClock.elapsedRealtime()
+                val starving = audio.isPlaying && main.playWhenReady && main.playbackState != Player.STATE_READY
+                if (!starving) starvedSince = -1L
+                else if (starvedSince < 0) starvedSince = now0
+                else if (now0 - starvedSince > 12_000) { onPictureStarved(); break }
                 if (main.volume > 0f) main.volume = 0f
                 if (audio.volume < 1f) audio.volume = 1f
                 if (!ready) continue

@@ -248,6 +248,7 @@ enum class S(val ar: String, val en: String) {
     MenuHint("▲ ▼ تنقّل • OK تشغيل • رجوع إغلاق", "▲ ▼ move • OK fire • Back close"),
     MenuOpenHint("اضغط OK لقائمة الأحداث التجريبية • ◀ ▶ قناة أخرى", "Press OK for the test events • ◀ ▶ other channel"),
     MatchToday("مباراة اليوم", "Today's match"),
+    MixTooMany("خطّك ما يسمح بتشغيل قناتين مع بعض: رجعنا للصوت الأصلي. يحتاج خط لجهازين أو اشتراك مربوط من اللوحة.", "Your line cannot play two channels at once: back to the original sound. It needs a two-device line or a linked subscription."),
     MatchPickPicture("١. اختر القناة اللي تبي صورتها", "1. Choose the channel for the picture"),
     MatchPickPictureHint("القنوات الرياضية أولًا، ومعها اللي تعرضه الحين من دليل البرامج.", "Sports channels first, with what they show now."),
     MatchPickSound("٢. اختر قناة المعلّق", "2. Choose the commentary channel"),

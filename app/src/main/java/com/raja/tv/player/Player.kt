@@ -282,7 +282,13 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             player, mixCh,
             offsetMs = { mixOffset },
             onHold = { p, ms -> holdFor(holdScope, p, ms) },
-            onReady = { mixHold = it }
+            onReady = { mixHold = it },
+            onPictureStarved = {
+                // The line cannot play two channels at once: back to the picture's own sound, said plainly.
+                if (com.raja.tv.ui.MatchChannel.isIt(channels.getOrNull(index))) Repo.store.matchSound = null
+                mixCh = null
+                show(S.MixTooMany.t)
+            }
         )
         LaunchedEffect(mixCh?.url, pic?.url) {
             mixHold = null
