@@ -107,12 +107,20 @@ object Commentary {
 
 /**
  * Plays [sound]'s audio with [picture]'s video, kept [offsetMs] apart (positive: the commentary later).
- * A stall on either side is made up by holding the other one as long, so they stay together.
+ *
+ * Kept together the whole time: how long each side has really played (not stalled, not held) is counted, and
+ * every 2 seconds the one ahead by more than 0.4 s (beyond the offset chosen) is held back by that much. So a
+ * stall, a slow decoder or a speed change on either side is made up, and the offset never drifts.
+ * Kept alive: the commentary's own stream is opened again when it fails or ends (a cut line), and then the
+ * picture is restarted with it at the live edge so both start level again, the offset applied anew.
+ * Kept alone: while the commentary plays, the picture's own sound is held at zero (checked every 2 seconds, so a
+ * player rebuilt or reset cannot bring the original sound back over the commentary); both sides at normal speed.
  */
 @Composable
 internal fun CommentaryPlayer(main: ExoPlayer, sound: Channel?, offsetMs: () -> Long, onHold: (ExoPlayer, Long) -> Unit, onReady: (ExoPlayer) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    DisposableEffect(sound?.url) {
+    val scope = rememberCoroutineScope()
+    DisposableEffect(sound?.url, main) {
         if (sound == null) {
             main.volume = 1f
             return@DisposableEffect onDispose { }
@@ -122,35 +130,103 @@ internal fun CommentaryPlayer(main: ExoPlayer, sound: Channel?, offsetMs: () -> 
         audio.trackSelectionParameters = audio.trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
             .build()
-        audio.setMediaItem(item(sound.url))
-        audio.prepare()
-        audio.playWhenReady = true
+        fun open() {
+            audio.setMediaItem(item(sound.url))
+            audio.prepare()
+            audio.playWhenReady = true
+        }
+        open()
         main.volume = 0f
+        audio.volume = 1f
+        // Normal speed on both (a live player may speed up or slow down by itself to reach the live edge).
+        val one = androidx.media3.common.PlaybackParameters(1f)
+        main.playbackParameters = one
+        audio.playbackParameters = one
         var ready = false
-        val stall = HashMap<ExoPlayer, Long>()
-        fun follow(p: ExoPlayer, other: ExoPlayer) = object : Player.Listener {
+        var played = longArrayOf(0L, 0L) // main, audio
+        var since = longArrayOf(-1L, -1L)
+        fun tick(i: Int, p: ExoPlayer, now: Long) {
+            if (since[i] >= 0) played[i] += now - since[i]
+            since[i] = if (p.isPlaying) now else -1L
+        }
+        fun level() {
+            played = longArrayOf(0L, 0L)
+            val now = SystemClock.elapsedRealtime()
+            since = longArrayOf(if (main.isPlaying) now else -1L, if (audio.isPlaying) now else -1L)
+        }
+        var retry = 0
+        var start: () -> Unit = {}
+        var reopen: () -> Unit = {}
+        val listenAudio = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = tick(1, audio, SystemClock.elapsedRealtime())
             override fun onPlaybackStateChanged(state: Int) {
-                val now = SystemClock.elapsedRealtime()
-                if (state == Player.STATE_BUFFERING && ready && p.playWhenReady) stall[p] = now
                 if (state == Player.STATE_READY) {
-                    stall.remove(p)?.let { at -> onHold(other, now - at) }
-                    if (!ready && main.playbackState == Player.STATE_READY && audio.playbackState == Player.STATE_READY) {
-                        ready = true
-                        onReady(audio)
-                        // The saved offset for this pair of channels.
-                        val off = offsetMs()
-                        if (off > 0) onHold(audio, off) else if (off < 0) onHold(main, -off)
-                    }
+                    retry = 0
+                    if (!ready && main.playbackState == Player.STATE_READY) start()
+                }
+                // A live stream that "ends" was cut: opened again.
+                if (state == Player.STATE_ENDED) reopen()
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) = reopen()
+        }
+        val listenMain = object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = tick(0, main, SystemClock.elapsedRealtime())
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY && !ready && audio.playbackState == Player.STATE_READY) start()
+            }
+            override fun onVolumeChanged(volume: Float) {
+                if (volume > 0f) main.volume = 0f
+            }
+            // The picture's line was cut (the player opens it again at the live edge): the commentary is opened
+            // again too, so both start level and the offset is applied anew.
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                ready = false
+                scope.launch { delay(1_500); runCatching { open() } }
+            }
+        }
+        fun startImpl() {
+            ready = true
+            onReady(audio)
+            level()
+            // The saved offset for this pair of channels.
+            val off = offsetMs()
+            if (off > 0) onHold(audio, off) else if (off < 0) onHold(main, -off)
+        }
+        start = ::startImpl
+        reopen = {
+            // Tried again after 2, 4, 8… seconds (15 at most); then both restart level at the live edge.
+            val wait = minOf(15_000L, 2_000L shl minOf(retry, 3))
+            retry++
+            ready = false
+            scope.launch {
+                delay(wait)
+                runCatching {
+                    open()
+                    main.seekToDefaultPosition()
+                    main.playWhenReady = true
                 }
             }
         }
-        val a = follow(audio, main)
-        val m = follow(main, audio)
-        audio.addListener(a)
-        main.addListener(m)
+        audio.addListener(listenAudio)
+        main.addListener(listenMain)
+        // Every 2 seconds: the original sound kept off, and the two brought back together when they drifted.
+        val watch = scope.launch {
+            while (true) {
+                delay(2_000)
+                if (main.volume > 0f) main.volume = 0f
+                if (audio.volume < 1f) audio.volume = 1f
+                if (!ready) continue
+                val now = SystemClock.elapsedRealtime()
+                tick(0, main, now); tick(1, audio, now)
+                val err = (played[0] - played[1]) - offsetMs()
+                if (err > 400) { onHold(main, err); played[0] -= err }
+                else if (err < -400) { onHold(audio, -err); played[1] += err }
+            }
+        }
         onDispose {
-            main.removeListener(m)
-            audio.removeListener(a)
+            watch.cancel()
+            main.removeListener(listenMain)
+            audio.removeListener(listenAudio)
             cancelHold(audio)
             audio.release()
             main.volume = 1f
@@ -228,7 +304,7 @@ internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier,
 
 /** Matching the commentary to the picture: each press moves it half a second; kept for this pair of channels. */
 @Composable
-internal fun CommentarySync(offsetMs: Long, modifier: Modifier, onEarlier: () -> Unit, onLater: () -> Unit, onDone: () -> Unit) {
+internal fun CommentarySync(offsetMs: Long, modifier: Modifier, onEarlier: () -> Unit, onLater: () -> Unit, onReset: () -> Unit = {}, onDone: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         repeat(5) {
@@ -247,6 +323,8 @@ internal fun CommentarySync(offsetMs: Long, modifier: Modifier, onEarlier: () ->
     ) {
         Text(S.MixSync.t, style = txt(19, true, K.Accent))
         Text(S.MixSyncHint.t, style = txt(14, color = K.Text2))
+        // Channels of this kind give no clock to match the two by: said plainly; the buttons do it, kept per pair.
+        Text(S.MixAuto.t, style = txt(12, color = K.Text3))
         Text(
             when {
                 offsetMs > 0 -> S.MixLater.f(secs)
@@ -258,6 +336,7 @@ internal fun CommentarySync(offsetMs: Long, modifier: Modifier, onEarlier: () ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Btn(S.MixSoundEarlier.t, modifier = Modifier.focusRequester(focus)) { onEarlier() }
             Btn(S.MixSoundLater.t) { onLater() }
+            Btn(S.MixReset.t) { onReset() }
             Btn(S.Done.t, primary = true) { onDone() }
         }
     }

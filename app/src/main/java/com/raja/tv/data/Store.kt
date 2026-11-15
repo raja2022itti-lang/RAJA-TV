@@ -70,6 +70,22 @@ class Store(context: Context) {
         get() = secrets.get("mix_link")?.let { accountFrom(it) }
         set(a) = secrets.set("mix_link", a?.let { accountJson(it).toString() })
 
+    /** «مباراة اليوم»: the channel whose picture is shown (its id) and the one whose commentary is heard (kept
+     * sealed: its link carries the line), and whether the score clock shows over it. */
+    var matchPicture: String?
+        get() = sp.getString("match_pic", null)
+        set(v) = sp.edit().putString("match_pic", v).apply()
+
+    var matchSound: Channel?
+        get() = secrets.get("match_sound")?.let { t ->
+            runCatching { JSONObject(t).let { o -> Channel(o.getString("id"), o.getString("name"), o.optString("logo").ifBlank { null }, "", o.getString("url"), null, 0) } }.getOrNull()
+        }
+        set(c) = secrets.set("match_sound", c?.let { JSONObject().put("id", it.id).put("name", it.name).put("logo", it.logo ?: "").put("url", it.url).toString() })
+
+    var matchClock: Boolean
+        get() = sp.getBoolean("match_clock", true)
+        set(v) = sp.edit().putBoolean("match_clock", v).apply()
+
     /** Whether this customer may play two streams at once (a linked line, or a line for two devices). */
     var mixAllowed: Boolean
         get() = sp.getBoolean("mix_ok", false)
@@ -206,7 +222,7 @@ class Store(context: Context) {
         private const val MAX_ACCOUNTS = 20
 
         /** The values that carry logins: kept sealed. */
-        val SECRETS = listOf("account", "accounts", "mix_link", "resume")
+        val SECRETS = listOf("account", "accounts", "mix_link", "resume", "match_sound")
 
         /** The same user: by name for panel users (the panel picks the server), else by server and name. */
         fun sameUser(a: Account, b: Account): Boolean =

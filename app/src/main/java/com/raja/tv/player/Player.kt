@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -95,7 +96,7 @@ data class VodItem(val key: String, val title: String, val url: String, val post
 data class VodPlay(val items: List<VodItem>, val index: Int) : Play
 
 /** What is shown over the picture. CONTROLS is only a display; LIST and TRACKS take the remote. */
-private enum class Panel { NONE, CONTROLS, LIST, TRACKS, MIX, SYNC }
+private enum class Panel { NONE, CONTROLS, LIST, TRACKS, MIX, SYNC, MATCH }
 
 private val ASPECTS = listOf(
     AspectRatioFrameLayout.RESIZE_MODE_FIT to S.Fit,
@@ -255,6 +256,9 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     var mixCh by remember { mutableStateOf<Channel?>(null) }
     var mixOffset by remember { mutableLongStateOf(0L) }
     var mixHold by remember { mutableStateOf<ExoPlayer?>(null) }
+    // «مباراة اليوم»: changes when its picture or commentary is chosen again (the stream is opened anew).
+    var matchTick by remember { mutableIntStateOf(0) }
+    var matchClockOn by remember { mutableStateOf(Repo.store.matchClock) }
     val holdScope = rememberHoldScope()
     var okDown by remember { mutableStateOf(false) }
     var okSwallow by remember { mutableStateOf(false) }
@@ -268,10 +272,12 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     val rootFocus = remember { FocusRequester() }
 
     // What is on screen: a new value loads a new stream (the episode list growing around it does not).
-    val currentKey = if (live) "$index:${channels.getOrNull(index)?.id}" else items.getOrNull(index)?.key ?: ""
+    val currentKey = if (live) "$index:${channels.getOrNull(index)?.id}" +
+        (if (com.raja.tv.ui.MatchChannel.isIt(channels.getOrNull(index))) ":" + Repo.store.matchPicture + ":" + matchTick else "") else items.getOrNull(index)?.key ?: ""
     // For the connection quality in RAJA Panel.
     if (live) {
-        val pic = channels.getOrNull(index)
+        // On «مباراة اليوم» the picture is the channel chosen for it.
+        val pic = channels.getOrNull(index)?.let { if (com.raja.tv.ui.MatchChannel.isIt(it)) com.raja.tv.ui.MatchChannel.picture() else it }
         CommentaryPlayer(
             player, mixCh,
             offsetMs = { mixOffset },
@@ -376,6 +382,23 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 player.setMediaItem(item(com.raja.tv.ui.ClockTestChannel.urlOf(src)))
                 player.prepare()
                 player.playWhenReady = true
+                return@LaunchedEffect
+            }
+            // «مباراة اليوم»: the chosen channel's picture with the chosen commentary (asked for the first time).
+            if (com.raja.tv.ui.MatchChannel.isIt(ch)) {
+                adoptedUrl = null
+                val pic = com.raja.tv.ui.MatchChannel.picture()
+                if (pic == null) {
+                    player.stop()
+                    player.clearMediaItems()
+                    loading = false
+                    openPanel(Panel.MATCH)
+                    return@LaunchedEffect
+                }
+                player.setMediaItem(item(pic.url))
+                player.prepare()
+                player.playWhenReady = true
+                mixCh = com.raja.tv.ui.MatchChannel.sound()
                 return@LaunchedEffect
             }
             // The app's own schedule channel: nothing to play, its picture is drawn over the video.
@@ -688,7 +711,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     return@onPreviewKeyEvent true
                 }
                 // The lists and the settings take the remote themselves.
-                if (panel == Panel.LIST || panel == Panel.TRACKS || panel == Panel.MIX || panel == Panel.SYNC) return@onPreviewKeyEvent false
+                if (panel == Panel.LIST || panel == Panel.TRACKS || panel == Panel.MIX || panel == Panel.SYNC || panel == Panel.MATCH) return@onPreviewKeyEvent false
                 // Back on the clock test channel closes its menu first.
                 if (n.keyCode == KeyEvent.KEYCODE_BACK && live && com.raja.tv.ui.ClockTestChannel.menu &&
                     com.raja.tv.ui.ClockTestChannel.isIt(channels.getOrNull(index))) {
@@ -783,6 +806,10 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         val onAir = channels.getOrNull(index)
         if (live && onAir != null && !com.raja.tv.ui.isAppChannel(onAir)) {
             com.raja.tv.ui.ScoreClockOverlay(onAir.name, playerView.value, Modifier.fillMaxSize())
+        }
+        // «مباراة اليوم»: the clock of the match on the picture channel (when shown in its options).
+        if (live && com.raja.tv.ui.MatchChannel.isIt(onAir) && matchClockOn) {
+            com.raja.tv.ui.MatchChannel.picture()?.let { p -> key(matchTick) { com.raja.tv.ui.ScoreClockOverlay(p.name, playerView.value, Modifier.fillMaxSize()) } }
         }
 
         if (loading && status == null) {
@@ -909,19 +936,44 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     Repo.store.pictureSize = it
                     show(ASPECTS[it].second.t)
                 },
-                channelName = channels.getOrNull(index)?.name
+                channelName = channels.getOrNull(index)?.let { if (com.raja.tv.ui.MatchChannel.isIt(it)) com.raja.tv.ui.MatchChannel.picture() else it }?.name,
+                matchMode = com.raja.tv.ui.MatchChannel.isIt(channels.getOrNull(index)),
+                onMatchChange = { openPanel(Panel.MATCH) },
+                onMatchClock = {
+                    matchClockOn = !matchClockOn
+                    Repo.store.matchClock = matchClockOn
+                    closePanel()
+                }
             ) { if (panel == Panel.TRACKS) closePanel() }
         }
 
+        if (panel == Panel.MATCH) {
+            com.raja.tv.ui.MatchPicturePicker(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(480.dp)
+            ) { ch ->
+                Repo.store.matchPicture = ch.id
+                openPanel(Panel.MIX)
+            }
+        }
+
         if (panel == Panel.MIX) {
-            channels.getOrNull(index)?.let { pic ->
+            channels.getOrNull(index)?.let { if (com.raja.tv.ui.MatchChannel.isIt(it)) com.raja.tv.ui.MatchChannel.picture() else it }?.let { pic ->
                 CommentaryPicker(
-                    pic, mixCh != null,
+                    // «مباراة اليوم» may also keep the picture channel's own sound.
+                    pic, mixCh != null || com.raja.tv.ui.MatchChannel.isIt(channels.getOrNull(index)),
                     Modifier
                         .align(Alignment.CenterEnd)
                         .fillMaxHeight()
                         .width(460.dp)
                 ) { ch ->
+                    if (com.raja.tv.ui.MatchChannel.isIt(channels.getOrNull(index))) {
+                        // Kept for «مباراة اليوم» (also after the app restarts); the picture opens with it.
+                        Repo.store.matchSound = ch
+                        matchTick++
+                    }
                     mixCh = ch
                     if (ch != null) {
                         show(S.MixOn.f(ch.name))
@@ -932,7 +984,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
 
         if (panel == Panel.SYNC) {
-            val pic = channels.getOrNull(index)
+            val pic = channels.getOrNull(index)?.let { if (com.raja.tv.ui.MatchChannel.isIt(it)) com.raja.tv.ui.MatchChannel.picture() else it }
             val m = mixCh
             fun save() { if (pic != null && m != null) Repo.store.setMixOffset(Commentary.pairKey(pic, m), mixOffset) }
             CommentarySync(
@@ -944,6 +996,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     // The sound earlier = the picture held back a little.
                     mixOffset -= 500
                     holdFor(holdScope, player, 500)
+                    save()
+                },
+                onReset = {
+                    // Back to level: the watch brings the two together within 2 seconds.
+                    mixOffset = 0L
                     save()
                 },
                 onLater = {
@@ -1205,11 +1262,19 @@ private fun TracksPanel(
     modifier: Modifier,
     onAspect: (Int) -> Unit,
     channelName: String? = null,
+    matchMode: Boolean = false,
+    onMatchChange: () -> Unit = {},
+    onMatchClock: () -> Unit = {},
     onDone: () -> Unit
 ) {
     val focus = rememberListFocus()
     val opts = remember {
         val out = ArrayList<Opt>()
+        // «مباراة اليوم»: choose its picture and commentary again, and show or hide its clock.
+        if (matchMode) {
+            out += Opt(S.MatchSection.t, S.MatchChange.t, false) { onMatchChange() }
+            out += Opt(S.MatchSection.t, if (Repo.store.matchClock) S.MatchClockOn.t else S.MatchClockOff.t, Repo.store.matchClock) { onMatchClock() }
+        }
         // The score clock: the matches being played now, to link this channel to one by hand (when the guide and
         // the channel's own scoreboard could not tell which).
         if (live && channelName != null && Repo.store.scoreClock) {

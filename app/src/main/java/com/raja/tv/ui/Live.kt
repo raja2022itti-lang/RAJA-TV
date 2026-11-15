@@ -70,7 +70,7 @@ import java.util.Locale
 
 /** The channels of a category (or the favourites / all), without the hidden ones. */
 fun channelsOf(catalog: Catalog, cat: String, favorites: Set<String>): List<Channel> {
-    if (cat == HomeState.RAJA) return listOf(ScheduleChannel.channel(), NewChannel.channel()) + (if (Repo.store.clockTest) listOf(ClockTestChannel.channel()) else emptyList())
+    if (cat == HomeState.RAJA) return listOf(ScheduleChannel.channel(), MatchChannel.channel(), NewChannel.channel()) + (if (Repo.store.clockTest) listOf(ClockTestChannel.channel()) else emptyList())
     val hidden = Repo.hiddenCategoryIds(catalog.liveCats)
     val list = when (cat) {
         HomeState.FAVORITES -> catalog.channels.filter { "live:${it.id}" in favorites }
@@ -90,7 +90,8 @@ fun channelsOf(catalog: Catalog, cat: String, favorites: Set<String>): List<Chan
         else -> false
     }
     if (list.isEmpty() && cat != HomeState.FAVORITES) return list
-    return (if (schedule) listOf(ScheduleChannel.channel()) else emptyList()) +
+    // «مباراة اليوم» beside the schedule, wherever the schedule is.
+    return (if (schedule) listOf(ScheduleChannel.channel(), MatchChannel.channel()) else emptyList()) +
         (if (fresh) listOf(NewChannel.channel()) else emptyList()) + list
 }
 
