@@ -93,11 +93,12 @@ object NewFeed {
                 got = base.copy(country = base.country ?: c, poster = base.poster ?: p)
             }
         }
-        // Still missing: the panel is asked (by the exact name; nothing guessed).
-        if (asked.isSuccess && (got?.country == null || got.poster == null)) {
+        // The panel too (by the exact name; nothing guessed): the country when still missing, and a poster of
+        // its own to try when the server's pictures do not load.
+        if (asked.isSuccess) {
             Panel.work(e.title, got?.year, e.kind != "movie")?.let { (c, p) ->
                 val base = got ?: NONE
-                got = base.copy(country = base.country ?: c, poster = base.poster ?: p)
+                got = base.copy(country = base.country ?: c, alt = p)
             }
         }
         // An answer (even an empty one) is kept; a failed request is asked again next time round.

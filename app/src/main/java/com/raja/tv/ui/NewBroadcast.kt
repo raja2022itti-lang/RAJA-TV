@@ -327,7 +327,7 @@ private fun Tag(text: String, bg: Color, fg: Color, t: (Float) -> Int, d: (Float
  */
 @Composable
 private fun SmallPoster(e: NewFeed.Entry, info: MovieInfo?, t: (Float) -> Int, modifier: Modifier) {
-    val urls = remember(e.key, info) { listOfNotNull(e.poster, info?.poster, info?.backdrop).filter { it.startsWith("http") }.distinct() }
+    val urls = remember(e.key, info) { listOfNotNull(e.poster, info?.poster, info?.alt, info?.backdrop).filter { it.startsWith("http") }.distinct() }
     var n by remember(e.key, urls) { mutableStateOf(0) }
     Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF1C1A12), Color(0xFF0B0B0D)))), contentAlignment = Alignment.Center) {
         val u = urls.getOrNull(n)

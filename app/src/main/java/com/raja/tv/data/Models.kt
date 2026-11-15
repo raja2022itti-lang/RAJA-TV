@@ -111,6 +111,8 @@ data class MovieInfo(
     val poster: String? = null,
     /** The country of production as the server writes it ("Turkey", "Saudi Arabia"); null when it gives none. */
     val country: String? = null,
+    /** Another poster of the same work found by the panel (IMDb, Wikipedia), tried when the server's fail. */
+    val alt: String? = null,
 )
 
 data class Programme(val channel: String, val start: Long, val end: Long, val title: String, val desc: String?)

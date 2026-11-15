@@ -1222,13 +1222,24 @@ export class PanelApp {
     const title = str(url.searchParams.get("t"), 150), year = str(url.searchParams.get("y"), 4), kind = url.searchParams.get("k") === "series" ? "series" : "movie";
     const clean = cleanWorkTitle(title);
     if (clean.length < 2) return json({ ok: true, country: null });
-    const key = "cty:" + kind + "|" + normTitle(clean) + "|" + year;
+    const key = "cty2:" + kind + "|" + normTitle(clean) + "|" + year;
     const kept = this.meta(key);
     if (kept) { const o = JSON.parse(kept); if (Date.now() - o.at < 30 * 86400_000) return json({ ok: true, country: o.c, poster: o.p || null }); }
     if (this.limited("cty:" + ip, 300)) return fail(429, "too_many", "طلبات كثيرة.");
     this.failed("cty:" + ip);
     // With it, a poster from IMDb or Apple's catalogue for a work whose server picture is missing or broken.
-    const [c, p] = await Promise.all([this.countryOf(clean, year, kind).catch(() => undefined), this.findPoster(clean, kind, year).catch(() => "")]);
+    let [c, p] = await Promise.all([this.countryOf(clean, year, kind).catch(() => undefined), this.findPoster(clean, kind, year).catch(() => "")]);
+    // An Arabic name Wikidata does not settle: Arabic Wikipedia's article of exactly this name says it
+    // («مسلسل تلفزيوني مصري»), and has its poster.
+    if ((!c || !p) && /[\u0600-\u06FF]/.test(clean)) {
+      const w = (await this.arWiki(clean).catch(() => [])).filter((x) => x.kind === kind && normTitle(x.title) === normTitle(clean) &&
+        (!/^\d{4}$/.test(year) || !x.year || Math.abs(+x.year - +year) <= 1));
+      const ADJ = ["مصري", "سعودي", "كويتي", "سوري", "لبناني", "أردني", "إماراتي", "عراقي", "خليجي", "قطري", "بحريني", "عماني", "مغربي",
+        "جزائري", "تونسي", "فلسطيني", "يمني", "تركي", "كوري", "هندي", "إيراني", "باكستاني", "أمريكي", "بريطاني", "ياباني", "صيني"];
+      const found = [...new Set(w.map((x) => ADJ.find((a) => new RegExp("(^|\\s)" + a + "(ة|ي)?(\\s|$|،|\\.)").test(x.about))).filter(Boolean))];
+      if (!c && found.length === 1) c = found[0];
+      if (!p && w.length === 1 && w[0].poster) p = w[0].poster;
+    }
     if (c !== undefined) this.setMeta(key, JSON.stringify({ at: Date.now(), c, p: p || "" }));
     return json({ ok: true, country: c || null, poster: p || null });
   }
@@ -1283,7 +1294,7 @@ export class PanelApp {
         if (!kind || !poster) return null;
         const year = (about.match(/\b(19[5-9]\d|20\d\d)\b/) || [])[1] || "";
         const name = String(p.title || "").replace(/\s*\((?:مسلسل|فيلم)[^)]*\)\s*$/, "");
-        return { id: "arwiki:" + p.pageid, title: name, year, kind, poster };
+        return { id: "arwiki:" + p.pageid, title: name, year, kind, poster, about: String(p.description || "") };
       }).filter(Boolean);
     } catch {
       return [];
