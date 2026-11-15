@@ -839,14 +839,18 @@ export class PanelApp {
   async withLive(f) {
     if (!f) return f;
     const now = Date.now();
-    const codes = [...new Set((f.m || []).filter((x) => x.ko > now - 8 * 3600_000 && x.ko < now + 20 * 3600_000).map((x) => x.l))].slice(0, 40);
+    // The competitions with a match on now or about to start first (a busy day has many), then the rest.
+    const near = (f.m || []).filter((x) => x.ko > now - 8 * 3600_000 && x.ko < now + 20 * 3600_000)
+      .sort((p, q) => Math.abs(p.ko + 3600_000 - now) - Math.abs(q.ko + 3600_000 - now));
+    const codes = [...new Set(near.map((x) => x.l))].slice(0, 60);
     this.live = this.live || {};
     const day = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
     const range = day(now - 86400_000) + "-" + day(now + 86400_000);
     await Promise.all(codes.map(async (code) => {
       const kept = this.live[code];
       if (kept && now - kept.at < 90_000) return;
-      const o = await this.getJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(code)}/scoreboard?dates=${range}`).catch(() => null);
+      // A scoreboard of three days is big: 12 seconds (the usual 4 is too short for it, so live matches stayed «pre»).
+      const o = await this.getJsonSlow(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(code)}/scoreboard?dates=${range}`).catch(() => null);
       if (!o) { this.live[code] = { at: now, ev: kept ? kept.ev : {} }; return; }
       const ev = {};
       for (const e of o.events || []) {
@@ -1182,6 +1186,17 @@ export class PanelApp {
   /** A poster for a title: from IMDb first, else Apple's film and TV catalogue (neither needs a key); "" if none. */
   async findPoster(title, kind, year) {
     return (await this.imdbPoster(title, kind, year)) || (await this.applePoster(title, kind, year));
+  }
+
+  async getJsonSlow(url, ms = 12_000) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await this.http(url, { signal: ctl.signal, headers: { "user-agent": "Mozilla/5.0 RAJA Panel" } });
+      return r.ok ? await r.json() : null;
+    } finally {
+      clearTimeout(t);
+    }
   }
 
   async getJson(url) {
