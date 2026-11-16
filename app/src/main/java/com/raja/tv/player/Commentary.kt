@@ -57,9 +57,21 @@ import kotlinx.coroutines.withContext
 object Commentary {
     @Volatile private var cached: Pair<String, List<Channel>>? = null
 
-    /** Where commentary can come from: the linked line's channels, else this subscription's. */
+    /**
+     * The second line commentary comes from: the one linked in the panel, else another subscription saved on
+     * this device (the customer's own second line, found by itself). Null: this subscription only.
+     */
+    fun line(): com.raja.tv.data.Account? {
+        Repo.store.mixLink?.let { return it }
+        val me = Repo.store.account ?: return null
+        return Repo.store.accounts.firstOrNull { a ->
+            a.isXtream && a.server.isNotBlank() && a.pass.isNotBlank() && !(a.server == me.server && a.user == me.user)
+        }
+    }
+
+    /** Where commentary can come from: the second line's channels, else this subscription's. */
     suspend fun channels(): List<Channel> = withContext(Dispatchers.IO) {
-        val link = Repo.store.mixLink ?: return@withContext Repo.catalog.value.channels
+        val link = line() ?: return@withContext Repo.catalog.value.channels
         val key = link.server + "|" + link.user
         cached?.takeIf { it.first == key }?.second?.let { return@withContext it }
         val list = Xtream(Repo.http, link).channels()
@@ -71,7 +83,7 @@ object Commentary {
 
     /** The categories of the channels commentary comes from (the linked line's, else this subscription's). */
     suspend fun categories(): List<com.raja.tv.data.Category> = withContext(Dispatchers.IO) {
-        val link = Repo.store.mixLink ?: return@withContext Repo.catalog.value.liveCats.let { all ->
+        val link = line() ?: return@withContext Repo.catalog.value.liveCats.let { all ->
             val hidden = Repo.hiddenCategoryIds(all)
             all.filter { it.id !in hidden }
         }
@@ -270,7 +282,7 @@ internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier,
     val picks by produceState<List<Commentary.Pick>?>(null, current.url, cat) {
         // Asked from the panel now, so a line linked a moment ago works without restarting the app.
         Repo.store.account?.takeIf { it.panel }?.let { a -> runCatching { com.raja.tv.data.Panel.login(a.user, a.pass) } }
-        if (!Repo.store.mixAllowed) {
+        if (!Repo.store.mixAllowed && Commentary.line() == null) {
             allowed = false
             value = emptyList()
             return@produceState
@@ -291,7 +303,7 @@ internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier,
     val list = picks
     Column(modifier.background(Color(0xF00A0D1F)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(S.MixPick.t, style = txt(17, true, K.Accent))
-        Text(if (Repo.store.mixLink != null) S.MixFromLink.t else S.MixFromSame.t, style = txt(13, color = K.Text2))
+        Text(if (Commentary.line() != null) S.MixFromLink.t else S.MixFromSame.t, style = txt(13, color = K.Text2))
         if (allowed && cats.isNotEmpty()) com.raja.tv.ui.CategoryChips(S.MixSuggested.t, cats, cat) { cat = it }
         when {
             list == null -> Text(S.Loading.t, style = txt(15, color = K.Text2))

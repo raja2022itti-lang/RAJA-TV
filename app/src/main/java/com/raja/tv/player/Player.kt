@@ -930,7 +930,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     }
                 },
                 // Shown to every panel customer: whether it is allowed is asked from the panel when opened.
-                mix = if (live && Repo.store.account?.panel == true) (mixCh != null) else null,
+                mix = if (live && (Repo.store.account?.panel == true || Commentary.line() != null)) (mixCh != null) else null,
                 onMix = { openPanel(Panel.MIX) },
                 onSync = { openPanel(Panel.SYNC) },
                 onMixOff = { mixCh = null },
