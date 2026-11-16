@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -56,16 +57,46 @@ object MatchChannel {
     }
 }
 
+/** Categories to narrow a channel list, in a row the remote moves along: [null] is the first (suggested) choice. */
+@Composable
+fun CategoryChips(first: String, cats: List<com.raja.tv.data.Category>, selected: String?, onSelect: (String?) -> Unit) {
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+        item {
+            Text(first, style = txt(13, true, if (selected == null) K.OnAccent else K.Text),
+                modifier = Modifier.tvClick(RoundedCornerShape(16.dp), lift = false) { onSelect(null) }
+                    .background(if (selected == null) K.Accent else K.Surface2).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+        items(cats.size) { i ->
+            val c = cats[i]
+            Text(c.name, style = txt(13, true, if (selected == c.id) K.OnAccent else K.Text), maxLines = 1,
+                modifier = Modifier.tvClick(RoundedCornerShape(16.dp), lift = false) { onSelect(c.id) }
+                    .background(if (selected == c.id) K.Accent else K.Surface2).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+    }
+}
+
 /** The first step: the channel whose picture is shown. */
 @Composable
 fun MatchPicturePicker(modifier: Modifier, onPick: (Channel) -> Unit) {
-    val list by produceState<List<Channel>?>(null) { value = runCatching { MatchChannel.pictureChoices() }.getOrDefault(emptyList()) }
+    // A category chosen above the list (null: the sports channels, suggested).
+    var cat by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val cats = androidx.compose.runtime.remember {
+        val hidden = Repo.hiddenCategoryIds(Repo.catalog.value.liveCats)
+        Repo.catalog.value.liveCats.filter { it.id !in hidden }
+    }
+    val list by produceState<List<Channel>?>(null, cat) {
+        value = runCatching {
+            val c = cat
+            if (c == null) MatchChannel.pictureChoices() else Repo.catalog.value.channels.filter { it.categoryId == c }
+        }.getOrDefault(emptyList())
+    }
     val focus = remember { FocusRequester() }
     LaunchedEffect(list) { repeat(5) { delay(120); runCatching { focus.requestFocus() } } }
     Column(modifier.background(Color(0xF0070708)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(S.MatchToday.t, style = txt(22, true, K.Accent))
         Text(S.MatchPickPicture.t, style = txt(17, true))
         Text(S.MatchPickPictureHint.t, style = txt(13, color = K.Text2))
+        CategoryChips(S.MatchSports.t, cats, cat) { cat = it }
         val l = list
         when {
             l == null -> Text(S.Loading.t, style = txt(15, color = K.Text2))

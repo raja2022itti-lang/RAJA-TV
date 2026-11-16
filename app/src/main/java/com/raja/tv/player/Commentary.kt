@@ -67,6 +67,21 @@ object Commentary {
         list
     }
 
+    @Volatile private var cachedCats: Pair<String, List<com.raja.tv.data.Category>>? = null
+
+    /** The categories of the channels commentary comes from (the linked line's, else this subscription's). */
+    suspend fun categories(): List<com.raja.tv.data.Category> = withContext(Dispatchers.IO) {
+        val link = Repo.store.mixLink ?: return@withContext Repo.catalog.value.liveCats.let { all ->
+            val hidden = Repo.hiddenCategoryIds(all)
+            all.filter { it.id !in hidden }
+        }
+        val key = link.server + "|" + link.user
+        cachedCats?.takeIf { it.first == key }?.second?.let { return@withContext it }
+        val list = runCatching { Xtream(Repo.http, link).liveCategories() }.getOrDefault(emptyList())
+        cachedCats = key to list
+        list
+    }
+
     /** What a channel shows now, from the guide. */
     fun now(ch: Channel): String? {
         val t = System.currentTimeMillis()
@@ -249,7 +264,10 @@ internal fun CommentaryPlayer(
 @Composable
 internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier, onPick: (Channel?) -> Unit) {
     var allowed by remember { mutableStateOf(true) }
-    val picks by produceState<List<Commentary.Pick>?>(null, current.url) {
+    // A category chosen above the list (null: the suggested ones, the same match first).
+    var cat by remember { mutableStateOf<String?>(null) }
+    val cats by produceState<List<com.raja.tv.data.Category>>(emptyList()) { value = runCatching { Commentary.categories() }.getOrDefault(emptyList()) }
+    val picks by produceState<List<Commentary.Pick>?>(null, current.url, cat) {
         // Asked from the panel now, so a line linked a moment ago works without restarting the app.
         Repo.store.account?.takeIf { it.panel }?.let { a -> runCatching { com.raja.tv.data.Panel.login(a.user, a.pass) } }
         if (!Repo.store.mixAllowed) {
@@ -258,7 +276,7 @@ internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier,
             return@produceState
         }
         value = try {
-            Commentary.ranked(current, Commentary.channels())
+            Commentary.ranked(current, Commentary.channels().let { all -> cat?.let { c -> all.filter { it.categoryId == c } } ?: all })
         } catch (e: Exception) {
             emptyList()
         }
@@ -274,6 +292,7 @@ internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier,
     Column(modifier.background(Color(0xF00A0D1F)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(S.MixPick.t, style = txt(17, true, K.Accent))
         Text(if (Repo.store.mixLink != null) S.MixFromLink.t else S.MixFromSame.t, style = txt(13, color = K.Text2))
+        if (allowed && cats.isNotEmpty()) com.raja.tv.ui.CategoryChips(S.MixSuggested.t, cats, cat) { cat = it }
         when {
             list == null -> Text(S.Loading.t, style = txt(15, color = K.Text2))
             !allowed -> Text(S.MixNotAllowed.t, style = txt(15, color = K.Text2))
