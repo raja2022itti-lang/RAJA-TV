@@ -336,17 +336,21 @@ export class PanelApp {
 
   /** The newest release: its tag and what it fixes ({ ar: [...], en: [...] }), from GitHub. */
   async latestRelease() {
-    try {
+    // Asked at most every 2 minutes, and the last good answer kept: GitHub's API refuses Cloudflare's shared
+    // addresses now and then (its hourly limit), and the app then saw no update at all.
+    const kept = JSON.parse(this.meta("release") || "null");
+    if (kept && Date.now() - kept.at < 120_000) return kept;
+    const get = async (url, init) => {
       const ctl = new AbortController();
-      const t = setTimeout(() => ctl.abort(), 3000);
-      const r = await fetch("https://api.github.com/repos/raja2022itti-lang/-Download/releases/latest", {
-        signal: ctl.signal,
-        headers: { "user-agent": "RAJA-TV-site", accept: "application/vnd.github+json" },
-        cf: { cacheTtl: 60, cacheEverything: true },
-      });
-      clearTimeout(t);
-      const rel = await r.json();
-      let notes = { ar: [], en: [] };
+      const t = setTimeout(() => ctl.abort(), 4000);
+      try { return await fetch(url, { ...init, signal: ctl.signal }); } finally { clearTimeout(t); }
+    };
+    let tag = "", notes = null;
+    try {
+      const r = await get("https://api.github.com/repos/raja2022itti-lang/-Download/releases/latest",
+        { headers: { "user-agent": "RAJA-TV-site", accept: "application/vnd.github+json" } });
+      const rel = r.ok ? await r.json() : {};
+      tag = /^v[\d.]+$/.test(rel.tag_name || "") ? rel.tag_name : "";
       const m = String(rel.body || "").match(/<!--notes:([\s\S]*?)-->/);
       if (m) {
         try {
@@ -354,10 +358,19 @@ export class PanelApp {
           notes = { ar: Array.isArray(n.ar) ? n.ar.map(String) : [], en: Array.isArray(n.en) ? n.en.map(String) : [] };
         } catch {}
       }
-      return { tag: rel.tag_name || "", notes };
-    } catch {
-      return { tag: "", notes: { ar: [], en: [] } };
+    } catch {}
+    // The API did not answer: the website's own "latest" link says the version (no limit there).
+    if (!tag) {
+      try {
+        const r = await get("https://github.com/raja2022itti-lang/-Download/releases/latest", { redirect: "manual", headers: { "user-agent": "RAJA-TV-site" } });
+        const m = String(r.headers.get("location") || "").match(/\/releases\/tag\/(v[\d.]+)$/);
+        if (m) tag = m[1];
+      } catch {}
     }
+    if (!tag) return kept || { tag: "", notes: { ar: [], en: [] } };
+    const out = { at: Date.now(), tag, notes: notes || (kept && kept.tag === tag ? kept.notes : { ar: [], en: [] }) };
+    this.setMeta("release", JSON.stringify(out));
+    return out;
   }
 
   /** For the app's own update button: the newest version's number and where to get it. */
