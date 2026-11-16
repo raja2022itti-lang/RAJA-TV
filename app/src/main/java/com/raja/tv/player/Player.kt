@@ -1001,8 +1001,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     .padding(bottom = 40.dp),
                 onEarlier = {
                     // The sound earlier = the picture held back a little.
+                    // Only the target moves: the watch in the commentary player holds the right side by itself.
                     mixOffset -= 500
-                    holdFor(holdScope, player, 500)
                     save()
                 },
                 onReset = {
@@ -1012,8 +1012,6 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 },
                 onLater = {
                     mixOffset += 500
-                    // The commentary's own player is held: it plays half a second later.
-                    mixHold?.let { holdFor(holdScope, it, 500) }
                     save()
                 },
                 onDone = { closePanel() }

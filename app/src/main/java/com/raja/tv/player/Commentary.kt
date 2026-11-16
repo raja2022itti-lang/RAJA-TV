@@ -241,9 +241,10 @@ internal fun CommentaryPlayer(
         main.addListener(listenMain)
         // Every 2 seconds: the original sound kept off, and the two brought back together when they drifted.
         var starvedSince = -1L
+        var holdUntil = 0L
         val watch = scope.launch {
             while (true) {
-                delay(2_000)
+                delay(1_000)
                 // The commentary plays but the picture gets nothing for 12 seconds: the line takes one stream at a
                 // time (the second one starves the first). The commentary is given up, so the picture comes back.
                 val now0 = SystemClock.elapsedRealtime()
@@ -256,9 +257,12 @@ internal fun CommentaryPlayer(
                 if (!ready) continue
                 val now = SystemClock.elapsedRealtime()
                 tick(0, main, now); tick(1, audio, now)
+                // While a hold is still running nothing new is asked (the held side is catching up by itself; a second
+                // correction on top of it made the two swing back and forth, the sound never settling).
+                if (now < holdUntil) continue
                 val err = (played[0] - played[1]) - offsetMs()
-                if (err > 400) { onHold(main, err); played[0] -= err }
-                else if (err < -400) { onHold(audio, -err); played[1] += err }
+                if (err > 300) { onHold(main, err); holdUntil = now + err + 1_500 }
+                else if (err < -300) { onHold(audio, -err); holdUntil = now - err + 1_500 }
             }
         }
         onDispose {
