@@ -2,6 +2,7 @@
 import json
 import socket
 import ssl
+import trusted_roots
 from dataclasses import dataclass
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, quote, urlparse
@@ -30,11 +31,18 @@ def safe_server(value):
     return f'{parsed.scheme}://{parsed.netloc}{parsed.path}'.rstrip('/')
 
 
+def secure_context():
+    """Keep OS trust and add Mozilla roots; certificate and hostname checks stay enabled."""
+    context = ssl.create_default_context()
+    context.load_verify_locations(cadata=trusted_roots.CA_CERTIFICATES)
+    return context
+
+
 def request_json(url, data=None, timeout=25, service='الخدمة'):
     payload = None if data is None else json.dumps(data).encode('utf-8')
     request = Request(url, data=payload, headers={'User-Agent': PLAYER_USER_AGENT, 'Accept': 'application/json', **({'Content-Type': 'application/json'} if data is not None else {})})
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with urlopen(request, timeout=timeout, context=secure_context()) as response:
             return response.status, json.loads(response.read().decode('utf-8-sig'))
     except HTTPError as exc:
         try:

@@ -61,4 +61,25 @@ class ApiTests(unittest.TestCase):
             api.subscription(api.Account('https://example.com', 'u', 'p'))
         self.assertEqual(open_mock.call_args.args[0].get_header('User-agent'), 'RAJA TV/1.0 (Linux; Android)')
 
+    def test_https_trust_store_works_if_system_store_is_empty(self):
+        import ssl
+        empty_context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        before = empty_context.cert_store_stats()['x509_ca']
+        with patch.object(api.ssl, 'create_default_context', return_value=empty_context):
+            ctx = api.secure_context()
+        self.assertGreater(ctx.cert_store_stats()['x509_ca'], before)
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+
+    def test_https_request_uses_verified_context(self):
+        import ssl
+        from unittest.mock import MagicMock
+        response = MagicMock(); response.status = 200; response.read.return_value = b'{}'
+        response.__enter__.return_value = response
+        with patch.object(api, 'urlopen', return_value=response) as request:
+            api.request_json('https://example.com')
+        ctx = request.call_args.kwargs['context']
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+
 if __name__ == '__main__': unittest.main()
