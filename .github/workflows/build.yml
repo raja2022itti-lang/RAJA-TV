@@ -18,6 +18,7 @@ on:
       - ".github/workflows/panel.yml"
       - ".github/workflows/mudarraj.yml"
       - ".github/workflows/rollback.yml"
+      - ".github/workflows/build-v2.yml"
   workflow_dispatch:
 
 permissions:

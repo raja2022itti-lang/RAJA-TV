@@ -131,129 +131,166 @@ fun HomeScreen(state: HomeState) {
         }
     }
 
-    Box(
+    // 2.0 layout: a side rail of icons (logo on top) and, beside it, a gold hero and the rows.
+    Row(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.09f), Color.Transparent), radius = 1100f))
+            .background(K.Bg)
     ) {
         Column(
             Modifier
-                .fillMaxSize()
-                .padding(horizontal = 28.dp, vertical = 18.dp)
+                .width(108.dp)
+                .fillMaxHeight()
+                .background(Color(0xFF0E0E10))
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
+            BrandMark(Modifier.width(64.dp))
+            Spacer(Modifier.height(8.dp))
+            buttons.forEachIndexed { i, b ->
+                RailButton(
+                    b.icon,
+                    if (refreshing && b.busyLabel != null) b.busyLabel.t else b.label.t,
+                    focus[i],
+                    onFocused = { state.homeButton = i },
+                    onClick = b.onClick
+                )
+            }
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.07f), Color.Transparent), radius = 1100f))
+        ) {
+            Column(
                 Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 28.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val (movies, moviesDated) = movieRow
-                    TitleRow(
-                        if (moviesDated) S.LatestMovies.t else S.MoviesFromList.t,
-                        if (moviesDated) null else S.SourceOrder.t,
-                        if (catalog.movies.isEmpty()) S.NoMovies.t else null
-                    ) {
-                        items(movies, key = { it.id }) { m ->
-                            TitleCard(m.name, m.poster, 92.dp) { nav.go(Screen.MovieDetail(m)) }
-                        }
-                    }
-                    val (shows, showsDated) = showRow
-                    TitleRow(
-                        if (showsDated) S.LatestSeries.t else S.SeriesFromList.t,
-                        if (showsDated) S.ByUpdateDate.t else S.SourceOrder.t,
-                        if (catalog.shows.isEmpty()) S.NoSeries.t else null
-                    ) {
-                        items(shows, key = { it.id }) { s ->
-                            TitleCard(s.name, s.poster, 92.dp) { nav.go(Screen.ShowDetail(s)) }
-                        }
-                    }
-                }
-                AccentDivider(Modifier.padding(horizontal = 18.dp))
-                Box(
-                    Modifier
-                        .width(240.dp)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BrandLogo(Modifier.width(220.dp))
-                }
-            }
-            val line = note ?: if (catalog.channels.isEmpty() && catalog.movies.isEmpty() && catalog.shows.isEmpty()) S.NoContent.t else null
-            if (line != null) {
-                Text(
-                    line,
-                    style = txt(14, color = K.Text2),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                )
-            }
-            RequestReadyStrip { r ->
-                if (r.status == "available") {
-                    state.query = r.found.ifBlank { r.title }
-                    refresh()
-                    nav.go(Screen.Search)
-                } else nav.go(Screen.Request(r.kind, r.title))
-            }
-            update?.let { v ->
-                // A newer version: one press downloads and installs it (no Downloader, no code).
-                Text(
-                    downloading?.let { S.UpdateDownloading.f(it) } ?: S.UpdateAvailable.f(v.name),
-                    style = txt(17, true, K.OnAccent),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp)
-                        .tvClick(RoundedCornerShape(14.dp), lift = false) {
-                            if (downloading == null) scope.launch {
-                                note = try {
-                                    if (Updater.install(context, v) == Updater.Result.NEEDS_PERMISSION) S.UpdateAllow.t else null
-                                } catch (e: Exception) {
-                                    S.UpdateFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
-                                }
-                            }
-                        }
-                        .background(K.Accent)
-                        .padding(vertical = 10.dp)
-                )
-                val notes = notesOf(v)
-                if (notes.isNotEmpty()) {
-                    // What the update fixes, so the customer knows why to press it.
+                val line = note ?: if (catalog.channels.isEmpty() && catalog.movies.isEmpty() && catalog.shows.isEmpty()) S.NoContent.t else null
+                if (line != null) {
                     Text(
-                        S.WhatsNew.t + "  " + notes.take(3).joinToString("  ·  "),
-                        style = txt(13, color = K.Text2),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        line,
+                        style = txt(14, color = K.Text2),
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 4.dp)
+                            .padding(top = 8.dp)
                     )
                 }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
-            ) {
-                buttons.forEachIndexed { i, b ->
-                    BarButton(
-                        b.icon,
-                        if (refreshing && b.busyLabel != null) b.busyLabel.t else b.label.t,
-                        focus[i],
-                        onFocused = { state.homeButton = i },
-                        onClick = b.onClick
+                RequestReadyStrip { r ->
+                    if (r.status == "available") {
+                        state.query = r.found.ifBlank { r.title }
+                        refresh()
+                        nav.go(Screen.Search)
+                    } else nav.go(Screen.Request(r.kind, r.title))
+                }
+                update?.let { v ->
+                    // A newer version: one press downloads and installs it (no Downloader, no code).
+                    Text(
+                        downloading?.let { S.UpdateDownloading.f(it) } ?: S.UpdateAvailable.f(v.name),
+                        style = txt(17, true, K.OnAccent),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp)
+                            .tvClick(RoundedCornerShape(14.dp), lift = false) {
+                                if (downloading == null) scope.launch {
+                                    note = try {
+                                        if (Updater.install(context, v) == Updater.Result.NEEDS_PERMISSION) S.UpdateAllow.t else null
+                                    } catch (e: Exception) {
+                                        S.UpdateFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
+                                    }
+                                }
+                            }
+                            .background(K.Accent)
+                            .padding(vertical = 10.dp)
                     )
+                    val notes = notesOf(v)
+                    if (notes.isNotEmpty()) {
+                        // What the update fixes, so the customer knows why to press it.
+                        Text(
+                            S.WhatsNew.t + "  " + notes.take(3).joinToString("  ·  "),
+                            style = txt(13, color = K.Text2),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp)
+                        )
+                    }
+                }
+                Hero { nav.go(Screen.Channels) }
+                val (movies, moviesDated) = movieRow
+                TitleRow(
+                    if (moviesDated) S.LatestMovies.t else S.MoviesFromList.t,
+                    if (moviesDated) null else S.SourceOrder.t,
+                    if (catalog.movies.isEmpty()) S.NoMovies.t else null
+                ) {
+                    items(movies, key = { it.id }) { m ->
+                        TitleCard(m.name, m.poster, 92.dp) { nav.go(Screen.MovieDetail(m)) }
+                    }
+                }
+                val (shows, showsDated) = showRow
+                TitleRow(
+                    if (showsDated) S.LatestSeries.t else S.SeriesFromList.t,
+                    if (showsDated) S.ByUpdateDate.t else S.SourceOrder.t,
+                    if (catalog.shows.isEmpty()) S.NoSeries.t else null
+                ) {
+                    items(shows, key = { it.id }) { s ->
+                        TitleCard(s.name, s.poster, 92.dp) { nav.go(Screen.ShowDetail(s)) }
+                    }
                 }
             }
         }
+    }
+}
+
+/** The gold welcome strip at the top of the home screen; its button opens the live channels. */
+@Composable
+private fun Hero(onWatch: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(112.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.horizontalGradient(listOf(K.Surface2, K.Surface, K.Bg)))
+            .padding(horizontal = 28.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "RAJA TV",
+            style = txt(40, true).copy(brush = Brush.verticalGradient(listOf(Color(0xFFFFE9A0), K.Accent, Color(0xFFB8860B)))),
+            modifier = Modifier.weight(1f)
+        )
+        Btn("▶  " + S.Channels.t, primary = true, onClick = onWatch)
+    }
+}
+
+/** One icon of the side rail: the gold square shows the selected one. */
+@Composable
+private fun RailButton(icon: Int, label: String, focus: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier
+            .width(88.dp)
+            .focusRequester(focus)
+            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
+            .tvClick(shape, onClick = onClick)
+            .background(if (focused) K.Accent else Color.Transparent)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        AppIcon(icon, if (focused) K.OnAccent else K.Text2, 28.dp)
+        Spacer(Modifier.height(2.dp))
+        Text(label, style = txt(12, true, if (focused) K.OnAccent else K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -317,27 +354,6 @@ fun TitleCard(title: String, image: String?, width: Dp, modifier: Modifier = Mod
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-}
-
-@Composable
-private fun BarButton(icon: Int, label: String, focus: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        Modifier
-            .width(150.dp)
-            .height(78.dp)
-            .focusRequester(focus)
-            .onFocusChanged { if (it.isFocused) onFocused() }
-            .tvClick(shape, onClick = onClick)
-            .background(Color(0xFF111112))
-            .border(1.5.dp, K.Accent.copy(alpha = 0.5f), shape),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        AppIcon(icon, K.Accent, 30.dp)
-        Spacer(Modifier.height(4.dp))
-        Text(label, style = txt(16, true), maxLines = 1)
     }
 }
 
