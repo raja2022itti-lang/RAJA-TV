@@ -305,7 +305,7 @@ internal fun CommentaryPicker(current: Channel, on: Boolean, modifier: Modifier,
         }
     }
     val list = picks
-    Column(modifier.background(Color(0xF00A0D1F)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.background(K.Overlay).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(S.MixPick.t, style = txt(17, true, K.Accent))
         Text(if (Commentary.line() != null) S.MixFromLink.t else S.MixFromSame.t, style = txt(13, color = K.Text2))
         if (allowed && cats.isNotEmpty()) com.raja.tv.ui.CategoryChips(S.MixSuggested.t, cats, cat) { cat = it }
@@ -362,7 +362,7 @@ internal fun CommentarySync(offsetMs: Long, modifier: Modifier, onEarlier: () ->
     Column(
         modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF00A0D1F))
+            .background(K.Overlay)
             .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -399,7 +399,7 @@ internal fun CommentaryPreview(audio: ExoPlayer?, name: String, modifier: Modifi
     Column(
         modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xF00A0D1F))
+            .background(K.Overlay)
             .border(2.dp, K.Accent, RoundedCornerShape(14.dp))
             .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)

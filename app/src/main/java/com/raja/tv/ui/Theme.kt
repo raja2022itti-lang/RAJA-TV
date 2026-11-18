@@ -1,5 +1,7 @@
 package com.raja.tv.ui
 
+import androidx.compose.ui.draw.shadow
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -52,18 +54,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-/** RAJA TV's colours: black with a yellow accent. */
+/** RAJA TV's colours: charcoal with a warm gold accent. */
 object K {
-    val Bg = Color(0xFF070708)
-    val Surface = Color(0xFF171719)
-    val Surface2 = Color(0xFF292725)
-    val Accent = Color(0xFFFFD000)
-    val OnAccent = Color(0xFF171300)
-    val Text = Color(0xFFF2F4FA)
-    val Text2 = Color(0xFFCBCBCB)
-    val Text3 = Color(0xFF999999)
+    // RAJA TV identity: charcoal grey (not pure black), warm gold for the main buttons and the selection,
+    // soft white for text. Every screen takes its colours from here.
+    val Bg = Color(0xFF26272B)
+    val Surface = Color(0xFF303135)
+    val Surface2 = Color(0xFF3B3D42)
+    val Accent = Color(0xFFF6C344)
+    val OnAccent = Color(0xFF1F1A0C)
+    val Text = Color(0xFFF3F3F4)
+    val Text2 = Color(0xFFCDCED2)
+    val Text3 = Color(0xFFA3A5AB)
     val Live = Color(0xFFFF5470)
     val Gold = Color(0xFFFFC94A)
+    /** Panels laid over the video (player menus, channel list): charcoal, slightly see-through. */
+    val Overlay = Color(0xF0232428)
+    val OverlaySoft = Color(0xE6232428)
 }
 
 fun txt(size: Int, bold: Boolean = false, color: Color = K.Text) = TextStyle(
@@ -90,6 +97,10 @@ fun Modifier.tvClick(shape: Shape, lift: Boolean = true, onClick: () -> Unit): M
         label = "focusScale"
     )
     return this
+        .then(
+            if (focused) Modifier.shadow(14.dp, shape, clip = false, ambientColor = K.Accent, spotColor = K.Accent)
+            else Modifier
+        )
         .graphicsLayer {
             val s = scale
             scaleX = s

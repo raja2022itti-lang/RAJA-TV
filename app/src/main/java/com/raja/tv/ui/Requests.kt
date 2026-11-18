@@ -193,7 +193,7 @@ fun RequestScreen(kind: String, title: String) {
                                 Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Color(0xFF111112))
+                                    .background(K.Surface)
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {

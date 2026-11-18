@@ -864,7 +864,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                         .align(Alignment.TopEnd)
                         .padding(32.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xE60A0D1F))
+                        .background(K.OverlaySoft)
                         .padding(horizontal = 26.dp, vertical = 8.dp)
                 )
             }
@@ -1040,7 +1040,7 @@ private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifie
             .fillMaxWidth()
             .padding(28.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xE60A0D1F))
+            .background(K.OverlaySoft)
             .padding(20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1144,7 +1144,7 @@ private fun NextUp(title: String, seconds: Int, modifier: Modifier) {
             .padding(36.dp)
             .width(420.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF00A0D1F))
+            .background(K.Overlay)
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1173,7 +1173,7 @@ private fun ChannelList(channels: List<Channel>, current: Int, modifier: Modifie
     val focus = rememberListFocus()
     val guide by Repo.guide.collectAsState()
     LazyColumn(
-        modifier.background(Color(0xF00A0D1F)),
+        modifier.background(K.Overlay),
         state = state,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1207,7 +1207,7 @@ private fun EpisodeList(items: List<VodItem>, current: Int, modifier: Modifier, 
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
     val focus = rememberListFocus()
     LazyColumn(
-        modifier.background(Color(0xF00A0D1F)),
+        modifier.background(K.Overlay),
         state = state,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1350,7 +1350,7 @@ private fun TracksPanel(
     }
     val first = opts.indexOfFirst { it.selected }.coerceAtLeast(0)
     LazyColumn(
-        modifier.background(Color(0xF00A0D1F)),
+        modifier.background(K.Overlay),
         contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

@@ -6,7 +6,8 @@ name: Build RAJA TV 2.0
 
 on:
   push:
-    branches: [v2]
+    # identity: a test build for review only (no release is published).
+    branches: [v2, identity]
     paths-ignore:
       - "panel/**"
       - "**.md"
@@ -111,10 +112,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: RAJA-TV-2
+          name: RAJA-TV-2-${{ github.ref_name }}
           path: RAJA-TV-2.apk
 
       - name: Publish release
+        if: github.ref_name == 'v2'
         env:
           RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |

@@ -62,6 +62,10 @@ import com.raja.tv.data.Repo
 import com.raja.tv.data.Show
 import com.raja.tv.data.newestFirst
 import com.raja.tv.player.LivePlay
+import com.raja.tv.player.VodItem
+import com.raja.tv.player.VodPlay
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -69,7 +73,7 @@ import java.util.Date
 
 // ------------------------------------------------------------------ home
 
-private class HomeButton(val icon: Int, val label: S, val busyLabel: S? = null, val onClick: () -> Unit)
+private class HomeButton(val icon: Int, val label: S, val busyLabel: S? = null, val iconOnly: Boolean = false, val onClick: () -> Unit)
 
 @Composable
 fun HomeScreen(state: HomeState) {
@@ -108,8 +112,9 @@ fun HomeScreen(state: HomeState) {
         HomeButton(R.drawable.ic_movie, S.Movies) { nav.go(Screen.Movies) },
         HomeButton(R.drawable.ic_series, S.Series) { nav.go(Screen.Series) },
         HomeButton(R.drawable.ic_download, S.MyDownloads) { nav.go(Screen.Downloads) },
-        HomeButton(R.drawable.ic_settings, S.Settings) { nav.go(Screen.Settings) },
-        HomeButton(R.drawable.ic_refresh, S.Refresh, S.Refreshing) { refresh() }
+        HomeButton(R.drawable.ic_search, S.Search, iconOnly = true) { nav.go(Screen.Search) },
+        HomeButton(R.drawable.ic_settings, S.Settings, iconOnly = true) { nav.go(Screen.Settings) },
+        HomeButton(R.drawable.ic_refresh, S.Refresh, S.Refreshing, iconOnly = true) { refresh() }
     )
     val focus = remember { List(buttons.size) { FocusRequester() } }
     val update by Updater.available.collectAsState()
@@ -131,26 +136,43 @@ fun HomeScreen(state: HomeState) {
         }
     }
 
-    // 2.0 layout: a side rail of icons (logo on top) and, beside it, a gold hero and the rows.
-    Row(
+    val resumes by Repo.resumes.collectAsState()
+    // "Continue watching": the films and series the viewer left half way, opened as they are elsewhere in the app.
+    val resumeRow = remember(catalog, resumes) {
+        val movies = catalog.movies.associateBy { it.id }
+        val shows = catalog.shows.associateBy { it.id }
+        resumes.mapNotNull<com.raja.tv.data.Resume, Pair<com.raja.tv.data.Resume, Screen>> { r ->
+            when {
+                r.key.startsWith("movie:") -> movies[r.key.removePrefix("movie:")]?.let { r to Screen.MovieDetail(it) }
+                r.showId != null -> shows[r.showId]?.let { r to Screen.ShowDetail(it) }
+                else -> null
+            }
+        }.distinctBy { it.second }.take(20)
+    }
+    val hero = movieRow.first.firstOrNull()
+
+    // Charcoal layout (RAJA TV identity): a top bar, a large banner of the newest film, then rows that scroll.
+    Column(
         Modifier
             .fillMaxSize()
             .background(K.Bg)
     ) {
-        Column(
+        Row(
             Modifier
-                .width(108.dp)
-                .fillMaxHeight()
-                .background(Color(0xFF0E0E10))
-                .verticalScroll(rememberScrollState())
-                .padding(vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxWidth()
+                .background(K.Surface)
+                .padding(horizontal = 28.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            BrandMark(Modifier.width(64.dp))
-            Spacer(Modifier.height(8.dp))
+            BrandLogo(Modifier.height(34.dp).width(110.dp))
+            Box(Modifier.padding(horizontal = 10.dp).width(1.dp).height(24.dp).background(K.Text3))
             buttons.forEachIndexed { i, b ->
-                RailButton(
+                if (!b.iconOnly) TopTab(b.label.t, focus[i], onFocused = { state.homeButton = i }, onClick = b.onClick)
+            }
+            Spacer(Modifier.weight(1f))
+            buttons.forEachIndexed { i, b ->
+                if (b.iconOnly) TopIcon(
                     b.icon,
                     if (refreshing && b.busyLabel != null) b.busyLabel.t else b.label.t,
                     focus[i],
@@ -159,18 +181,22 @@ fun HomeScreen(state: HomeState) {
                 )
             }
         }
-        Box(
+        Column(
             Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.07f), Color.Transparent), radius = 1100f))
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (hero != null) Hero(
+                hero.name,
+                hero.poster,
+                onWatch = { nav.go(Screen.Player(VodPlay(listOf(VodItem("movie:${hero.id}", hero.name, hero.url, hero.poster)), 0))) },
+                onDetails = { nav.go(Screen.MovieDetail(hero)) }
+            )
             Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.padding(horizontal = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 val line = note ?: if (catalog.channels.isEmpty() && catalog.movies.isEmpty() && catalog.shows.isEmpty()) S.NoContent.t else null
                 if (line != null) {
@@ -226,7 +252,14 @@ fun HomeScreen(state: HomeState) {
                         )
                     }
                 }
-                Hero { nav.go(Screen.Channels) }
+                if (resumeRow.isNotEmpty()) {
+                    TitleRow(S.ContinueWatching.t, null, null) {
+                        items(resumeRow, key = { it.first.key }) { (r, screen) ->
+                            val p = if (r.durationMs > 0) (r.positionMs.toFloat() / r.durationMs).coerceIn(0f, 1f) else null
+                            WideCard(r.title, r.poster, p) { nav.go(screen) }
+                        }
+                    }
+                }
                 val (movies, moviesDated) = movieRow
                 TitleRow(
                     if (moviesDated) S.LatestMovies.t else S.MoviesFromList.t,
@@ -234,7 +267,7 @@ fun HomeScreen(state: HomeState) {
                     if (catalog.movies.isEmpty()) S.NoMovies.t else null
                 ) {
                     items(movies, key = { it.id }) { m ->
-                        TitleCard(m.name, m.poster, 92.dp) { nav.go(Screen.MovieDetail(m)) }
+                        WideCard(m.name, m.poster) { nav.go(Screen.MovieDetail(m)) }
                     }
                 }
                 val (shows, showsDated) = showRow
@@ -243,8 +276,8 @@ fun HomeScreen(state: HomeState) {
                     if (showsDated) S.ByUpdateDate.t else S.SourceOrder.t,
                     if (catalog.shows.isEmpty()) S.NoSeries.t else null
                 ) {
-                    items(shows, key = { it.id }) { s ->
-                        TitleCard(s.name, s.poster, 92.dp) { nav.go(Screen.ShowDetail(s)) }
+                    items(shows, key = { it.id }) { sh ->
+                        WideCard(sh.name, sh.poster) { nav.go(Screen.ShowDetail(sh)) }
                     }
                 }
             }
@@ -252,45 +285,102 @@ fun HomeScreen(state: HomeState) {
     }
 }
 
-/** The gold welcome strip at the top of the home screen; its button opens the live channels. */
+/** The large banner: the picture fills it and fades into the charcoal behind the title and the two buttons. */
 @Composable
-private fun Hero(onWatch: () -> Unit) {
-    Row(
+private fun Hero(title: String, image: String?, onWatch: () -> Unit, onDetails: () -> Unit) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    Box(
         Modifier
             .fillMaxWidth()
-            .height(112.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.horizontalGradient(listOf(K.Surface2, K.Surface, K.Bg)))
-            .padding(horizontal = 28.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .height(210.dp)
     ) {
-        Text(
-            "RAJA TV",
-            style = txt(40, true).copy(brush = Brush.verticalGradient(listOf(Color(0xFFFFE9A0), K.Accent, Color(0xFFB8860B)))),
-            modifier = Modifier.weight(1f)
+        Picture(image, Modifier.fillMaxSize())
+        // Dark where the text sits (the right in Arabic, the left in English) and at the bottom edge.
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.horizontalGradient(if (rtl) listOf(Color.Transparent, K.Bg.copy(alpha = 0.75f), K.Bg) else listOf(K.Bg, K.Bg.copy(alpha = 0.75f), Color.Transparent)))
         )
-        Btn("▶  " + S.Channels.t, primary = true, onClick = onWatch)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent, K.Bg)))
+        )
+        Column(
+            Modifier
+                .align(Alignment.CenterStart)
+                .widthIn(max = 460.dp)
+                .padding(horizontal = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(title, style = txt(32, true), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn(S.Watch.t, primary = true, onClick = onWatch)
+                Btn(S.Details.t, onClick = onDetails)
+            }
+        }
     }
 }
 
-/** One icon of the side rail: the gold square shows the selected one. */
+/** A row card: the picture fills it, the name sits over the bottom, and a gold bar shows how much was watched. */
 @Composable
-private fun RailButton(icon: Int, label: String, focus: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(16.dp)
-    Column(
+private fun WideCard(title: String, image: String?, progress: Float? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
         Modifier
-            .width(88.dp)
-            .focusRequester(focus)
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocused() }
+            .padding(4.dp)
+            .width(168.dp)
+            .aspectRatio(0.82f)
             .tvClick(shape, onClick = onClick)
-            .background(if (focused) K.Accent else Color.Transparent)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(K.Surface)
     ) {
-        AppIcon(icon, if (focused) K.OnAccent else K.Text2, 28.dp)
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = txt(12, true, if (focused) K.OnAccent else K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Picture(image, Modifier.fillMaxSize())
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(title, style = txt(15, true), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (progress != null) {
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x66FFFFFF))) {
+                    Box(Modifier.fillMaxWidth(progress).height(4.dp).background(K.Accent))
+                }
+            }
+        }
+    }
+}
+
+/** A section name in the top bar: the gold frame shows the selected one. */
+@Composable
+private fun TopTab(label: String, focus: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
+    Text(
+        label,
+        style = txt(16, true),
+        maxLines = 1,
+        modifier = Modifier
+            .focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .tvClick(RoundedCornerShape(12.dp), lift = false, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}
+
+/** An icon button of the top bar (search, settings, refresh); its name is read out by TalkBack. */
+@Composable
+private fun TopIcon(icon: Int, label: String, focus: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .focusRequester(focus)
+            .onFocusChanged { if (it.isFocused) onFocused() }
+            .tvClick(RoundedCornerShape(12.dp), lift = false, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        AppIcon(icon, K.Text, 24.dp)
     }
 }
 
@@ -490,8 +580,8 @@ fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = K.Accent,
     unfocusedLabelColor = K.Text2,
     cursorColor = K.Accent,
-    focusedContainerColor = Color(0xFF111112),
-    unfocusedContainerColor = Color(0xFF111112)
+    focusedContainerColor = K.Surface,
+    unfocusedContainerColor = K.Surface
 )
 
 // -------------------------------------------------------------- settings
