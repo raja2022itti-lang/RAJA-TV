@@ -27,4 +27,30 @@ class ApiTests(unittest.TestCase):
         with patch.object(api, 'subscription', return_value={'episodes': {'1': [{'id': '10'}], '2': [{'id': '20'}]}}):
             self.assertEqual([e['season_label'] for e in api.get_episodes(None, '1')], ['1', '2'])
 
+    def test_connection_problem_names_the_panel_without_exposing_url(self):
+        from urllib.error import URLError
+        import socket
+        with patch.object(api, 'urlopen', side_effect=URLError(socket.gaierror('internal secret url'))):
+            with self.assertRaises(api.ServiceError) as result:
+                api.post('/api/login', 'user', 'secret')
+            self.assertEqual(result.exception.code, 'dns')
+            self.assertIn('لوحة راجا', str(result.exception))
+            self.assertNotIn('secret', str(result.exception))
+    def test_provider_timeout_is_not_reported_as_bad_password(self):
+        import socket
+        from urllib.error import URLError
+        with patch.object(api, 'post', return_value=(404, {'error': 'unknown', 'servers': ['https://example.com']})), patch.object(api, 'urlopen', side_effect=URLError(socket.timeout())):
+            with self.assertRaises(api.ServiceError) as result:
+                api.login('user', 'password')
+            self.assertEqual(result.exception.code, 'timeout')
+            self.assertIn('سيرفر الاشتراك', str(result.exception))
+    def test_invalid_json_is_not_reported_as_internet_outage(self):
+        from unittest.mock import MagicMock
+        response = MagicMock(); response.status = 200; response.read.return_value = b'not-json'
+        response.__enter__.return_value = response
+        with patch.object(api, 'urlopen', return_value=response):
+            with self.assertRaises(api.ServiceError) as result:
+                api.request_json('https://example.com', service='لوحة راجا')
+            self.assertEqual(result.exception.code, 'response')
+
 if __name__ == '__main__': unittest.main()

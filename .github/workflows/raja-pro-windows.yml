@@ -27,7 +27,16 @@ jobs:
         run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name RAJA-PRO main.py
       - name: Start the packaged app
         working-directory: desktop
-        run: ./dist/RAJA-PRO/RAJA-PRO.exe --smoke-test
+        run: |
+          $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'Packaged app did not start' }
+      - name: Test packaged panel connection
+        working-directory: desktop
+        run: |
+          $result = Join-Path $env:RUNNER_TEMP 'raja-panel-check.txt'
+          $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList @('--panel-check', $result) -Wait -PassThru
+          if (Test-Path $result) { Get-Content $result }
+          if ($proc.ExitCode -ne 0) { throw 'Packaged app could not reach the panel' }
       - uses: actions/upload-artifact@v4
         with:
           name: RAJA-PRO-Windows-Preview

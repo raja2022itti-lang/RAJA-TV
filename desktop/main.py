@@ -192,6 +192,18 @@ class Window(QMainWindow):
     def closeEvent(self, event): self.player.stop(); super().closeEvent(event)
 
 if __name__ == '__main__':
+    if '--panel-check' in sys.argv:
+        from pathlib import Path
+        output = Path(sys.argv[sys.argv.index('--panel-check') + 1])
+        try:
+            status, body = api.request_json(api.PANEL + '/api/version', service='لوحة راجا')
+            if not 200 <= status < 300 or not isinstance(body, dict):
+                raise api.ServiceError('invalid response', 'response')
+            output.write_text('ok', encoding='utf-8')
+            sys.exit(0)
+        except api.ServiceError as e:
+            output.write_text('failure:' + e.code, encoding='utf-8')
+            sys.exit(1)
     app = QApplication(sys.argv); app.setStyleSheet(STYLE); app.setFont(QFont('Segoe UI', 11)); app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
     window = Window(); window.show()
     if '--smoke-test' in sys.argv: QTimer.singleShot(1200, app.quit)
