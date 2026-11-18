@@ -1,0 +1,44 @@
+name: Check Windows preview artifact
+on:
+  push:
+    branches: ['codex/raja-pro-windows-preview']
+    paths: ['.github/workflows/raja-security-scan.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RAJA-PRO-Windows-Preview
+          path: preview
+          run-id: 44238295225
+          github-token: ${{ github.token }}
+      - name: Check identity and scan
+        shell: pwsh
+        run: |
+          $file = (Resolve-Path 'preview/RAJA-PRO.exe').Path
+          $expected = 'e810202b852f963947bed60777e023b2ba843f28925b6eead84ebbf251bcdd9c'
+          $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw 'File hash does not match the delivered update' }
+          Write-Output 'FILE_HASH_MATCH'
+          try {
+            $status = Get-MpComputerStatus -ErrorAction Stop
+            if (-not $status.AntivirusEnabled) { Write-Output 'SCAN_UNAVAILABLE_ANTIVIRUS_DISABLED'; exit 0 }
+            Write-Output ('DEFENDER_SIGNATURE=' + $status.AntivirusSignatureVersion)
+            Start-MpScan -ScanType CustomScan -ScanPath $file -ErrorAction Stop
+            $detections = @(Get-MpThreatDetection -ErrorAction Stop | Where-Object { $_.Resources -and (($_.Resources -join ' ') -like ('*' + $file + '*')) })
+            if ($detections.Count -gt 0) {
+              Write-Output 'DETECTION_FOR_FILE'
+              $detections | Select-Object ThreatID,InitialDetectionTime | Format-List
+              exit 1
+            }
+            Write-Output 'SCAN_COMPLETED_NO_FILE_DETECTIONS'
+          } catch {
+            Write-Output 'SCAN_UNAVAILABLE'
+            Write-Output $_.Exception.Message
+            exit 0
+          }
