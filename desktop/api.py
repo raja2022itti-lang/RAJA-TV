@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 
 PANEL = 'https://raja-tv.ctcnvzw6kj.workers.dev'
 APP_NAME = 'RAJA PRO Windows Preview'
+PLAYER_USER_AGENT = 'RAJA TV/1.0 (Linux; Android)'
 
 class ServiceError(Exception):
     def __init__(self, message, code='service'):
@@ -31,7 +32,7 @@ def safe_server(value):
 
 def request_json(url, data=None, timeout=25, service='الخدمة'):
     payload = None if data is None else json.dumps(data).encode('utf-8')
-    request = Request(url, data=payload, headers={'User-Agent': APP_NAME, 'Accept': 'application/json', **({'Content-Type': 'application/json'} if data is not None else {})})
+    request = Request(url, data=payload, headers={'User-Agent': PLAYER_USER_AGENT, 'Accept': 'application/json', **({'Content-Type': 'application/json'} if data is not None else {})})
     try:
         with urlopen(request, timeout=timeout) as response:
             return response.status, json.loads(response.read().decode('utf-8-sig'))

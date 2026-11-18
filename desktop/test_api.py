@@ -53,4 +53,12 @@ class ApiTests(unittest.TestCase):
                 api.request_json('https://example.com', service='لوحة راجا')
             self.assertEqual(result.exception.code, 'response')
 
+    def test_provider_uses_the_same_player_identity_as_android(self):
+        from unittest.mock import MagicMock
+        response = MagicMock(); response.status = 200; response.read.return_value = b'{}'
+        response.__enter__.return_value = response
+        with patch.object(api, 'urlopen', return_value=response) as open_mock:
+            api.subscription(api.Account('https://example.com', 'u', 'p'))
+        self.assertEqual(open_mock.call_args.args[0].get_header('User-agent'), 'RAJA TV/1.0 (Linux; Android)')
+
 if __name__ == '__main__': unittest.main()

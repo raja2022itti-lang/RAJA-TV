@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   build:
     runs-on: windows-latest
@@ -37,6 +38,27 @@ jobs:
           $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList @('--panel-check', $result) -Wait -PassThru
           if (Test-Path $result) { Get-Content $result }
           if ($proc.ExitCode -ne 0) { throw 'Packaged app could not reach the panel' }
+      # Check that a small EXE can replace the first preview's EXE while keeping its dependencies.
+      - name: Download first preview for compatibility test
+        id: old_preview
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: RAJA-PRO-Windows-Preview
+          path: desktop/old-preview
+          run-id: 44234181115
+          github-token: ${{ github.token }}
+      - name: Test update on first preview files
+        if: steps.old_preview.outcome == 'success'
+        working-directory: desktop
+        run: |
+          Copy-Item ./dist/RAJA-PRO/RAJA-PRO.exe ./old-preview/RAJA-PRO.exe -Force
+          $proc = Start-Process -FilePath ./old-preview/RAJA-PRO.exe -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'Update did not start with original files' }
+          $result = Join-Path $env:RUNNER_TEMP 'raja-patched-panel-check.txt'
+          $proc = Start-Process -FilePath ./old-preview/RAJA-PRO.exe -ArgumentList @('--panel-check', $result) -Wait -PassThru
+          if (Test-Path $result) { Get-Content $result }
+          if ($proc.ExitCode -ne 0) { throw 'Update could not reach the panel with original files' }
       - uses: actions/upload-artifact@v4
         with:
           name: RAJA-PRO-Windows-Preview
