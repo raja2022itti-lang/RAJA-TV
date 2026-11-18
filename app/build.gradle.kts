@@ -29,14 +29,14 @@ android {
             versionName = "1.0.$buildNumber-pixelcleaner"
             manifestPlaceholders["appLabel"] = "RAJA TV (تجريبي)"
         }
-        // RAJA TV 2.0 (RAJA_V2=1, only build-v2.yml): its own package and name, installs next to
+        // RAJA PRO, the 2.0 app (RAJA_V2=1, only build-v2.yml): its own package and name, installs next to
         // the main app and never replaces it; its version code is above every 1.0 release, so the
         // main app's updates are never offered to it.
         if (System.getenv("RAJA_V2") == "1") {
             applicationId = "com.raja.tv.v2"
             versionCode = 2000000 + buildNumber
             versionName = "2.0.$buildNumber"
-            manifestPlaceholders["appLabel"] = "RAJA TV 2.0"
+            manifestPlaceholders["appLabel"] = "RAJA PRO"
         }
     }
 

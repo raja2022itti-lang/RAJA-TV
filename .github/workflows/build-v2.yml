@@ -1,8 +1,8 @@
-# Builds RAJA TV 2.0 (the new design) as a separate app: package com.raja.tv.v2, name "RAJA TV 2.0",
-# file RAJA-TV-2.apk. It installs next to the main RAJA TV and never replaces it, and it never
+# Builds RAJA PRO (the 2.0 app, new design) as a separate app: package com.raja.tv.v2, name "RAJA PRO",
+# file RAJA-PRO.apk. It installs next to the main RAJA TV and never replaces it, and it never
 # touches the main app's download link (its releases are tagged v2.0.N and never marked latest).
 # Runs on every push to the v2 branch, or by hand from Actions.
-name: Build RAJA TV 2.0
+name: Build RAJA PRO
 
 on:
   push:
@@ -99,21 +99,21 @@ jobs:
           fi
           T1=$(date +%s)
           echo "::notice::APK build time: $((T1-T0)) s (target 300 s; Gradle cache: ${{ steps.gradle.outputs.cache-hit || 'see setup step' }})"
-          cp app/build/outputs/apk/release/app-release.apk RAJA-TV-2.apk
+          cp app/build/outputs/apk/release/app-release.apk RAJA-PRO.apk
           rm -f "$RUNNER_TEMP/raja.jks"
 
       - name: Check the APK
         run: |
           AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)
           SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -n 1)
-          echo "::notice::$("$AAPT" dump badging RAJA-TV-2.apk | head -n 1)"
-          echo "::notice::Certificate $("$SIGNER" verify --print-certs RAJA-TV-2.apk | grep -m1 'SHA-256 digest')"
-          echo "::notice::APK size: $(du -k RAJA-TV-2.apk | cut -f1) KB"
+          echo "::notice::$("$AAPT" dump badging RAJA-PRO.apk | head -n 1)"
+          echo "::notice::Certificate $("$SIGNER" verify --print-certs RAJA-PRO.apk | grep -m1 'SHA-256 digest')"
+          echo "::notice::APK size: $(du -k RAJA-PRO.apk | cut -f1) KB"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: RAJA-TV-2-${{ github.ref_name }}
-          path: RAJA-TV-2.apk
+          name: RAJA-PRO-${{ github.ref_name }}
+          path: RAJA-PRO.apk
 
       - name: Publish release
         if: github.ref_name == 'v2'
@@ -140,8 +140,8 @@ jobs:
             REPO="$GITHUB_REPOSITORY"
             echo "::warning::No RELEASE_TOKEN secret: APK published to this private repo only."
           fi
-          if ! gh release create "$TAG" RAJA-TV-2.apk --repo "$REPO" \
-            --title "RAJA TV 2.0.${CODE}" --notes "$NOTES" --latest=false > rel.log 2>&1; then
+          if ! gh release create "$TAG" RAJA-PRO.apk --repo "$REPO" \
+            --title "RAJA PRO 2.0.${CODE}" --notes "$NOTES" --latest=false > rel.log 2>&1; then
             cat rel.log
             while IFS= read -r l; do echo "::error::release: $l"; done < rel.log
             exit 1
