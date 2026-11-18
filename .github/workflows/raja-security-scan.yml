@@ -15,13 +15,13 @@ jobs:
         with:
           name: RAJA-PRO-Windows-Preview
           path: preview
-          run-id: 44238295225
+          run-id: 44245678467
           github-token: ${{ github.token }}
       - name: Check identity and scan
         shell: pwsh
         run: |
           $file = (Resolve-Path 'preview/RAJA-PRO.exe').Path
-          $expected = 'e810202b852f963947bed60777e023b2ba843f28925b6eead84ebbf251bcdd9c'
+          $expected = 'e79caaccc0bf3c54100847e686715e264d7110b0902aac20b31d97075b07b7c8'
           $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
           if ($actual -ne $expected) { throw 'File hash does not match the delivered update' }
           Write-Output 'FILE_HASH_MATCH'
