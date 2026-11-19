@@ -1779,8 +1779,9 @@ def picture_match(window):
         a = np.frombuffer(img.constBits(), np.uint8).reshape(90, img.bytesPerLine())[:, :640].reshape(90, 160, 4)[..., :3].astype(float)
         return a.mean(2)
     a, b = arr(shot, x, y, w // 2, h), arr(src, 0, 0, src.width() // 2, src.height())  # left half: the processed side
-    a, b = a - a.mean(), b - b.mean()
-    return round(float((a * b).sum() / max(1e-6, (np.sqrt((a * a).sum() * (b * b).sum())))), 3)
+    def corr(a, b):
+        a, b = a - a.mean(), b - b.mean(); return round(float((a * b).sum() / max(1e-6, np.sqrt((a * a).sum() * (b * b).sum()))), 3)
+    return f'{corr(a, b)} (flipped {corr(a, b[::-1])}, mean {a.mean():.0f} vs {b.mean():.0f}, std {a.std():.0f} vs {b.std():.0f})'
 
 
 def run_demo(window, app, shots):
