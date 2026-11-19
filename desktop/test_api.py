@@ -137,11 +137,11 @@ class StoreTests(unittest.TestCase):
         self.s.set_progress('movie:1', 5_950_000, 6_000_000, {'kind': 'movie'}); self.assertIsNone(self.s.progress('movie:1'))
 
     def test_password_only_saved_with_dpapi(self):
-        saved = self.s.remember('u1', 'secret')
+        saved = self.s.remember('u1', 'Pw-7319')
         self.assertEqual(saved, self.store_module.can_save_passwords())
         if saved:
-            self.assertEqual(self.s.password_of('u1'), 'secret')
-            self.assertNotIn('secret', self.s.file.read_text(encoding='utf-8'))
+            self.assertEqual(self.s.password_of('u1'), 'Pw-7319')
+            self.assertNotIn('Pw-7319', self.s.file.read_text(encoding='utf-8'))
         else:
             self.assertEqual(self.s.accounts(), [])
 
