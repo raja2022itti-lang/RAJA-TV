@@ -1,5 +1,7 @@
 """RAJA Panel and subscription client for the Windows preview."""
 import json
+import re
+import unicodedata
 import socket
 import ssl
 import trusted_roots
@@ -10,6 +12,7 @@ from urllib.request import Request, urlopen
 
 PANEL = 'https://raja-tv.ctcnvzw6kj.workers.dev'
 APP_NAME = 'RAJA PRO Windows Preview'
+APP_VERSION = '0.3.0'
 PLAYER_USER_AGENT = 'RAJA TV/1.0 (Linux; Android)'
 
 class ServiceError(Exception):
@@ -153,3 +156,141 @@ def get_episodes(account, series_id):
     elif isinstance(episodes, list):
         result = [e for e in episodes if isinstance(e, dict)]
     return result
+
+
+# ---------- added for TV feature parity ----------
+def account_info(account):
+    """Subscription status, expiry (unix seconds or None) and connections, as the TV's «حسابي» shows them."""
+    data = subscription(account)
+    info = data.get('user_info', {}) if isinstance(data, dict) else {}
+    def num(key):
+        try: return int(float(info.get(key) or 0))
+        except (TypeError, ValueError): return 0
+    exp = num('exp_date')
+    return {'status': str(info.get('status') or ''), 'expires': exp or None,
+            'max_connections': num('max_connections'), 'active_connections': num('active_cons')}
+
+
+def vod_info(account, stream_id):
+    data = subscription(account, 'get_vod_info', vod_id=stream_id)
+    info = data.get('info') if isinstance(data, dict) else None
+    return info if isinstance(info, dict) else {}
+
+
+def trailer_url(value):
+    """A YouTube trailer id or link as a safe https link, or ''."""
+    value = str(value or '').strip()
+    if value.startswith('https://www.youtube.com/') or value.startswith('https://youtu.be/'):
+        return value
+    return f'https://www.youtube.com/watch?v={value}' if re.fullmatch(r'[A-Za-z0-9_-]{6,20}', value) else ''
+
+
+def panel_get(path, timeout=20):
+    status, data = request_json(PANEL + path, timeout=timeout, service='لوحة راجا')
+    if not 200 <= status < 300 or not isinstance(data, dict):
+        raise ServiceError(f'لوحة راجا: تعذر جلب البيانات (HTTP {status})', 'response')
+    return data
+
+
+# Channel names reduced to the key RAJA Panel's guide uses (same rules as GuideKey.kt and panel/guide/build.mjs).
+_DROP = {'hd', 'fhd', 'uhd', 'sd', '4k', '8k', 'hevc', 'h265', 'h264', 'hdr', 'digital', 'mono', 'tv', 'channel', 'live',
+         'new', 'logos', 'logo', 'g', 'ar', 'en', 'fr', 'backup', 'vip', 'plus'}
+_SUFFIX = re.compile(r'\.(bein|ae|qa|sa|us|uk|hk|ca|eg|kw|bh|om|jo|lb|fr|tr|com)(@\w+)?$')
+_PREFIX = re.compile(r'^\|?\s*[a-z]{2,3}\s*[|:\-]\s*')
+_SEPARATORS = re.compile(r'[._\-|:()\[\]{}+&,/\\]+')
+_SPACES = re.compile('[\\s   -‏ -  ⁠　﻿]+')
+
+
+def _tokens(name):
+    s = unicodedata.normalize('NFKC', str(name)).lower()
+    s = _SPACES.sub(' ', s).strip()
+    s = _SUFFIX.sub('', s); s = _PREFIX.sub('', s); s = _SEPARATORS.sub(' ', s)
+    s = re.sub(r'\bsport\b', 'sports', s)
+    return [t for t in s.split(' ') if t and t not in _DROP]
+
+
+def _reduce(tokens):
+    s = re.sub(r'\b0+(\d)', r'\1', ' '.join(tokens))
+    s = re.sub('[^a-z0-9؀-ۿ]', '', s)
+    return 'ksasports' + s[3:] if s.startswith('ssc') else s
+
+
+def guide_key(name):
+    return _reduce(_tokens(name))
+
+
+def guide_candidates(name):
+    t = _tokens(name); out = []; n = len(t)
+    while n >= 1:
+        k = _reduce(t[:n])
+        if len(k) >= 3 and k not in out: out.append(k)
+        if n == 1 or any(c.isdigit() for c in t[n - 1]): break
+        if n == 2 and not any(c.isdigit() for c in t[0]): break
+        n -= 1
+    return out
+
+
+def _ms(value):
+    try: v = int(value)
+    except (TypeError, ValueError): return 0
+    return v * 1000 if 0 < v < 100_000_000_000 else v
+
+
+def panel_guide():
+    """RAJA Panel's light guide: {'keys': {key: index}, 'p': [[[start, end, title], ...], ...]}."""
+    return panel_get('/api/guide', timeout=30)
+
+
+def programmes_for(guide, channel, now_ms):
+    """Programmes still to end for a channel (by its name, then its guide id), oldest first."""
+    if not isinstance(guide, dict): return []
+    keys, lists = guide.get('keys') or {}, guide.get('p') or []
+    index = next((keys[c] for c in guide_candidates(channel.get('name', '')) if isinstance(keys.get(c), int)), None)
+    if index is None and channel.get('epg_channel_id'):
+        index = keys.get(guide_key(channel['epg_channel_id']))
+    if not isinstance(index, int) or not 0 <= index < len(lists) or not isinstance(lists[index], list): return []
+    out = []
+    for p in lists[index]:
+        if isinstance(p, list) and len(p) >= 3 and _ms(p[1]) > now_ms:
+            out.append((_ms(p[0]), _ms(p[1]), str(p[2])))
+    return sorted(out)
+
+
+def now_and_next(programmes, now_ms):
+    current = next((p for p in programmes if p[0] <= now_ms < p[1]), None)
+    upcoming = next((p for p in programmes if p[0] > now_ms), None)
+    return current, upcoming
+
+
+# Matches: never shown when they involve Israeli teams or competitions, or are played in Israel (same rule as the panel's).
+_BLOCKED = re.compile(r"isra[eë]l|maccabi|hapoel|beitar|bnei[ -]?(yehuda|sakhnin|reineh)|ironi|ashdod|netanya|sakhnin|kiryat|tel[- ]?aviv|haifa|be'?er[- ]?sheva|petah[- ]?tikva|إسرائيل|اسرائيل|مكابي|هبوعيل|بيتار|تل أبيب|حيفا", re.IGNORECASE)
+RIYADH_MS = 3 * 3600_000
+
+
+def blocked_match(m):
+    if str(m.get('c', '')).lower().startswith('isr.') or str(m.get('l', '')).lower().startswith('isr.'): return True
+    def side(s): return ' '.join(str(s.get(k, '')) for k in ('n', 'en', 'a')) if isinstance(s, dict) else ''
+    return bool(_BLOCKED.search(' '.join([side(m.get('h')), side(m.get('a')), str(m.get('v', '')), str(m.get('vc', ''))])))
+
+
+def parse_schedule(data, now_ms):
+    """Today's matches in Riyadh time, sorted by kick-off."""
+    if not isinstance(data, dict): return []
+    day = (now_ms + RIYADH_MS) // 86_400_000
+    comps = {str(c.get('id')): str(c.get('name', '')) for c in data.get('comps') or [] if isinstance(c, dict)}
+    out = []
+    for m in data.get('m') or []:
+        if not isinstance(m, dict): continue
+        ko = _ms(m.get('ko'))
+        if (ko + RIYADH_MS) // 86_400_000 != day or m.get('c') == 'club.friendly' or blocked_match(m): continue
+        h, a = m.get('h') if isinstance(m.get('h'), dict) else {}, m.get('a') if isinstance(m.get('a'), dict) else {}
+        out.append({'id': str(m.get('id', '')), 'comp': comps.get(str(m.get('c')), ''), 'ko': ko,
+                    'home': str(h.get('n') or h.get('en') or ''), 'away': str(a.get('n') or a.get('en') or ''),
+                    'hs': str(m.get('hs') or ''), 'as': str(m.get('as') or ''), 'state': str(m.get('st') or ''),
+                    'detail': str(m.get('d') or ''), 'venue': str(m.get('v') or ''),
+                    'channels': [str(c) for c in m.get('ch') or [] if str(c).strip()]})
+    return sorted(out, key=lambda x: x['ko'])
+
+
+def schedule(now_ms):
+    return parse_schedule(panel_get('/api/schedule?days=2'), now_ms)

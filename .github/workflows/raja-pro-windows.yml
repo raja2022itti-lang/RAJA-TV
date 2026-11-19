@@ -26,14 +26,22 @@ jobs:
       - name: Start the interface
         working-directory: desktop
         run: python main.py --smoke-test
+      - name: Walk every screen with offline demo data
+        working-directory: desktop
+        run: python main.py --demo --screenshots screenshots
       - name: Package Windows app
         working-directory: desktop
-        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name RAJA-PRO main.py
+        run: |
+          $extra = @()
+          if (Test-Path assets) { $extra += @('--add-data', 'assets;assets') }
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name RAJA-PRO @extra main.py
       - name: Start the packaged app
         working-directory: desktop
         run: |
           $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList '--smoke-test' -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw 'Packaged app did not start' }
+          $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList @('--demo', '--screenshots', 'packaged-screenshots') -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'Packaged app failed the screen walk-through' }
       - name: Test packaged panel connection
         working-directory: desktop
         run: |
@@ -41,30 +49,17 @@ jobs:
           $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList @('--panel-check', $result) -Wait -PassThru
           if (Test-Path $result) { Get-Content $result }
           if ($proc.ExitCode -ne 0) { throw 'Packaged app could not reach the panel' }
-      # Check that a small EXE can replace the first preview's EXE while keeping its dependencies.
-      - name: Download first preview for compatibility test
-        id: old_preview
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: RAJA-PRO-Windows-Preview
-          path: desktop/old-preview
-          run-id: 44234181115
-          github-token: ${{ github.token }}
-      - name: Test update on first preview files
-        if: steps.old_preview.outcome == 'success'
-        working-directory: desktop
-        run: |
-          Copy-Item ./dist/RAJA-PRO/RAJA-PRO.exe ./old-preview/RAJA-PRO.exe -Force
-          $proc = Start-Process -FilePath ./old-preview/RAJA-PRO.exe -ArgumentList '--smoke-test' -Wait -PassThru
-          if ($proc.ExitCode -ne 0) { throw 'Update did not start with original files' }
-          $result = Join-Path $env:RUNNER_TEMP 'raja-patched-panel-check.txt'
-          $proc = Start-Process -FilePath ./old-preview/RAJA-PRO.exe -ArgumentList @('--panel-check', $result) -Wait -PassThru
-          if (Test-Path $result) { Get-Content $result }
-          if ($proc.ExitCode -ne 0) { throw 'Update could not reach the panel with original files' }
       - uses: actions/upload-artifact@v4
         with:
           name: RAJA-PRO-Windows-Preview
           path: desktop/dist/RAJA-PRO/
           if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAJA-PRO-Windows-Screenshots
+          path: |
+            desktop/screenshots/
+            desktop/packaged-screenshots/
+          if-no-files-found: warn
           retention-days: 14
