@@ -4,6 +4,15 @@ on:
     branches: ['codex/raja-pro-windows-preview']
     paths: ['desktop/**', '.github/workflows/raja-pro-windows.yml']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish this build to the public -Download repo so installed apps update'
+        type: boolean
+        default: false
+      notes:
+        description: 'What this update changes (shown to users in the update prompt)'
+        type: string
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -49,6 +58,37 @@ jobs:
           $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList @('--panel-check', $result) -Wait -PassThru
           if (Test-Path $result) { Get-Content $result }
           if ($proc.ExitCode -ne 0) { throw 'Packaged app could not reach the panel' }
+      - name: Make the update package
+        working-directory: desktop
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          $version = (python -c "import api; print(api.APP_VERSION)").Trim()
+          Compress-Archive -Path dist/RAJA-PRO/* -DestinationPath RAJA-PRO-Windows.zip -Force
+          $sha = (Get-FileHash RAJA-PRO-Windows.zip -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item RAJA-PRO-Windows.zip).Length
+          $manifest = [ordered]@{ version = $version; notes = "$env:NOTES"; sha256 = $sha; size = $size;
+            url = 'https://github.com/raja2022itti-lang/-Download/releases/download/raja-pro-windows/RAJA-PRO-Windows.zip' }
+          [IO.File]::WriteAllText("$PWD/RAJA-PRO-Windows.json", ($manifest | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
+          Get-Content RAJA-PRO-Windows.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAJA-PRO-Windows-Update
+          path: |
+            desktop/RAJA-PRO-Windows.zip
+            desktop/RAJA-PRO-Windows.json
+          retention-days: 14
+      - name: Publish the update (only when asked)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          $repo = 'raja2022itti-lang/-Download'
+          gh release view raja-pro-windows --repo $repo *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create raja-pro-windows --repo $repo --title 'RAJA PRO Windows' --notes 'RAJA PRO for Windows' --latest=false }
+          gh release upload raja-pro-windows RAJA-PRO-Windows.zip --repo $repo --clobber
+          gh release upload raja-pro-windows RAJA-PRO-Windows.json --repo $repo --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: RAJA-PRO-Windows-Preview

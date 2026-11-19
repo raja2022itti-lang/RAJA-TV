@@ -1,5 +1,8 @@
 # RAJA PRO — Windows preview
 
+## In-app update (v0.4.0)
+The app checks `-Download` release tag `raja-pro-windows` for `RAJA-PRO-Windows.json` (version, notes, SHA-256, zip link). A newer version shows «⬆ تحديث» in the top bar; it downloads, checks the hash, swaps the files after closing and restarts. Settings stay in %APPDATA%. Publishing happens only from a manual workflow run with `publish` ticked.
+
 ## TV features brought over (v0.3.0, Nov 19 2026)
 - Saved accounts: «تذكرني» on sign-in, automatic sign-in next time, switch/delete accounts from «حسابي». Passwords are encrypted with Windows DPAPI (only the same Windows user can read them); nothing is saved where DPAPI is missing.
 - Favourites for channels, films and series (☆ on the details page or in the player, S key), a «★ المفضلة» category in each section and a home row.

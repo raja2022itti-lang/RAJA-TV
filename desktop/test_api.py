@@ -151,4 +151,17 @@ class StoreTests(unittest.TestCase):
         self.s.user = 'other'; self.assertIsNone(self.s.read_catalog('https://x'))
 
 
+
+class UpdaterTests(unittest.TestCase):
+    def test_versions(self):
+        import updater
+        self.assertTrue(updater.newer('0.10.0', '0.9.9')); self.assertFalse(updater.newer('0.4.0', '0.4.0'))
+        self.assertTrue(updater.newer('1.0', '0.4.0'))
+
+    def test_only_github_https(self):
+        import updater
+        self.assertTrue(updater.safe_link(updater.MANIFEST_URL))
+        self.assertFalse(updater.safe_link('http://github.com/x')); self.assertFalse(updater.safe_link('https://evil.example/x'))
+
+
 if __name__ == '__main__': unittest.main()

@@ -11,7 +11,7 @@ from PySide6.QtCore import (QByteArray, QEvent, QLocale, QObject, QPoint, QRectF
 from PySide6.QtGui import (QBrush, QColor, QCursor, QFont, QIcon, QKeySequence, QLinearGradient, QPainter,
     QPainterPath, QPixmap, QShortcut, QDesktopServices)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QFrame, QMenu, QHBoxLayout,
-    QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QPushButton, QScrollArea,
+    QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea,
     QSizePolicy, QSlider, QStackedWidget, QStyle, QVBoxLayout, QWidget)
 from PySide6.QtMultimedia import QAudioOutput, QMediaMetaData, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -19,6 +19,7 @@ from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequ
 from PySide6.QtSvg import QSvgRenderer
 import api
 import store
+import updater
 
 # RAJA PRO identity: charcoal background, warm gold for actions and the selected item, soft white text.
 BG, SURFACE, SURFACE2, LINE = '#1b1c20', '#24262c', '#2e3037', '#3a3d45'
@@ -473,6 +474,7 @@ class Window(QMainWindow):
         else:
             for mode in MODES: self.load_mode(mode)
         self.load_guide(); self.load_info()
+        if not self.demo and not getattr(self, 'update_checked', False): self.update_checked = True; QTimer.singleShot(3000, self.check_update)
 
     def sign_out(self):
         self.save_progress()
@@ -501,6 +503,7 @@ class Window(QMainWindow):
         self.global_search = QLineEdit(); self.global_search.setPlaceholderText('ابحث في الكل  (Ctrl+K)'); self.global_search.setFixedWidth(260); self.global_search.setClearButtonEnabled(True)
         self.global_timer = QTimer(self); self.global_timer.setSingleShot(True); self.global_timer.setInterval(300); self.global_timer.timeout.connect(self.run_global_search)
         self.global_search.textEdited.connect(lambda *_: self.global_timer.start()); self.global_search.returnPressed.connect(self.run_global_search); h.addWidget(self.global_search)
+        self.update_btn = QPushButton(''); self.update_btn.setObjectName('gold'); self.update_btn.hide(); self.update_btn.clicked.connect(self.start_update); h.addWidget(self.update_btn)
         self.hello = QLabel(''); self.hello.setObjectName('muted'); h.addWidget(self.hello)
         out = QPushButton('خروج'); out.setCursor(Qt.CursorShape.PointingHandCursor); out.clicked.connect(self.sign_out); h.addWidget(out)
         root.addWidget(bar)
@@ -695,7 +698,8 @@ class Window(QMainWindow):
         self.a_saved = QVBoxLayout(); self.a_saved.setSpacing(6); d.addLayout(self.a_saved)
         add = QPushButton('➕  إضافة حساب'); add.clicked.connect(self.add_account); d.addWidget(add, 0, Qt.AlignmentFlag.AlignLeading)
         v.addWidget(box3)
-        ver = QLabel(f'RAJA PRO للكمبيوتر — الإصدار {api.APP_VERSION}'); ver.setObjectName('muted'); v.addWidget(ver)
+        vr = QHBoxLayout(); ver = QLabel(f'RAJA PRO للكمبيوتر — الإصدار {api.APP_VERSION}'); ver.setObjectName('muted'); vr.addWidget(ver)
+        chk = QPushButton('التحقق من التحديثات'); chk.clicked.connect(lambda: self.check_update(manual=True)); vr.addWidget(chk); vr.addStretch(1); v.addLayout(vr)
         v.addStretch(1); scroll.setWidget(page)
         return scroll
 
@@ -754,6 +758,40 @@ class Window(QMainWindow):
         i = next((i for i, c in enumerate(channels) if item_id(c, 'live') == str(iid)), -1) if iid else -1
         if i >= 0: self.play('live', channels[i], channels, i)
         elif force: self.toast('لا توجد قناة سابقة بعد' if not iid else 'جاري تحميل القنوات...')
+
+    # ---------- in-app update ----------
+    def check_update(self, manual=False):
+        if self.demo: return
+        def done(manifest):
+            self.update_info = manifest
+            if manifest:
+                self.update_btn.setText(f"⬆  تحديث {manifest['version']}"); self.update_btn.show()
+                if manual: self.start_update()
+            elif manual: self.toast('عندك أحدث إصدار', 4)
+        def fail(message):
+            if manual: self.toast(message)
+        self.task(updater.check, done, fail)
+
+    def start_update(self):
+        m = getattr(self, 'update_info', None)
+        if not m: return
+        notes = str(m.get('notes') or '').strip()
+        ask = QMessageBox(QMessageBox.Icon.Question, 'تحديث RAJA PRO', f"الإصدار {m['version']} متوفر." + (f"\n\nالجديد:\n{notes}" if notes else '') + '\n\nيتم التنزيل ثم يعيد البرنامج تشغيل نفسه.', parent=self)
+        yes = ask.addButton('تحديث الآن', QMessageBox.ButtonRole.AcceptRole); ask.addButton('لاحقاً', QMessageBox.ButtonRole.RejectRole); ask.exec()
+        if ask.clickedButton() is not yes: return
+        if not updater.can_install():
+            QDesktopServices.openUrl(QUrl(m['url'])); return
+        self.update_btn.setEnabled(False); self.update_btn.setText('جاري التنزيل...')
+        bridge = Signals(); bridge.done.connect(lambda pct: self.update_btn.setText(f'جاري التنزيل {pct}%'))
+        self.update_bridge = bridge
+        def done(folder):
+            self.save_progress(); self.player.stop(); self.toast('جاري تثبيت التحديث...')
+            try: updater.apply_and_restart(folder)
+            except OSError: self.update_btn.setEnabled(True); self.update_btn.setText('تعذر التثبيت، حاول مرة ثانية'); return
+            QApplication.instance().quit()
+        def fail(message):
+            self.update_btn.setEnabled(True); self.update_btn.setText(f"⬆  تحديث {m['version']}"); self.toast(message)
+        self.task(lambda: updater.download(m, bridge.done.emit), done, fail)
 
     def select_tab(self, key):
         b = self.tab_buttons.get(key)
