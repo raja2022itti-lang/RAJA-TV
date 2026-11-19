@@ -1768,6 +1768,21 @@ def demo_picture(window):
     p.end(); window.view.before = img if window.view.compare else None; window.view.image = img; window.view.repaint()
 
 
+def picture_match(window):
+    """How closely what the picture path drew matches the test pattern (1.0 = same; catches black, flipped or garbled output)."""
+    v = window.view; shot = v.grabFramebuffer().convertToFormat(QImage.Format.Format_RGB32); src = v.image
+    if src is None or shot.isNull(): return 'no picture'
+    from glvideo import fit
+    x, y, w, h = fit(src.width(), src.height(), shot.width(), shot.height())
+    def arr(img, cx, cy, cw, ch):
+        img = img.copy(cx, cy, cw, ch).scaled(160, 90, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_RGB32)
+        a = np.frombuffer(img.constBits(), np.uint8).reshape(90, img.bytesPerLine())[:, :640].reshape(90, 160, 4)[..., :3].astype(float)
+        return a.mean(2)
+    a, b = arr(shot, x, y, w // 2, h), arr(src, 0, 0, src.width() // 2, src.height())  # left half: the processed side
+    a, b = a - a.mean(), b - b.mean()
+    return round(float((a * b).sum() / max(1e-6, (np.sqrt((a * a).sum() * (b * b).sum())))), 3)
+
+
 def run_demo(window, app, shots):
     """Walks every screen once with offline data; exits non-zero if any step raises."""
     failures = []
@@ -1787,8 +1802,8 @@ def run_demo(window, app, shots):
         lambda: window.toggle_play_favorite(), lambda: window.step(1),
         lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), window.store.set('upscale', True), setattr(window, 'compare_on', True), window.apply_picture()), shot('player-filters'),
         lambda: (window.store.set('cartoon', 1440), window.apply_picture()), lambda: demo_picture(window), None, shot('player-cartoon'),
-        lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran'), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
-        lambda: demo_picture(window), None, shot('player-gpu-picture'), lambda: print('gpu picture path:', 'on' if window.view.ok else 'off (CPU fallback)'),
+        lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran', '| match with source:', picture_match(window)), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
+        lambda: demo_picture(window), None, shot('player-gpu-picture'), lambda: print('gpu picture path:', 'on' if window.view.ok else 'off (CPU fallback)', '| match with source:', picture_match(window)),
         lambda: setattr(window, 'compare_on', False),
         lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.store.set('upscale', False), window.apply_picture()), lambda: window.escape(),
         lambda: window.open_mode('movie'), lambda: window.open_item(window.grid['movie'].item(0), window.grid['movie']), None, shot('movie-details'),
