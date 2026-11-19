@@ -14,7 +14,10 @@ from PySide6.QtGui import (QBrush, QColor, QCursor, QFont, QIcon, QKeySequence, 
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QFrame, QMenu, QHBoxLayout,
     QComboBox, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea,
     QSizePolicy, QSlider, QStackedWidget, QStyle, QVBoxLayout, QWidget)
-from PySide6.QtMultimedia import QAudioOutput, QMediaMetaData, QMediaPlayer
+from PySide6.QtMultimedia import QAudioOutput, QMediaMetaData, QMediaPlayer, QVideoSink
+from PySide6.QtGui import QImage
+import numpy as np
+import filters
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtSvg import QSvgRenderer
@@ -331,6 +334,7 @@ class Window(QMainWindow):
 
         self.audio = QAudioOutput(self); self.audio.setVolume(.8)
         self.player = QMediaPlayer(self); self.player.setAudioOutput(self.audio); self.player.setVideoOutput(self.video)
+        self.apply_picture()
         self.player.positionChanged.connect(self.on_position); self.player.durationChanged.connect(self.on_duration)
         self.player.playbackStateChanged.connect(self.on_state); self.player.mediaStatusChanged.connect(self.on_media)
         self.player.errorOccurred.connect(lambda *_: self.on_error())
@@ -1355,6 +1359,7 @@ class Window(QMainWindow):
         self.p_epg = QLabel(''); self.p_epg.setObjectName('muted'); tv.addWidget(self.p_epg); t.addLayout(tv, 1)
         self.p_note = QLabel(''); self.p_note.setObjectName('muted'); t.addWidget(self.p_note)
         self.p_fav = QPushButton('☆'); self.p_fav.setToolTip('المفضلة  (S)'); self.p_fav.clicked.connect(self.toggle_play_favorite); t.addWidget(self.p_fav)
+        self.p_picture = QPushButton('الصورة ✨'); self.p_picture.setToolTip('منظّف البكسلة وتحسين الألوان الذكي  (P)'); self.p_picture.clicked.connect(self.show_picture_menu); t.addWidget(self.p_picture)
         self.p_tracks = QPushButton('الصوت والترجمة'); self.p_tracks.setToolTip('اختيار لغة الصوت والترجمة  (A)'); self.p_tracks.clicked.connect(self.show_tracks_menu); t.addWidget(self.p_tracks)
         self.p_list_btn = QPushButton('قائمة القنوات'); self.p_list_btn.setCheckable(True); self.p_list_btn.setChecked(True)
         self.p_list_btn.toggled.connect(lambda on: self.side.setVisible(on)); t.addWidget(self.p_list_btn)
@@ -1363,7 +1368,11 @@ class Window(QMainWindow):
         self.side = PickList(); self.side.setObjectName('side'); self.side.setFixedWidth(300); self.side.opened.connect(self.play_side)
         mid.addWidget(self.side)
         self.video = QVideoWidget(); self.video.setStyleSheet('background:black;'); self.video.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        mid.addWidget(self.video, 1); v.addLayout(mid, 1)
+        self.view = VideoView(); self.sink = QVideoSink(self)
+        self.sink.videoFrameChanged.connect(self.view.on_frame)
+        self.sink.subtitleTextChanged.connect(lambda text: (setattr(self.view, 'subtitle', text), self.view.update()))
+        self.screens = QStackedWidget(); self.screens.addWidget(self.video); self.screens.addWidget(self.view)
+        mid.addWidget(self.screens, 1); v.addLayout(mid, 1)
         self.p_controls = QFrame(); self.p_controls.setObjectName('pbar'); self.p_controls.setFixedHeight(64)
         self.p_controls.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         c = QHBoxLayout(self.p_controls); c.setContentsMargins(16, 0, 16, 0); c.setSpacing(6)
@@ -1383,7 +1392,7 @@ class Window(QMainWindow):
         self.volume.setFocusPolicy(Qt.FocusPolicy.NoFocus); self.volume.valueChanged.connect(self.set_volume); c.addWidget(self.volume)
         self.b_full = icon_button('', 'ملء الشاشة  (F)', self.toggle_fullscreen)
         v.addWidget(self.p_controls)
-        self.video.installEventFilter(self)
+        self.video.installEventFilter(self); self.view.installEventFilter(self)
         return page
 
     def play(self, kind, x, queue, index):
@@ -1451,6 +1460,28 @@ class Window(QMainWindow):
             if self.detail_kind == 'movie': self.update_resume_button()
             elif self.series and self.season_group.checkedButton(): self.show_episodes(self.season_group.checkedButton().property('season'))
             self.d_episodes.setFocus()
+
+    # ---------- picture: pixel cleaner and smart colours (off by default, like the TV) ----------
+    def apply_picture(self):
+        level = int(self.store.get('pixel_cleaner') or 0); colors = bool(self.store.get('smart_colors'))
+        self.view.level, self.view.colors = level, colors
+        on = bool(level or colors)
+        want = self.sink if on else self.video
+        if self.player.videoOutput() is not want:
+            self.player.setVideoOutput(want); self.view.clear(); self.view.enhancer = filters.Enhancer()
+        self.screens.setCurrentWidget(self.view if on else self.video)
+        self.p_picture.setText('الصورة ✨' + (' •' if on else ''))
+
+    def show_picture_menu(self):
+        menu = QMenu(self); level = int(self.store.get('pixel_cleaner') or 0)
+        menu.addSection('منظّف البكسلة')
+        for value, text in ((0, 'إيقاف'), (1, 'خفيف'), (2, 'متوسط'), (3, 'قوي')):
+            a = menu.addAction(text); a.setCheckable(True); a.setChecked(level == value)
+            a.triggered.connect(lambda checked=False, v=value: (self.store.set('pixel_cleaner', v), self.apply_picture(), self.player_note('منظّف البكسلة: ' + ('إيقاف', 'خفيف', 'متوسط', 'قوي')[v])))
+        menu.addSeparator()
+        c = menu.addAction('تحسين الألوان الذكي'); c.setCheckable(True); c.setChecked(bool(self.store.get('smart_colors')))
+        c.triggered.connect(lambda on: (self.store.set('smart_colors', on), self.apply_picture(), self.player_note('تحسين الألوان: ' + ('يعمل' if on else 'متوقف'))))
+        menu.exec(self.p_picture.mapToGlobal(QPoint(0, self.p_picture.height())))
 
     # ---------- progress, guide, tracks, reconnect ----------
     def save_progress(self):
@@ -1601,7 +1632,7 @@ class Window(QMainWindow):
                 self.p_top.hide(); self.p_controls.hide(); self.side.hide(); self.player_page.setCursor(Qt.CursorShape.BlankCursor)
 
     def eventFilter(self, obj, event):
-        if obj is self.video and event.type() == QEvent.Type.MouseButtonDblClick:
+        if obj in (self.video, getattr(self, 'view', None)) and event.type() == QEvent.Type.MouseButtonDblClick:
             self.toggle_fullscreen(); return True
         return super().eventFilter(obj, event)
 
@@ -1615,7 +1646,7 @@ class Window(QMainWindow):
             ('Ctrl+F', on_shell(self.focus_search)), ('Ctrl+5', on_shell(self.open_matches)), ('Ctrl+6', on_shell(self.open_account)),
             ('Ctrl+7', on_shell(lambda: self.open_downloads())),
             ('Ctrl+K', on_shell(lambda: (self.global_search.setFocus(), self.global_search.selectAll()))),
-            ('S', on_player(self.toggle_play_favorite)), ('A', on_player(lambda: self.show_tracks_menu() if self.p_tracks.isVisible() else None)),
+            ('S', on_player(self.toggle_play_favorite)), ('P', on_player(self.show_picture_menu)), ('A', on_player(lambda: self.show_tracks_menu() if self.p_tracks.isVisible() else None)),
             ('Space', on_player(self.toggle_play)), ('K', on_player(self.toggle_play)),
             ('Left', on_player(lambda: self.skip(-10000))), ('Right', on_player(lambda: self.skip(10000))),
             ('Up', on_player(lambda: self.nudge_volume(5))), ('Down', on_player(lambda: self.nudge_volume(-5))),
@@ -1645,6 +1676,53 @@ class Window(QMainWindow):
 
     def closeEvent(self, event):
         self.save_progress(); self.player.stop(); super().closeEvent(event)
+
+
+class VideoView(QWidget):
+    """Shows video frames after the picture filters (pixel cleaner, smart colours). Used only while a filter is on."""
+    def __init__(self):
+        super().__init__(); self.image = None; self.frame = None; self.pending = False; self.subtitle = ''
+        self.level = 0; self.colors = False; self.enhancer = filters.Enhancer()
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
+
+    def on_frame(self, frame):
+        self.frame = frame
+        if not self.pending: self.pending = True; QTimer.singleShot(0, self.process)  # keep only the newest frame
+
+    def process(self):
+        self.pending = False; frame, self.frame = self.frame, None
+        if frame is None or not frame.isValid(): return
+        img = frame.toImage()
+        if img.isNull(): return
+        if img.width() > 1280: img = img.scaledToWidth(1280, Qt.TransformationMode.SmoothTransformation)
+        img = img.convertToFormat(QImage.Format.Format_RGB32); w, h = img.width(), img.height()
+        arr = np.frombuffer(img.constBits(), np.uint8).reshape(h, img.bytesPerLine())[:, :w * 4].reshape(h, w, 4)
+        if self.level:
+            f = {1: .75, 2: .6, 3: .45}[self.level]
+            soft = img.scaled(max(1, int(w * f)), max(1, int(h * f)), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+            soft = soft.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_RGB32)
+            sarr = np.frombuffer(soft.constBits(), np.uint8).reshape(h, soft.bytesPerLine())[:, :w * 4].reshape(h, w, 4)
+            arr = filters.clean(arr, sarr, self.level)
+        if self.colors: arr = self.enhancer.apply(arr)
+        arr = np.ascontiguousarray(arr)
+        self.image = QImage(arr.data, w, h, w * 4, QImage.Format.Format_RGB32).copy(); self.update()
+
+    def clear(self):
+        self.image = None; self.subtitle = ''; self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self); p.fillRect(self.rect(), Qt.GlobalColor.black)
+        if self.image:
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            size = self.image.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+            x, y = (self.width() - size.width()) // 2, (self.height() - size.height()) // 2
+            p.drawImage(QRectF(x, y, size.width(), size.height()), self.image)
+        if self.subtitle:
+            f = QFont('Segoe UI', max(14, self.height() // 26)); f.setBold(True); p.setFont(f)
+            box = QRectF(40, self.height() * .70, self.width() - 80, self.height() * .26)
+            p.setPen(QColor(0, 0, 0)); [p.drawText(box.translated(dx, dy), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom | Qt.TextFlag.TextWordWrap, self.subtitle) for dx, dy in ((2, 2), (-2, 2), (2, -2), (-2, -2))]
+            p.setPen(QColor('white')); p.drawText(box, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom | Qt.TextFlag.TextWordWrap, self.subtitle)
+        p.end()
 
 
 class PickList(QListWidget):
@@ -1729,7 +1807,9 @@ def run_demo(window, app, shots):
         lambda: window.step(1), lambda: window.toggle_fullscreen(), shot('fullscreen'), lambda: window.escape(), lambda: window.close_player(),
         lambda: window.escape(), lambda: window.go_home(), lambda: window.open_featured(), lambda: window.escape(),
         lambda: window.open_mode('live'), lambda: window.open_item(window.grid['live'].item(0), window.grid['live']), shot('live-player'),
-        lambda: window.toggle_play_favorite(), lambda: window.step(1), lambda: window.escape(),
+        lambda: window.toggle_play_favorite(), lambda: window.step(1),
+        lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), window.apply_picture()), shot('player-filters'),
+        lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.apply_picture()), lambda: window.escape(),
         lambda: window.open_mode('movie'), lambda: window.open_item(window.grid['movie'].item(0), window.grid['movie']), None, shot('movie-details'),
         lambda: window.toggle_detail_favorite(), lambda: window.play_detail(), lambda: window.escape(), lambda: window.escape(),
         lambda: window.open_mode('movie'), lambda: window.cats.setCurrentRow(1), None, shot('favorites'),

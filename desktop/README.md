@@ -1,5 +1,9 @@
 # RAJA PRO — Windows preview
 
+## v0.6.0 (Nov 19 2026)
+- Player «الصورة ✨» (P): pixel cleaner (off/light/medium/strong) and smart colour enhancement (adaptive contrast, dark-scene lift, colour where lacking; an image-analysis algorithm, not a neural network). Both off by default; frames go through numpy only while one is on.
+- Updater helper runs hidden and no longer waits on a process id (0.5.1 fix).
+
 ## v0.5.0 (Nov 19 2026)
 - Official RAJA PRO icon and falcon logo from the TV app (`assets/`).
 - Title requests to the provider through RAJA Panel (IMDb suggestions, film or series, year, seasons, subtitled or dubbed) and «طلباتي» with each status.

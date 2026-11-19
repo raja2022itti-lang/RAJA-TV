@@ -165,3 +165,16 @@ class UpdaterTests(unittest.TestCase):
 
 
 if __name__ == '__main__': unittest.main()
+
+
+class FilterTests(unittest.TestCase):
+    def test_filters_keep_shape_and_change_dull_frames(self):
+        import numpy as np, filters
+        rng = np.random.default_rng(1)
+        frame = (rng.integers(90, 140, (72, 128, 4))).astype(np.uint8)
+        e = filters.Enhancer(); out = e.apply(frame)
+        self.assertEqual(out.shape, frame.shape); self.assertEqual(out.dtype, np.uint8)
+        self.assertGreater(out[..., :3].std(), frame[..., :3].std())
+        soft = np.full_like(frame, 100)
+        self.assertEqual(filters.clean(frame, soft, 0) is frame, True)
+        self.assertLess(np.abs(filters.clean(frame, soft, 3).astype(int) - 100).mean(), np.abs(frame.astype(int) - 100).mean())
