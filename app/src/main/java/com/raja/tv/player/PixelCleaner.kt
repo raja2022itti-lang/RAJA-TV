@@ -96,7 +96,36 @@ object PixelCleaner {
     /** Called (on the main thread) when the cleaner stopped itself; the text is for the log. */
     var onTrip: ((String) -> Unit)? = null
 
-    private val effects: List<Effect> = listOf(PixelCleanEffect())
+    /** Called (on the main thread) when «رفع دقة الصورة» stopped itself. */
+    var onUpscaleTrip: ((String) -> Unit)? = null
+
+    private val cleanEffect: Effect = PixelCleanEffect()
+
+    /** «رفع دقة الصورة» (independent of the cleaner); off after it stopped itself for being too heavy. */
+    @Volatile
+    private var upscaleTripped = false
+
+    fun upscaleOn(): Boolean = !upscaleTripped && Repo.store.upscale
+
+    private var upscaleEffects: List<Effect>? = null
+    private var appContext: Context? = null
+
+    /** The effects for what the viewer chose: the cleaner first (on the stream's own 8x8 grid), then the upscale. */
+    private fun wanted(level: CleanLevel): List<Effect> {
+        val out = ArrayList<Effect>()
+        if (level != CleanLevel.OFF) out += cleanEffect
+        if (upscaleOn()) {
+            val ctx = appContext
+            if (ctx != null) {
+                val list = upscaleEffects ?: listOf(
+                    UpscaleEffect(Upscaler.screen(ctx)),
+                    SharpenEffect { Upscaler.sharpness(Upscaler.lastIn, Upscaler.lastOut) }
+                ).also { upscaleEffects = it }
+                out += list
+            }
+        }
+        return out
+    }
 
     /** Players that were given the effect list at least once (their video path is set up for it). */
     private val known = WeakHashMap<ExoPlayer, Boolean>()
@@ -111,9 +140,10 @@ object PixelCleaner {
      * For a player just built, before it plays: gives it the effect when the viewer chose a level.
      * While the cleaner is off this does nothing at all, so the normal video path stays untouched.
      */
-    fun prepare(player: ExoPlayer) {
+    fun prepare(context: Context, player: ExoPlayer) {
+        appContext = context.applicationContext
         val level = saved()
-        if (level != CleanLevel.OFF) enable(player, level)
+        if (level != CleanLevel.OFF || upscaleOn()) enable(player, level)
     }
 
     /**
@@ -124,8 +154,15 @@ object PixelCleaner {
      */
     fun choose(player: ExoPlayer, level: CleanLevel): Boolean {
         Repo.store.cleanLevel = level.id
+        if (level == CleanLevel.OFF && upscaleOn()) {
+            // The upscale stays: only the cleaner leaves the chain (changing the chain rebuilds the video path).
+            shaderLevel = CleanLevel.OFF
+            enable(player, level)
+            return true
+        }
         if (level == CleanLevel.OFF) {
             shaderLevel = CleanLevel.OFF
+            current.remove(player)
             if (active.remove(player) != null) {
                 try {
                     player.setVideoEffects(emptyList())
@@ -137,14 +174,47 @@ object PixelCleaner {
         }
         tripped = false
         val fresh = !known.containsKey(player)
+        val before = current[player]
         enable(player, level)
-        return fresh && active.containsKey(player)
+        // Same chain as before (only the level changed): the shader picks the new level up on the next frame.
+        return active.containsKey(player) && (fresh || before != current[player])
     }
+
+    /**
+     * The viewer turned «رفع دقة الصورة» on or off while [player] is on screen. Returns true when the stream
+     * must be opened again for it to show (the size of the video path changes).
+     */
+    fun chooseUpscale(context: Context, player: ExoPlayer, on: Boolean): Boolean {
+        appContext = context.applicationContext
+        Repo.store.upscale = on
+        if (on) upscaleTripped = false
+        val level = saved()
+        if (!on && level == CleanLevel.OFF) {
+            current.remove(player)
+            if (active.remove(player) != null) {
+                try {
+                    player.setVideoEffects(emptyList())
+                } catch (e: Throwable) {
+                    // A player that is already released.
+                }
+                return true
+            }
+            return false
+        }
+        enable(player, level)
+        return active.containsKey(player)
+    }
+
+    /** What each player was given last (to tell whether the chain changed). */
+    private val current = WeakHashMap<ExoPlayer, List<Effect>>()
 
     private fun enable(player: ExoPlayer, level: CleanLevel) {
         shaderLevel = level
+        val list = wanted(level)
+        if (list.isEmpty()) return
         try {
-            player.setVideoEffects(effects)
+            player.setVideoEffects(list)
+            current[player] = list
             active[player] = true
             if (!known.containsKey(player)) {
                 known[player] = true
@@ -157,9 +227,27 @@ object PixelCleaner {
 
     /** Stops the cleaner everywhere and keeps it off: playback goes on with the original picture. */
     private fun trip(why: String) {
+        // The upscale is the heavier one: it goes first, and the cleaner keeps running when it was on.
+        if (upscaleOn()) {
+            upscaleTripped = true
+            Repo.store.upscale = false
+            val level = saved()
+            for (p in active.keys.toList()) {
+                try {
+                    if (level != CleanLevel.OFF) { val l = wanted(level); p.setVideoEffects(l); current[p] = l }
+                    else { p.setVideoEffects(emptyList()); current.remove(p) }
+                } catch (e: Throwable) {
+                    // A player that is already released.
+                }
+            }
+            if (level == CleanLevel.OFF) active.clear()
+            onUpscaleTrip?.invoke(why)
+            return
+        }
         tripped = true
         shaderLevel = CleanLevel.OFF
         Repo.store.cleanLevel = 0
+        current.clear()
         for (p in active.keys.toList()) {
             try {
                 p.setVideoEffects(emptyList())

@@ -163,6 +163,11 @@ class Store(context: Context) {
         get() = sp.getInt("clean_level", 0)
         set(v) = sp.edit().putInt("clean_level", v).apply()
 
+    /** «رفع دقة الصورة»: off by default, independent of the pixel cleaner. */
+    var upscale: Boolean
+        get() = sp.getBoolean("upscale", false)
+        set(v) = sp.edit().putBoolean("upscale", v).apply()
+
     /** "ar" or "en"; null until the viewer picks one. */
     var language: String?
         get() = sp.getString("language", null)

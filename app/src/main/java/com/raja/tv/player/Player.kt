@@ -178,7 +178,7 @@ internal fun buildPlayer(context: Context, live: Boolean, clean: Boolean = false
         .setWakeMode(C.WAKE_MODE_NETWORK)
         .build()
     // Pixel cleaner (experimental): does nothing at all unless the viewer chose a level.
-    if (clean) PixelCleaner.prepare(built)
+    if (clean) PixelCleaner.prepare(context, built)
     return built
 }
 
@@ -588,8 +588,10 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
         player.addListener(listener)
         PixelCleaner.onTrip = { show(S.CleanTripped.t) }
+        PixelCleaner.onUpscaleTrip = { show(S.UpscaleTripped.t) }
         onDispose {
             PixelCleaner.onTrip = null
+            PixelCleaner.onUpscaleTrip = null
             saveVod()
             player.removeListener(listener)
             if (!handedBack.value) player.release()
@@ -912,6 +914,22 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (panel == Panel.TRACKS) {
             TracksPanel(
                 player, live, aspect,
+                upscale = PixelCleaner.upscaleOn(),
+                onUpscale = { on ->
+                    val restart = PixelCleaner.chooseUpscale(context, player, on)
+                    show(if (on) S.UpscaleOnNote.t else S.UpscaleOffNote.t)
+                    if (restart) {
+                        // The picture's size through the video path changes: the same stream is opened again once.
+                        val now = player.currentMediaItem
+                        val at = player.currentPosition
+                        if (now != null) {
+                            player.stop()
+                            if (!live && at > 0) player.setMediaItem(now, at) else player.setMediaItem(now)
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
+                    }
+                },
                 cleanLevel = PixelCleaner.saved().id,
                 onClean = { id ->
                     val lvl = CleanLevel.of(id)
@@ -1257,6 +1275,8 @@ private fun TracksPanel(
     player: ExoPlayer,
     live: Boolean,
     aspect: Int,
+    upscale: Boolean,
+    onUpscale: (Boolean) -> Unit,
     cleanLevel: Int,
     onClean: (Int) -> Unit,
     /** null: no commentary option; false: off; true: on. */
@@ -1336,6 +1356,8 @@ private fun TracksPanel(
             }
         }
         ASPECTS.forEachIndexed { i, a -> out += Opt(S.PictureSize.t, a.second.t, i == aspect) { onAspect(i) } }
+        out += Opt(S.UpscaleSection.t, S.UpscaleOff.t, !upscale) { onUpscale(false) }
+        out += Opt(S.UpscaleSection.t, S.UpscaleOn.t, upscale) { onUpscale(true) }
         CleanLevel.values().forEach { l ->
             out += Opt(S.CleanSection.t, cleanName(l), l.id == cleanLevel) { onClean(l.id) }
         }
