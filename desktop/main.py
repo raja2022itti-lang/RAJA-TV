@@ -6,12 +6,12 @@ from datetime import datetime, timedelta, timezone
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import (QByteArray, QEvent, QLocale, QObject, QPoint, QRectF, QRunnable, QSize, Qt, QThreadPool,
+from PySide6.QtCore import (QByteArray, QEvent, QFile, QIODevice, QLocale, QObject, QPoint, QRectF, QRunnable, QSize, Qt, QThreadPool,
     QTimer, QUrl, Signal)
 from PySide6.QtGui import (QBrush, QColor, QCursor, QFont, QIcon, QKeySequence, QLinearGradient, QPainter,
     QPainterPath, QPixmap, QShortcut, QDesktopServices)
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QFrame, QMenu, QHBoxLayout,
-    QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea,
+    QComboBox, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton, QScrollArea,
     QSizePolicy, QSlider, QStackedWidget, QStyle, QVBoxLayout, QWidget)
 from PySide6.QtMultimedia import QAudioOutput, QMediaMetaData, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -311,7 +311,7 @@ class Window(QMainWindow):
     def __init__(self, demo=False):
         super().__init__()
         self.demo = demo
-        self.setWindowTitle('RAJA PRO'); self.setWindowIcon(QIcon(logo_pixmap(256)))
+        self.setWindowTitle('RAJA PRO'); self.setWindowIcon(QIcon(str(resource('assets/icon.png'))) if resource('assets/icon.png').exists() else QIcon(logo_pixmap(256)))
         self.resize(1360, 840); self.setMinimumSize(980, 640)
         self.pool = QThreadPool.globalInstance(); self.tasks = set(); self.account = None; self.session = 0
         self.data = {}; self.loading = set(); self.failed = set(); self.icons = {}
@@ -473,12 +473,14 @@ class Window(QMainWindow):
             self.refresh_content(quiet=True)
         else:
             for mode in MODES: self.load_mode(mode)
-        self.load_guide(); self.load_info()
+        self.dl_stop = False; self.load_guide(); self.load_info(); QTimer.singleShot(2000, self.pump_downloads)
         if not self.demo and not getattr(self, 'update_checked', False): self.update_checked = True; QTimer.singleShot(3000, self.check_update)
 
     def sign_out(self):
         self.save_progress()
         self.session += 1; self.player.stop(); self.set_fullscreen(False); self.rotate.stop(); self.images.reset_queue()
+        self.dl_stop = True
+        if self.dl_reply: self.dl_reply.abort()
         self.store.data['last_user'] = ''; self.store.save()
         self.account = None; self.data = {}; self.raw = {}; self.series = None; self.detail = None; self.episodes = []; self.queue = []; self.featured = []; self.info = None
         for view in self.views: view.clear()
@@ -493,8 +495,9 @@ class Window(QMainWindow):
         brand = QLabel('RAJA PRO'); brand.setObjectName('brand'); h.addWidget(brand); h.addSpacing(28)
         self.tabs = QButtonGroup(self); self.tabs.setExclusive(True); self.tab_buttons = {}
         tabs = [('home', 'الرئيسية', 'Ctrl+1'), ('live', 'القنوات', 'Ctrl+2'), ('movie', 'الأفلام', 'Ctrl+3'), ('series', 'المسلسلات', 'Ctrl+4'),
-                ('matches', 'المباريات', 'Ctrl+5'), ('account', 'حسابي', 'Ctrl+6')]
-        actions = {'home': lambda: self.go_home(), 'matches': lambda: self.open_matches(), 'account': lambda: self.open_account()}
+                ('matches', 'المباريات', 'Ctrl+5'), ('downloads', 'التنزيلات', 'Ctrl+7'), ('account', 'حسابي', 'Ctrl+6')]
+        actions = {'home': lambda: self.go_home(), 'matches': lambda: self.open_matches(), 'account': lambda: self.open_account(),
+                   'downloads': lambda: self.open_downloads()}
         for key, text, shortcut in tabs:
             b = QPushButton(text); b.setObjectName('tab'); b.setCheckable(True); b.setCursor(Qt.CursorShape.PointingHandCursor); b.setToolTip(shortcut)
             b.clicked.connect(lambda checked=False, k=key: actions[k]() if k in actions else self.open_mode(k))
@@ -510,6 +513,7 @@ class Window(QMainWindow):
         self.pages = QStackedWidget(); root.addWidget(self.pages, 1)
         self.pages.addWidget(self.make_home()); self.pages.addWidget(self.make_browse()); self.pages.addWidget(self.make_details())
         self.pages.addWidget(self.make_search()); self.pages.addWidget(self.make_matches()); self.pages.addWidget(self.make_account())
+        self.pages.addWidget(self.make_requests()); self.pages.addWidget(self.make_downloads())
         foot = QHBoxLayout(); foot.setContentsMargins(24, 4, 24, 8)
         self.toast_label = QLabel(''); self.toast_label.setObjectName('muted'); self.toast_label.setWordWrap(True); foot.addWidget(self.toast_label, 1)
         self.retry_btn = QPushButton('إعادة المحاولة'); self.retry_btn.setObjectName('link'); self.retry_btn.hide(); self.retry_btn.clicked.connect(self.retry)
@@ -587,7 +591,8 @@ class Window(QMainWindow):
         self.d_restart = QPushButton('↺  من البداية'); self.d_restart.clicked.connect(lambda: self.play_detail(resume=False))
         self.d_fav = QPushButton('☆  مفضلة'); self.d_fav.clicked.connect(self.toggle_detail_favorite)
         self.d_trailer = QPushButton('🎬  المقطع الدعائي'); self.d_trailer.clicked.connect(self.open_trailer)
-        for b in (self.d_play, self.d_restart, self.d_fav, self.d_trailer): b.setCursor(Qt.CursorShape.PointingHandCursor); acts.addWidget(b)
+        self.d_download = QPushButton('⬇  تنزيل'); self.d_download.setToolTip('للمشاهدة بدون إنترنت'); self.d_download.clicked.connect(self.download_detail)
+        for b in (self.d_play, self.d_restart, self.d_fav, self.d_trailer, self.d_download): b.setCursor(Qt.CursorShape.PointingHandCursor); acts.addWidget(b)
         acts.addStretch(1); info.addLayout(acts)
         self.d_similar_title = QLabel('أفلام مشابهة'); self.d_similar_title.setObjectName('section'); info.addWidget(self.d_similar_title)
         self.d_similar = PosterList('movie', row=True); self.d_similar.opened.connect(lambda item: self.open_item(item, self.d_similar)); info.addWidget(self.d_similar)
@@ -610,7 +615,9 @@ class Window(QMainWindow):
             label = QLabel(text); label.setObjectName('section'); row = PosterList(kind, row=True)
             row.opened.connect(lambda item, r=row: self.open_item(item, r)); self.views.append(row)
             v.addWidget(label); v.addWidget(row); self.s_rows[kind] = (label, row)
-        self.s_empty = QLabel(''); self.s_empty.setObjectName('muted'); v.addWidget(self.s_empty); v.addStretch(1)
+        self.s_empty = QLabel(''); self.s_empty.setObjectName('muted'); v.addWidget(self.s_empty)
+        self.s_ask = QPushButton('ما لقيت اللي تبي؟  اطلبه من المزوّد'); self.s_ask.setObjectName('link'); self.s_ask.clicked.connect(lambda: self.open_requests(self.global_search.text()))
+        v.addWidget(self.s_ask, 0, Qt.AlignmentFlag.AlignLeading); v.addStretch(1)
         scroll.setWidget(page)
         return scroll
 
@@ -687,6 +694,7 @@ class Window(QMainWindow):
         row = QHBoxLayout()
         refresh = QPushButton('تحديث المحتوى والدليل'); refresh.setObjectName('gold'); refresh.clicked.connect(lambda: (self.refresh_content(), self.load_info())); row.addWidget(refresh)
         last = QPushButton('فتح آخر قناة'); last.clicked.connect(lambda: self.open_last_channel(force=True)); row.addWidget(last)
+        req = QPushButton('طلب فيلم أو مسلسل'); req.clicked.connect(lambda: self.open_requests()); row.addWidget(req)
         row.addStretch(1); b.addLayout(row); v.addWidget(box)
         box2 = QFrame(); box2.setObjectName('panel'); c = QVBoxLayout(box2); c.setContentsMargins(22, 18, 22, 18); c.setSpacing(6)
         st = QLabel('الإعدادات'); st.setObjectName('section'); c.addWidget(st)
@@ -758,6 +766,218 @@ class Window(QMainWindow):
         i = next((i for i, c in enumerate(channels) if item_id(c, 'live') == str(iid)), -1) if iid else -1
         if i >= 0: self.play('live', channels[i], channels, i)
         elif force: self.toast('لا توجد قناة سابقة بعد' if not iid else 'جاري تحميل القنوات...')
+
+    # ---------- title requests ----------
+    def make_requests(self):
+        scroll = QScrollArea(); scroll.setWidgetResizable(True)
+        page = QWidget(); v = QVBoxLayout(page); v.setContentsMargins(28, 18, 28, 18); v.setSpacing(12)
+        t = QLabel('اطلب فيلم أو مسلسل'); t.setObjectName('title'); v.addWidget(t)
+        hint = QLabel('يوصل طلبك للمزوّد، وتشوف حالته هنا.'); hint.setObjectName('muted'); v.addWidget(hint)
+        box = QFrame(); box.setObjectName('panel'); f = QVBoxLayout(box); f.setContentsMargins(22, 18, 22, 18); f.setSpacing(10)
+        self.r_title = QLineEdit(); self.r_title.setPlaceholderText('اسم الفيلم أو المسلسل'); f.addWidget(self.r_title)
+        self.r_suggest = PickList(); self.r_suggest.setObjectName('episodes'); self.r_suggest.setMaximumHeight(170); self.r_suggest.hide()
+        self.r_suggest.opened.connect(self.pick_suggestion); f.addWidget(self.r_suggest)
+        self.r_timer = QTimer(self); self.r_timer.setSingleShot(True); self.r_timer.setInterval(450); self.r_timer.timeout.connect(self.suggest_titles)
+        self.r_title.textEdited.connect(lambda *_: (self.r_timer.start(), setattr(self, 'r_poster', '')))
+        row = QHBoxLayout(); row.setSpacing(10)
+        self.r_kind = QComboBox(); self.r_kind.addItem('فيلم', 'movie'); self.r_kind.addItem('مسلسل', 'series'); row.addWidget(self.r_kind)
+        self.r_year = QLineEdit(); self.r_year.setPlaceholderText('السنة'); self.r_year.setFixedWidth(110); row.addWidget(self.r_year)
+        self.r_seasons = QLineEdit(); self.r_seasons.setPlaceholderText('المواسم (مثلاً 1-3)'); self.r_seasons.setFixedWidth(180); row.addWidget(self.r_seasons)
+        self.r_lang = QComboBox(); self.r_lang.addItem('مترجم', 'subtitled'); self.r_lang.addItem('مدبلج', 'dubbed'); row.addWidget(self.r_lang)
+        row.addStretch(1); f.addLayout(row)
+        self.r_kind.currentIndexChanged.connect(lambda *_: self.r_seasons.setVisible(self.r_kind.currentData() == 'series')); self.r_seasons.hide()
+        send = QPushButton('إرسال الطلب'); send.setObjectName('gold'); send.setMinimumHeight(42); send.clicked.connect(self.send_request); f.addWidget(send, 0, Qt.AlignmentFlag.AlignLeading)
+        self.r_state = QLabel(''); self.r_state.setObjectName('muted'); self.r_state.setWordWrap(True); f.addWidget(self.r_state)
+        v.addWidget(box)
+        mine = QLabel('طلباتي'); mine.setObjectName('section'); v.addWidget(mine)
+        self.r_list = QListWidget(); self.r_list.setObjectName('episodes'); self.r_list.setMinimumHeight(240); v.addWidget(self.r_list, 1)
+        scroll.setWidget(page); self.r_poster = ''; self.r_found = []
+        return scroll
+
+    def open_requests(self, title=''):
+        self.rotate.stop(); self.tabs.setExclusive(False)
+        for b in self.tab_buttons.values(): b.setChecked(False)
+        self.tabs.setExclusive(True); self.pages.setCurrentIndex(6)
+        if title: self.r_title.setText(title.strip()); self.r_poster = ''
+        self.r_title.setFocus(); self.load_requests()
+
+    def suggest_titles(self):
+        q = self.r_title.text().strip()
+        if len(q) < 2 or self.demo: self.r_suggest.hide(); return
+        def done(found):
+            if self.r_title.text().strip() != q: return
+            self.r_found = found; self.r_suggest.clear(); self.r_suggest.payload = found
+            for i, r in enumerate(found):
+                kind = 'مسلسل' if 'series' in str(r.get('kind', '')).lower() or 'tv' in str(r.get('kind', '')).lower() else 'فيلم'
+                it = QListWidgetItem(f"{r.get('title', '')}  ({r.get('year', '')})  ·  {kind}"); it.setData(ROLE, i); self.r_suggest.addItem(it)
+            self.r_suggest.setVisible(bool(found))
+        self.task(lambda: api.lookup(q), done, lambda message: self.r_suggest.hide())
+
+    def pick_suggestion(self, item):
+        i = item.data(ROLE) if item else None
+        if not isinstance(i, int) or not 0 <= i < len(self.r_found): return
+        r = self.r_found[i]; self.r_title.setText(str(r.get('title', ''))); self.r_year.setText(str(r.get('year', ''))[:4])
+        series = 'series' in str(r.get('kind', '')).lower() or 'tv' in str(r.get('kind', '')).lower()
+        self.r_kind.setCurrentIndex(1 if series else 0); self.r_poster = str(r.get('poster') or ''); self.r_suggest.hide()
+
+    def send_request(self):
+        if not self.account: return
+        args = (self.r_title.text(), self.r_kind.currentData(), self.r_year.text(), self.r_seasons.text(), self.r_lang.currentData(), self.r_poster)
+        self.r_state.setText('جاري الإرسال...'); account = self.account
+        def done(result):
+            _, again = result
+            self.r_state.setText('طلبته من قبل، وهو عند المزوّد.' if again else 'تم إرسال طلبك ✓')
+            self.r_title.clear(); self.r_year.clear(); self.r_seasons.clear(); self.r_poster = ''; self.load_requests()
+        if self.demo: return done(({}, False))
+        self.task(lambda: api.request_title(account, *args), done, lambda message: self.r_state.setText(message))
+
+    def load_requests(self):
+        if not self.account: return
+        self.r_list.clear(); self.r_list.addItem('جاري التحميل...'); account = self.account
+        def done(items):
+            self.r_list.clear()
+            if not items: self.r_list.addItem('ما عندك طلبات للحين')
+            for r in items:
+                text = ('📺  ' if r.get('kind') == 'series' else '🎬  ') + str(r.get('title', '')) + '     —  ' + api.REQUEST_STATUS.get(str(r.get('status')), 'جديد')
+                if r.get('status') == 'rejected' and r.get('reason'): text += f"\n        {r['reason']}"
+                self.r_list.addItem(text)
+        if self.demo: return done([{'title': 'رحلة الصحراء', 'kind': 'movie', 'status': 'available'}, {'title': 'بيت العائلة', 'kind': 'series', 'status': 'sent'}])
+        self.task(lambda: api.my_requests(account), done, lambda message: (self.r_list.clear(), self.r_list.addItem(message)))
+
+    # ---------- offline downloads ----------
+    def make_downloads(self):
+        page = QWidget(); v = QVBoxLayout(page); v.setContentsMargins(28, 18, 28, 8); v.setSpacing(10)
+        head = QHBoxLayout(); t = QLabel('التنزيلات'); t.setObjectName('title'); head.addWidget(t)
+        self.dl_state = QLabel(''); self.dl_state.setObjectName('muted'); head.addWidget(self.dl_state); head.addStretch(1)
+        folder = QPushButton('فتح المجلد'); folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.download_dir())))); head.addWidget(folder)
+        v.addLayout(head)
+        hint = QLabel('الأفلام والحلقات المنزّلة تشتغل بدون إنترنت. اضغط على العنصر للتشغيل.'); hint.setObjectName('muted'); v.addWidget(hint)
+        self.dl_list = PickList(); self.dl_list.setObjectName('episodes'); self.dl_list.opened.connect(self.play_download); v.addWidget(self.dl_list, 1)
+        row = QHBoxLayout(); row.addStretch(1)
+        stop = QPushButton('إيقاف / حذف المحدد'); stop.clicked.connect(self.remove_download); row.addWidget(stop); v.addLayout(row)
+        self.dl_reply = None; self.dl_file = None; self.dl_current = None; self.dl_stop = False
+        return page
+
+    def download_dir(self):
+        base = Path(tempfile.gettempdir()) / 'raja-pro-demo-videos' if self.demo else Path.home() / 'Videos' / 'RAJA PRO'
+        base.mkdir(parents=True, exist_ok=True)
+        return base
+
+    def downloads(self):
+        section = self.store._section('downloads'); items = section.get('items')
+        return items if isinstance(items, list) else []
+
+    def save_downloads(self, items):
+        self.store._section('downloads')['items'] = items; self.store.save()
+
+    def download_detail(self):
+        if not self.account or not self.detail: return
+        if self.detail_kind == 'movie':
+            x = self.detail; key = self.progress_key('movie', x); title = title_of(x); ext = x.get('container_extension') or 'mp4'
+            entry = {'kind': 'movie', 'stream_id': str(x.get('stream_id', '')), 'image': image_of(x, 'movie')}
+            sid = x.get('stream_id')
+        else:
+            item = self.d_episodes.currentItem(); i = item.data(ROLE) if item else None
+            if not isinstance(i, int) or not 0 <= i < len(self.d_episodes.payload): return self.toast('اختر الحلقة أولاً')
+            e = self.d_episodes.payload[i]; key = self.progress_key('series', e); ext = e.get('container_extension') or 'mp4'
+            title = f"{title_of(self.series)} · الموسم {e.get('season_label', '')} · الحلقة {e.get('episode_num', '')}"
+            entry = {'kind': 'series', 'id': str(e.get('id', '')), 'series_id': str(self.series.get('series_id', '')), 'image': image_of(self.series, 'series')}
+            sid = e.get('id')
+        if any(d['key'] == key for d in self.downloads()): return self.toast('موجود في التنزيلات')
+        try: url = api.stream_url(self.account, self.detail_kind, sid, ext)
+        except api.ServiceError as exc: return self.toast(str(exc))
+        safe = ''.join(c for c in title if c not in '\\/:*?"<>|').strip()[:120] or key.replace(':', '-')
+        path = str(self.download_dir() / f'{safe}.{"".join(c for c in str(ext) if c.isalnum()) or "mp4"}')
+        items = self.downloads() + [{'key': key, 'title': title, 'path': path, 'url': url, 'state': 'waiting', 'pct': 0, **entry}]
+        self.save_downloads(items); self.toast('أُضيف إلى التنزيلات', 4); self.pump_downloads()
+
+    def pump_downloads(self):
+        if self.dl_reply or self.demo or self.dl_stop or not self.account: return self.show_downloads()
+        nxt = next((d for d in self.downloads() if d.get('state') in ('waiting', 'running')), None)
+        if not nxt: return self.show_downloads()
+        part = nxt['path'] + '.part'; self.dl_file = QFile(part)
+        if not self.dl_file.open(QIODevice.OpenModeFlag.WriteOnly): return self.finish_download(nxt['key'], 'failed')
+        req = QNetworkRequest(QUrl(nxt['url'])); req.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader, api.PLAYER_USER_AGENT)
+        req.setAttribute(QNetworkRequest.Attribute.RedirectPolicyAttribute, QNetworkRequest.RedirectPolicy.NoLessSafeRedirectPolicy)
+        self.dl_current = nxt['key']; self.set_download(nxt['key'], state='running')
+        reply = self.dl_reply = self.images.net.get(req)
+        reply.readyRead.connect(lambda r=reply: self.dl_file.write(r.readAll()) if self.dl_file and r is self.dl_reply else None)
+        reply.downloadProgress.connect(self.on_download_progress)
+        reply.finished.connect(self.on_download_done)
+        self.show_downloads()
+
+    def on_download_progress(self, got, total):
+        if total > 0 and self.dl_current:
+            pct = int(got * 100 / total)
+            d = next((d for d in self.downloads() if d['key'] == self.dl_current), None)
+            if d and pct != d.get('pct'):
+                d['pct'] = pct; d['size'] = total
+                if pct % 5 == 0: self.save_downloads(self.downloads())
+                self.show_downloads()
+
+    def on_download_done(self):
+        reply, key = self.dl_reply, self.dl_current
+        if not reply: return
+        ok = reply.error() == QNetworkReply.NetworkError.NoError
+        if ok: self.dl_file.write(reply.readAll())
+        self.dl_file.close(); part = self.dl_file.fileName(); self.dl_file = None; self.dl_reply = None; self.dl_current = None; reply.deleteLater()
+        d = next((d for d in self.downloads() if d['key'] == key), None)
+        if d and ok:
+            try: Path(part).replace(d['path'])
+            except OSError: ok = False
+        elif not d:
+            Path(part).unlink(missing_ok=True)
+        if d and self.dl_stop: self.set_download(key, state='waiting', pct=0); Path(part).unlink(missing_ok=True)
+        elif d: self.finish_download(key, 'done' if ok else 'failed')
+        else: self.pump_downloads()
+
+    def finish_download(self, key, state):
+        self.set_download(key, state=state, pct=100 if state == 'done' else 0)
+        if state == 'done': self.toast('اكتمل التنزيل ✓', 4)
+        self.pump_downloads()
+
+    def set_download(self, key, **values):
+        items = self.downloads()
+        for d in items:
+            if d['key'] == key: d.update(values)
+        self.save_downloads(items)
+
+    def show_downloads(self):
+        if not hasattr(self, 'dl_list'): return
+        items = self.downloads(); current = self.dl_list.currentRow()
+        self.dl_list.clear(); self.dl_list.payload = items
+        labels = {'waiting': 'بالانتظار', 'running': 'جاري التنزيل', 'done': 'جاهز ✓', 'failed': 'فشل — اضغط للمحاولة'}
+        for i, d in enumerate(items):
+            size = f"   {d['size'] / 1_048_576:.0f} م.ب" if d.get('size') else ''
+            pct = f" {d.get('pct', 0)}%" if d.get('state') == 'running' else ''
+            it = QListWidgetItem(f"{'📺' if d.get('kind') == 'series' else '🎬'}  {d['title']}     —  {labels.get(d.get('state'), '')}{pct}{size}")
+            it.setData(ROLE, i); self.dl_list.addItem(it)
+        if not items: self.dl_list.addItem('ما فيه تنزيلات. افتح أي فيلم أو حلقة واضغط ⬇ تنزيل')
+        if 0 <= current < self.dl_list.count(): self.dl_list.setCurrentRow(current)
+        running = sum(1 for d in items if d.get('state') in ('waiting', 'running'))
+        self.dl_state.setText(f'{running} قيد التنزيل' if running else '')
+
+    def open_downloads(self):
+        if not self.account: return
+        self.rotate.stop(); self.select_tab('downloads'); self.pages.setCurrentIndex(7); self.pump_downloads()
+
+    def play_download(self, item):
+        i = item.data(ROLE) if item else None; items = self.downloads()
+        if not isinstance(i, int) or not 0 <= i < len(items): return
+        d = items[i]
+        if d.get('state') == 'failed': self.set_download(d['key'], state='waiting'); return self.pump_downloads()
+        if d.get('state') != 'done': return self.toast('ما خلص التنزيل للحين')
+        x = {'_local': d['path'], 'name': d['title'], '_title': d['title'], 'stream_id': d.get('stream_id'), 'id': d.get('id'), 'stream_icon': d.get('image', '')}
+        self.series = {'series_id': d.get('series_id'), 'name': d['title'], 'cover': d.get('image', '')} if d.get('kind') == 'series' else None
+        self.play(d.get('kind', 'movie'), x, [x], 0)
+
+    def remove_download(self):
+        item = self.dl_list.currentItem(); i = item.data(ROLE) if item else None; items = self.downloads()
+        if not isinstance(i, int) or not 0 <= i < len(items): return
+        d = items.pop(i); self.save_downloads(items)
+        if self.dl_current == d['key'] and self.dl_reply: self.dl_reply.abort()
+        for p in (d['path'], d['path'] + '.part'): Path(p).unlink(missing_ok=True)
+        self.toast('حُذف من التنزيلات', 3); self.pump_downloads()
 
     # ---------- in-app update ----------
     def check_update(self, manual=False):
@@ -1006,6 +1226,7 @@ class Window(QMainWindow):
         self.d_trailer.setVisible(bool(self.trailer)); self.update_fav_button()
         movie = kind == 'movie'
         for w in (self.d_play, self.d_restart, self.d_similar, self.d_similar_title): w.setVisible(movie)
+        self.d_download.setText('⬇  تنزيل' if movie else '⬇  تنزيل الحلقة المحددة')
         for w in (self.seasons_wrap, self.d_episodes): w.setVisible(not movie)
         url = image_of(x, kind)
         if url: self.images.request(url)
@@ -1166,10 +1387,13 @@ class Window(QMainWindow):
 
     def play(self, kind, x, queue, index):
         if not self.account: return
-        if not self.demo:
+        if x.get('_local'):
+            if not Path(x['_local']).exists(): return self.toast('الملف غير موجود على الجهاز')
+            source = QUrl.fromLocalFile(x['_local'])
+        elif not self.demo:
             try:
                 sid = x.get('id') if kind == 'series' else x.get('stream_id')
-                url = api.stream_url(self.account, kind, sid, x.get('container_extension', 'mp4'))
+                source = QUrl(api.stream_url(self.account, kind, sid, x.get('container_extension', 'mp4')))
             except api.ServiceError as exc:
                 return self.toast(str(exc))
         self.save_progress(); self.reconnect.stop(); self.stall.stop()
@@ -1189,13 +1413,14 @@ class Window(QMainWindow):
         self.b_next.setToolTip(('القناة التالية' if live else 'الحلقة التالية') + '  (PageDown)')
         if live: self.fill_side()
         name = title_of(x)
-        if kind == 'series' and self.series: name = f"{title_of(self.series)}  ·  الموسم {x.get('season_label', '')}  ·  الحلقة {x.get('episode_num', '')}"
+        if kind == 'series' and x.get('_title'): name = x['_title']
+        elif kind == 'series' and self.series: name = f"{title_of(self.series)}  ·  الموسم {x.get('season_label', '')}  ·  الحلقة {x.get('episode_num', '')}"
         self.p_title.setText(name); self.player_note('جاري التشغيل...')
         self.update_epg()
         self.seek.setRange(0, 0); self.t_pos.setText('0:00'); self.t_dur.setText('0:00')
         self.player.stop()
-        if not self.demo:
-            self.player.setSource(QUrl(url)); self.player.play()
+        if x.get('_local') or not self.demo:
+            self.player.setSource(source); self.player.play()
         if self.stack.currentIndex() != 2:
             self.stack.setCurrentIndex(2)
         self.player_page.setFocus(); self.show_bars()
@@ -1387,6 +1612,7 @@ class Window(QMainWindow):
             ('Ctrl+1', on_shell(self.go_home)), ('Ctrl+2', on_shell(lambda: self.open_mode('live'))),
             ('Ctrl+3', on_shell(lambda: self.open_mode('movie'))), ('Ctrl+4', on_shell(lambda: self.open_mode('series'))),
             ('Ctrl+F', on_shell(self.focus_search)), ('Ctrl+5', on_shell(self.open_matches)), ('Ctrl+6', on_shell(self.open_account)),
+            ('Ctrl+7', on_shell(lambda: self.open_downloads())),
             ('Ctrl+K', on_shell(lambda: (self.global_search.setFocus(), self.global_search.selectAll()))),
             ('S', on_player(self.toggle_play_favorite)), ('A', on_player(lambda: self.show_tracks_menu() if self.p_tracks.isVisible() else None)),
             ('Space', on_player(self.toggle_play)), ('K', on_player(self.toggle_play)),
@@ -1413,7 +1639,7 @@ class Window(QMainWindow):
             else: self.close_player()
         elif self.stack.currentIndex() == 1 and self.pages.currentIndex() == 2:
             self.details_back()
-        elif self.stack.currentIndex() == 1 and self.pages.currentIndex() in (3, 4, 5):
+        elif self.stack.currentIndex() == 1 and self.pages.currentIndex() in (3, 4, 5, 6, 7):
             self.global_search.clear(); self.go_home()
 
     def closeEvent(self, event):
@@ -1513,6 +1739,9 @@ def run_demo(window, app, shots):
         lambda: window.escape(), lambda: window.escape(),
         lambda: window.open_account(), None, shot('account'), lambda: window.o_adult.setChecked(False), lambda: window.o_adult.setChecked(True),
         lambda: window.open_last_channel(force=True), lambda: window.escape(),
+        lambda: window.open_requests('سر البحر'), None, shot('requests'), lambda: window.send_request(), None,
+        lambda: window.open_mode('movie'), lambda: window.open_item(window.grid['movie'].item(2), window.grid['movie']), lambda: window.download_detail(),
+        lambda: window.open_downloads(), None, shot('downloads'), lambda: window.dl_list.setCurrentRow(0), lambda: window.remove_download(),
         lambda: window.escape(), lambda: window.sign_out(),
     ]
     def run(i=0):

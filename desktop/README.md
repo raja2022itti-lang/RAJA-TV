@@ -1,5 +1,10 @@
 # RAJA PRO — Windows preview
 
+## v0.5.0 (Nov 19 2026)
+- Official RAJA PRO icon and falcon logo from the TV app (`assets/`).
+- Title requests to the provider through RAJA Panel (IMDb suggestions, film or series, year, seasons, subtitled or dubbed) and «طلباتي» with each status.
+- Offline downloads of films and episodes to `Videos\RAJA PRO`, resumed after restart, played without internet; «التنزيلات» tab (Ctrl+7).
+
 ## In-app update (v0.4.0)
 The app checks `-Download` release tag `raja-pro-windows` for `RAJA-PRO-Windows.json` (version, notes, SHA-256, zip link). A newer version shows «⬆ تحديث» in the top bar; it downloads, checks the hash, swaps the files after closing and restarts. Settings stay in %APPDATA%. Publishing happens only from a manual workflow run with `publish` ticked.
 
