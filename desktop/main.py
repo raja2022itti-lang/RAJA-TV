@@ -18,6 +18,7 @@ from PySide6.QtMultimedia import QAudioOutput, QMediaMetaData, QMediaPlayer, QVi
 from PySide6.QtGui import QImage
 import numpy as np
 import filters
+from glvideo import GLVideo
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 from PySide6.QtSvg import QSvgRenderer
@@ -1368,7 +1369,7 @@ class Window(QMainWindow):
         self.side = PickList(); self.side.setObjectName('side'); self.side.setFixedWidth(300); self.side.opened.connect(self.play_side)
         mid.addWidget(self.side)
         self.video = QVideoWidget(); self.video.setStyleSheet('background:black;'); self.video.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.view = VideoView(); self.sink = QVideoSink(self)
+        self.view = GLVideo(); self.sink = QVideoSink(self)
         self.sink.videoFrameChanged.connect(self.view.on_frame)
         self.sink.subtitleTextChanged.connect(lambda text: (setattr(self.view, 'subtitle', text), self.view.update()))
         self.screens = QStackedWidget(); self.screens.addWidget(self.video); self.screens.addWidget(self.view)
@@ -1463,9 +1464,10 @@ class Window(QMainWindow):
 
     # ---------- picture: pixel cleaner and smart colours (off by default, like the TV) ----------
     def apply_picture(self):
-        level = int(self.store.get('pixel_cleaner') or 0); colors = bool(self.store.get('smart_colors'))
-        self.view.level, self.view.colors = level, colors; self.view.compare = bool(getattr(self, 'compare_on', False)) and bool(level or colors)
-        on = bool(level or colors)
+        level = int(self.store.get('pixel_cleaner') or 0); colors = bool(self.store.get('smart_colors')); upscale = bool(self.store.get('upscale'))
+        self.view.level, self.view.colors, self.view.upscale = level, colors, upscale
+        on = bool(level or colors or upscale)
+        self.view.compare = bool(getattr(self, 'compare_on', False)) and on
         want = self.sink if on else self.video
         if self.player.videoOutput() is not want:
             self.player.setVideoOutput(want); self.view.clear(); self.view.enhancer = filters.Enhancer()
@@ -1479,11 +1481,14 @@ class Window(QMainWindow):
             a = menu.addAction(text); a.setCheckable(True); a.setChecked(level == value)
             a.triggered.connect(lambda checked=False, v=value: (self.store.set('pixel_cleaner', v), self.apply_picture(), self.player_note('منظّف البكسلة: ' + ('إيقاف', 'خفيف', 'متوسط', 'قوي')[v])))
         menu.addSeparator()
+        u = menu.addAction('رفع دقة الصورة'); u.setCheckable(True); u.setChecked(bool(self.store.get('upscale')))
+        u.triggered.connect(lambda on: (self.store.set('upscale', on), self.apply_picture(), self.player_note('رفع دقة الصورة: ' + ('يعمل' if on else 'متوقف'))))
+        menu.addSeparator()
         c = menu.addAction('تحسين الألوان الذكي'); c.setCheckable(True); c.setChecked(bool(self.store.get('smart_colors')))
         c.triggered.connect(lambda on: (self.store.set('smart_colors', on), self.apply_picture(), self.player_note('تحسين الألوان: ' + ('يعمل' if on else 'متوقف'))))
         menu.addSeparator()
         k = menu.addAction('مقارنة قبل / بعد (نص الشاشة)'); k.setCheckable(True); k.setChecked(bool(getattr(self, 'compare_on', False)))
-        k.triggered.connect(lambda on: (setattr(self, 'compare_on', on), self.apply_picture(), self.player_note('' if not on or self.view.compare else 'فعّل منظّف البكسلة أو تحسين الألوان أولاً')))
+        k.triggered.connect(lambda on: (setattr(self, 'compare_on', on), self.apply_picture(), self.player_note('' if not on or self.view.compare else 'فعّل أحد خيارات الصورة أولاً')))
         menu.exec(self.p_picture.mapToGlobal(QPoint(0, self.p_picture.height())))
 
     # ---------- progress, guide, tracks, reconnect ----------
@@ -1681,61 +1686,6 @@ class Window(QMainWindow):
         self.save_progress(); self.player.stop(); super().closeEvent(event)
 
 
-class VideoView(QWidget):
-    """Shows video frames after the picture filters (pixel cleaner, smart colours). Used only while a filter is on."""
-    def __init__(self):
-        super().__init__(); self.image = None; self.frame = None; self.pending = False; self.subtitle = ''
-        self.level = 0; self.colors = False; self.compare = False; self.before = None; self.enhancer = filters.Enhancer()
-        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
-
-    def on_frame(self, frame):
-        self.frame = frame
-        if not self.pending: self.pending = True; QTimer.singleShot(0, self.process)  # keep only the newest frame
-
-    def process(self):
-        self.pending = False; frame, self.frame = self.frame, None
-        if frame is None or not frame.isValid(): return
-        img = frame.toImage()
-        if img.isNull(): return
-        if img.width() > 1280: img = img.scaledToWidth(1280, Qt.TransformationMode.SmoothTransformation)
-        img = img.convertToFormat(QImage.Format.Format_RGB32); w, h = img.width(), img.height()
-        arr = np.frombuffer(img.constBits(), np.uint8).reshape(h, img.bytesPerLine())[:, :w * 4].reshape(h, w, 4)
-        self.before = img.copy() if self.compare else None
-        if self.level:
-            f = {1: .6, 2: .45, 3: .33}[self.level]
-            soft = img.scaled(max(1, int(w * f)), max(1, int(h * f)), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
-            soft = soft.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_RGB32)
-            sarr = np.frombuffer(soft.constBits(), np.uint8).reshape(h, soft.bytesPerLine())[:, :w * 4].reshape(h, w, 4)
-            arr = filters.clean(arr, sarr, self.level)
-        if self.colors: arr = self.enhancer.apply(arr)
-        arr = np.ascontiguousarray(arr)
-        self.image = QImage(arr.data, w, h, w * 4, QImage.Format.Format_RGB32).copy(); self.update()
-
-    def clear(self):
-        self.image = None; self.subtitle = ''; self.update()
-
-    def paintEvent(self, event):
-        p = QPainter(self); p.fillRect(self.rect(), Qt.GlobalColor.black)
-        if self.image:
-            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            size = self.image.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
-            x, y = (self.width() - size.width()) // 2, (self.height() - size.height()) // 2
-            target = QRectF(x, y, size.width(), size.height()); p.drawImage(target, self.image)
-            if self.before is not None and self.before.size() == self.image.size():
-                half = self.image.width() // 2  # right half: before, left half: after (reads right-to-left)
-                p.drawImage(QRectF(x + size.width() / 2, y, size.width() / 2, size.height()), self.before, QRectF(half, 0, self.image.width() - half, self.image.height()))
-                p.setPen(QColor(GOLD)); p.drawLine(int(x + size.width() / 2), int(y), int(x + size.width() / 2), int(y + size.height()))
-                f = QFont('Segoe UI', 16); f.setBold(True); p.setFont(f)
-                p.fillRect(QRectF(x + size.width() - 110, y + 14, 90, 36), QColor(0, 0, 0, 170)); p.drawText(QRectF(x + size.width() - 110, y + 14, 90, 36), Qt.AlignmentFlag.AlignCenter, 'قبل')
-                p.fillRect(QRectF(x + 20, y + 14, 90, 36), QColor(0, 0, 0, 170)); p.drawText(QRectF(x + 20, y + 14, 90, 36), Qt.AlignmentFlag.AlignCenter, 'بعد ✨')
-        if self.subtitle:
-            f = QFont('Segoe UI', max(14, self.height() // 26)); f.setBold(True); p.setFont(f)
-            box = QRectF(40, self.height() * .70, self.width() - 80, self.height() * .26)
-            p.setPen(QColor(0, 0, 0)); [p.drawText(box.translated(dx, dy), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom | Qt.TextFlag.TextWordWrap, self.subtitle) for dx, dy in ((2, 2), (-2, 2), (2, -2), (-2, -2))]
-            p.setPen(QColor('white')); p.drawText(box, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom | Qt.TextFlag.TextWordWrap, self.subtitle)
-        p.end()
-
-
 class PickList(QListWidget):
     """A plain list that opens an item on one click or Enter."""
     opened = Signal(object)
@@ -1802,6 +1752,14 @@ def demo_matches():
     return api.parse_schedule(raw, now_ms())
 
 
+def demo_picture(window):
+    """A test pattern through the picture path (no video in the demo)."""
+    img = QImage(1280, 720, QImage.Format.Format_RGB32); img.fill(QColor('#3a5a7a'))
+    p = QPainter(img); p.setPen(QColor('white')); f = QFont('Segoe UI', 28); f.setBold(True); p.setFont(f)
+    for i in range(8): p.drawText(40, 70 + i * 80, f'RAJA PRO  رفع دقة الصورة  {i}')
+    p.end(); window.view.before = img if window.view.compare else None; window.view.image = img; window.view.repaint()
+
+
 def run_demo(window, app, shots):
     """Walks every screen once with offline data; exits non-zero if any step raises."""
     failures = []
@@ -1819,9 +1777,10 @@ def run_demo(window, app, shots):
         lambda: window.escape(), lambda: window.go_home(), lambda: window.open_featured(), lambda: window.escape(),
         lambda: window.open_mode('live'), lambda: window.open_item(window.grid['live'].item(0), window.grid['live']), shot('live-player'),
         lambda: window.toggle_play_favorite(), lambda: window.step(1),
-        lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), setattr(window, 'compare_on', True), window.apply_picture()), shot('player-filters'),
+        lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), window.store.set('upscale', True), setattr(window, 'compare_on', True), window.apply_picture()), shot('player-filters'),
+        lambda: demo_picture(window), None, shot('player-gpu-picture'), lambda: print('gpu picture path:', 'on' if window.view.ok else 'off (CPU fallback)'),
         lambda: setattr(window, 'compare_on', False),
-        lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.apply_picture()), lambda: window.escape(),
+        lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.store.set('upscale', False), window.apply_picture()), lambda: window.escape(),
         lambda: window.open_mode('movie'), lambda: window.open_item(window.grid['movie'].item(0), window.grid['movie']), None, shot('movie-details'),
         lambda: window.toggle_detail_favorite(), lambda: window.play_detail(), lambda: window.escape(), lambda: window.escape(),
         lambda: window.open_mode('movie'), lambda: window.cats.setCurrentRow(1), None, shot('favorites'),

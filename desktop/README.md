@@ -1,5 +1,8 @@
 # RAJA PRO — Windows preview
 
+## v0.7.0 (Nov 19 2026)
+- Picture path moved to the GPU (OpenGL, `glvideo.py`): the TV app's pixel cleaner shader, and «رفع دقة الصورة» (Catmull-Rom bicubic to the window's real pixels + brightness-only adaptive sharpening). Independent options; CPU fallback when OpenGL is unavailable.
+
 ## v0.6.0 (Nov 19 2026)
 - Player «الصورة ✨» (P): pixel cleaner (off/light/medium/strong) and smart colour enhancement (adaptive contrast, dark-scene lift, colour where lacking; an image-analysis algorithm, not a neural network). Both off by default; frames go through numpy only while one is on.
 - Updater helper runs hidden and no longer waits on a process id (0.5.1 fix).
