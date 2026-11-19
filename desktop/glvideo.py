@@ -228,7 +228,9 @@ class GLVideo(QOpenGLWidget):
             self.a4k_programs[key] = prog
         return prog
 
-    def run_cartoon(self, src, flip, iw, ih, target_h):
+    def run_cartoon(self, src, flip, iw, ih, target_h, screen):
+        """The networks work at the chosen quality (1080p / 2K); the result is then resized once, bicubic, to the
+        picture's place on screen, so a smaller window never shows a jagged, skipped-pixel version of it."""
         if self.a4k is None: self.a4k = anime4k.load('L')
         restore, upscale = self.a4k
         steps, (ow, oh) = anime4k.plan(iw, ih, target_h)
@@ -256,6 +258,7 @@ class GLVideo(QOpenGLWidget):
             prog.release(); out.release(); self.f.glActiveTexture(GL_TEXTURE0)
             tex[p['save']] = (out.texture(), w, h)
         main, mw, mh = tex['MAIN']
+        ow, oh = max(2, screen[0]), max(2, screen[1])
         final = self.fbo('a4k_out', ow, oh); final.bind()
         self.run('bicubic', main, 0, (0, 0, ow, oh), uWidth=mw, uHeight=mh); final.release()
         return final.texture(), ow, oh
@@ -285,7 +288,8 @@ class GLVideo(QOpenGLWidget):
             screen = self.defaultFramebufferObject()
             if self.cartoon and not self.cartoon_failed:
                 try:
-                    src, iw, ih = self.run_cartoon(src, flip, iw, ih, self.cartoon); flip = 0
+                    vx, vy, vw, vh = fit(iw, ih, W, H)
+                    src, iw, ih = self.run_cartoon(src, flip, iw, ih, self.cartoon, (vw, vh)); flip = 0
                 except Exception as exc:
                     self.cartoon_failed = str(exc)[:300]; print('cartoon mode off:', exc)
                     if self.on_cartoon_failed: QTimer.singleShot(0, self.on_cartoon_failed)
