@@ -1464,7 +1464,7 @@ class Window(QMainWindow):
     # ---------- picture: pixel cleaner and smart colours (off by default, like the TV) ----------
     def apply_picture(self):
         level = int(self.store.get('pixel_cleaner') or 0); colors = bool(self.store.get('smart_colors'))
-        self.view.level, self.view.colors = level, colors
+        self.view.level, self.view.colors = level, colors; self.view.compare = bool(getattr(self, 'compare_on', False)) and bool(level or colors)
         on = bool(level or colors)
         want = self.sink if on else self.video
         if self.player.videoOutput() is not want:
@@ -1481,6 +1481,9 @@ class Window(QMainWindow):
         menu.addSeparator()
         c = menu.addAction('تحسين الألوان الذكي'); c.setCheckable(True); c.setChecked(bool(self.store.get('smart_colors')))
         c.triggered.connect(lambda on: (self.store.set('smart_colors', on), self.apply_picture(), self.player_note('تحسين الألوان: ' + ('يعمل' if on else 'متوقف'))))
+        menu.addSeparator()
+        k = menu.addAction('مقارنة قبل / بعد (نص الشاشة)'); k.setCheckable(True); k.setChecked(bool(getattr(self, 'compare_on', False)))
+        k.triggered.connect(lambda on: (setattr(self, 'compare_on', on), self.apply_picture(), self.player_note('' if not on or self.view.compare else 'فعّل منظّف البكسلة أو تحسين الألوان أولاً')))
         menu.exec(self.p_picture.mapToGlobal(QPoint(0, self.p_picture.height())))
 
     # ---------- progress, guide, tracks, reconnect ----------
@@ -1682,7 +1685,7 @@ class VideoView(QWidget):
     """Shows video frames after the picture filters (pixel cleaner, smart colours). Used only while a filter is on."""
     def __init__(self):
         super().__init__(); self.image = None; self.frame = None; self.pending = False; self.subtitle = ''
-        self.level = 0; self.colors = False; self.enhancer = filters.Enhancer()
+        self.level = 0; self.colors = False; self.compare = False; self.before = None; self.enhancer = filters.Enhancer()
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
 
     def on_frame(self, frame):
@@ -1697,8 +1700,9 @@ class VideoView(QWidget):
         if img.width() > 1280: img = img.scaledToWidth(1280, Qt.TransformationMode.SmoothTransformation)
         img = img.convertToFormat(QImage.Format.Format_RGB32); w, h = img.width(), img.height()
         arr = np.frombuffer(img.constBits(), np.uint8).reshape(h, img.bytesPerLine())[:, :w * 4].reshape(h, w, 4)
+        self.before = img.copy() if self.compare else None
         if self.level:
-            f = {1: .75, 2: .6, 3: .45}[self.level]
+            f = {1: .6, 2: .45, 3: .33}[self.level]
             soft = img.scaled(max(1, int(w * f)), max(1, int(h * f)), Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
             soft = soft.scaled(w, h, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation).convertToFormat(QImage.Format.Format_RGB32)
             sarr = np.frombuffer(soft.constBits(), np.uint8).reshape(h, soft.bytesPerLine())[:, :w * 4].reshape(h, w, 4)
@@ -1716,7 +1720,14 @@ class VideoView(QWidget):
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             size = self.image.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
             x, y = (self.width() - size.width()) // 2, (self.height() - size.height()) // 2
-            p.drawImage(QRectF(x, y, size.width(), size.height()), self.image)
+            target = QRectF(x, y, size.width(), size.height()); p.drawImage(target, self.image)
+            if self.before is not None and self.before.size() == self.image.size():
+                half = self.image.width() // 2  # right half: before, left half: after (reads right-to-left)
+                p.drawImage(QRectF(x + size.width() / 2, y, size.width() / 2, size.height()), self.before, QRectF(half, 0, self.image.width() - half, self.image.height()))
+                p.setPen(QColor(GOLD)); p.drawLine(int(x + size.width() / 2), int(y), int(x + size.width() / 2), int(y + size.height()))
+                f = QFont('Segoe UI', 16); f.setBold(True); p.setFont(f)
+                p.fillRect(QRectF(x + size.width() - 110, y + 14, 90, 36), QColor(0, 0, 0, 170)); p.drawText(QRectF(x + size.width() - 110, y + 14, 90, 36), Qt.AlignmentFlag.AlignCenter, 'قبل')
+                p.fillRect(QRectF(x + 20, y + 14, 90, 36), QColor(0, 0, 0, 170)); p.drawText(QRectF(x + 20, y + 14, 90, 36), Qt.AlignmentFlag.AlignCenter, 'بعد ✨')
         if self.subtitle:
             f = QFont('Segoe UI', max(14, self.height() // 26)); f.setBold(True); p.setFont(f)
             box = QRectF(40, self.height() * .70, self.width() - 80, self.height() * .26)
@@ -1808,7 +1819,8 @@ def run_demo(window, app, shots):
         lambda: window.escape(), lambda: window.go_home(), lambda: window.open_featured(), lambda: window.escape(),
         lambda: window.open_mode('live'), lambda: window.open_item(window.grid['live'].item(0), window.grid['live']), shot('live-player'),
         lambda: window.toggle_play_favorite(), lambda: window.step(1),
-        lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), window.apply_picture()), shot('player-filters'),
+        lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), setattr(window, 'compare_on', True), window.apply_picture()), shot('player-filters'),
+        lambda: setattr(window, 'compare_on', False),
         lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.apply_picture()), lambda: window.escape(),
         lambda: window.open_mode('movie'), lambda: window.open_item(window.grid['movie'].item(0), window.grid['movie']), None, shot('movie-details'),
         lambda: window.toggle_detail_favorite(), lambda: window.play_detail(), lambda: window.escape(), lambda: window.escape(),

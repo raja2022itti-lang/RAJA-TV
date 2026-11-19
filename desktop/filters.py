@@ -8,7 +8,7 @@
 """
 import numpy as np
 
-LEVELS = {1: 0.45, 2: 0.65, 3: 0.85}  # how much of the softened copy is blended in
+LEVELS = {1: 0.6, 2: 0.8, 3: 0.95}  # how much of the softened copy is blended in
 
 
 def clean(frame, soft, level):
@@ -28,11 +28,11 @@ class Enhancer:
         s = frame[::8, ::8, :3].astype(np.int32)
         luma = (s[..., 2] * 77 + s[..., 1] * 150 + s[..., 0] * 29) >> 8
         lo, hi = np.percentile(luma, (1, 99))
-        lo, hi = min(lo, 40.0), max(hi, 200.0)  # never crush shadows or highlights hard
+        lo, hi = min(lo, 50.0), max(hi, 185.0)  # never crush shadows or highlights hard
         mean = float(luma.mean())
-        gamma = 0.82 if mean < 70 else 0.92 if mean < 100 else 1.0
+        gamma = 0.72 if mean < 70 else 0.85 if mean < 100 else 0.95
         chroma = float(np.abs(s - luma[..., None]).mean())
-        sat = 1.30 if chroma < 18 else 1.18 if chroma < 30 else 1.06
+        sat = 1.50 if chroma < 18 else 1.35 if chroma < 30 else 1.18
         def ease(old, new): return new if old is None else old + (new - old) * 0.15
         self.lo, self.hi = ease(self.lo, lo), ease(self.hi, hi)
         self.gamma, self.sat = ease(self.gamma, gamma), ease(self.sat, sat)
@@ -42,7 +42,7 @@ class Enhancer:
         self.count += 1
         x = np.arange(256, dtype=np.float32)
         y = np.clip((x - self.lo) / max(1.0, self.hi - self.lo), 0, 1) ** self.gamma * 255
-        lut = (x * 0.35 + y * 0.65).astype(np.uint8)  # keep part of the original: natural, not cartoonish
+        lut = (x * 0.15 + y * 0.85).astype(np.uint8)  # keep a little of the original so skin stays natural
         rgb = lut[frame[..., :3]].astype(np.int16)
         gray = (rgb[..., 2] * 77 + rgb[..., 1] * 150 + rgb[..., 0] * 29) >> 8
         k = int(self.sat * 256)
