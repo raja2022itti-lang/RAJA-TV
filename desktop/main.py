@@ -1,4 +1,5 @@
 """RAJA PRO for Windows: the TV app's look, arranged for mouse and keyboard."""
+import os
 import sys
 import tempfile
 import time
@@ -1008,7 +1009,7 @@ class Window(QMainWindow):
             self.save_progress(); self.player.stop(); self.toast('جاري تثبيت التحديث...')
             try: updater.apply_and_restart(folder)
             except OSError: self.update_btn.setEnabled(True); self.update_btn.setText('تعذر التثبيت، حاول مرة ثانية'); return
-            QApplication.instance().quit()
+            QApplication.instance().quit(); QTimer.singleShot(500, lambda: os._exit(0))  # make sure no process keeps the files locked
         def fail(message):
             self.update_btn.setEnabled(True); self.update_btn.setText(f"⬆  تحديث {m['version']}"); self.toast(message)
         self.task(lambda: updater.download(m, bridge.done.emit), done, fail)

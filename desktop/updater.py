@@ -114,12 +114,11 @@ def apply_and_restart(new_files):
     script.write_text('\r\n'.join([
         '@echo off',
         'chcp 65001 >NUL',
-        f'set PID={os.getpid()}',
-        ':wait',
-        'tasklist /FI "PID eq %PID%" 2>NUL | find "%PID%" >NUL && (timeout /t 1 /nobreak >NUL & goto wait)',
-        f'robocopy "{new_files}" "{folder}" /E /R:5 /W:1 /NFL /NDL /NJH /NJS /NP >NUL',
+        'ping -n 3 127.0.0.1 >NUL',
+        f'robocopy "{new_files}" "{folder}" /E /R:40 /W:1 /NFL /NDL /NJH /NJS /NP >NUL',
         f'start "" "{exe}"',
         f'rmdir /S /Q "{Path(new_files).parent}"',
     ]) + '\r\n', encoding='utf-8')
-    flags = 0x08000000 | 0x00000008  # CREATE_NO_WINDOW | DETACHED_PROCESS
-    subprocess.Popen(['cmd.exe', '/c', str(script)], creationflags=flags, close_fds=True)
+    # CREATE_NO_WINDOW only: combined with DETACHED_PROCESS Windows ignores it and opens a visible console.
+    subprocess.Popen(['cmd.exe', '/c', str(script)], creationflags=0x08000000, close_fds=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
