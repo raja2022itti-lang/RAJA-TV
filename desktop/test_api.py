@@ -164,6 +164,19 @@ class UpdaterTests(unittest.TestCase):
         self.assertFalse(updater.safe_link('http://github.com/x')); self.assertFalse(updater.safe_link('https://evil.example/x'))
 
 
+
+class CartoonTests(unittest.TestCase):
+    def test_anime4k_files_parse_and_plan(self):
+        import anime4k
+        for size in ('M', 'L'):
+            restore, upscale = anime4k.load(size)
+            self.assertEqual(restore[-1]['save'], 'MAIN'); self.assertEqual(upscale[-1]['save'], 'MAIN')
+            self.assertIn('#version 130', anime4k.fragment(upscale[-1]))
+        self.assertEqual(anime4k.plan(854, 480, 1080)[0], 1); self.assertEqual(anime4k.plan(854, 480, 1440)[0], 2)
+        self.assertEqual(anime4k.plan(1920, 1080, 1080)[0], 0)
+        self.assertEqual(anime4k.rpn(['MAIN.w', '2', '*'], {'MAIN': (640, 360)}), 1280)
+
+
 if __name__ == '__main__': unittest.main()
 
 

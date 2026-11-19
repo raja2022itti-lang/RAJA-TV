@@ -1465,8 +1465,11 @@ class Window(QMainWindow):
     # ---------- picture: pixel cleaner and smart colours (off by default, like the TV) ----------
     def apply_picture(self):
         level = int(self.store.get('pixel_cleaner') or 0); colors = bool(self.store.get('smart_colors')); upscale = bool(self.store.get('upscale'))
-        self.view.level, self.view.colors, self.view.upscale = level, colors, upscale
-        on = bool(level or colors or upscale)
+        cartoon = int(self.store.get('cartoon') or 0)
+        self.view.level, self.view.colors, self.view.upscale, self.view.cartoon = level, colors, upscale, cartoon
+        if cartoon: self.view.cartoon_failed = ''
+        self.view.on_cartoon_failed = lambda: (self.store.set('cartoon', 0), self.apply_picture(), self.player_note('وضع الكرتون غير مدعوم على كرت الشاشة هذا'))
+        on = bool(level or colors or upscale or cartoon)
         self.view.compare = bool(getattr(self, 'compare_on', False)) and on
         want = self.sink if on else self.video
         if self.player.videoOutput() is not want:
@@ -1481,7 +1484,12 @@ class Window(QMainWindow):
             a = menu.addAction(text); a.setCheckable(True); a.setChecked(level == value)
             a.triggered.connect(lambda checked=False, v=value: (self.store.set('pixel_cleaner', v), self.apply_picture(), self.player_note('منظّف البكسلة: ' + ('إيقاف', 'خفيف', 'متوسط', 'قوي')[v])))
         menu.addSeparator()
-        u = menu.addAction('رفع دقة الصورة'); u.setCheckable(True); u.setChecked(bool(self.store.get('upscale')))
+        menu.addSection('وضع الكرتون (Anime4K)'); cartoon = int(self.store.get('cartoon') or 0)
+        for value, text in ((0, 'إيقاف'), (1080, 'رفع إلى 1080p'), (1440, 'رفع إلى 2K (1440p)')):
+            a = menu.addAction(text); a.setCheckable(True); a.setChecked(cartoon == value)
+            a.triggered.connect(lambda checked=False, v=value, t=text: (self.store.set('cartoon', v), self.apply_picture(), self.player_note('وضع الكرتون: ' + t)))
+        menu.addSeparator()
+        u = menu.addAction('رفع دقة الصورة' + ('  (وضع الكرتون يغني عنه)' if cartoon else '')); u.setCheckable(True); u.setChecked(bool(self.store.get('upscale')))
         u.triggered.connect(lambda on: (self.store.set('upscale', on), self.apply_picture(), self.player_note('رفع دقة الصورة: ' + ('يعمل' if on else 'متوقف'))))
         menu.addSeparator()
         c = menu.addAction('تحسين الألوان الذكي'); c.setCheckable(True); c.setChecked(bool(self.store.get('smart_colors')))
@@ -1778,6 +1786,8 @@ def run_demo(window, app, shots):
         lambda: window.open_mode('live'), lambda: window.open_item(window.grid['live'].item(0), window.grid['live']), shot('live-player'),
         lambda: window.toggle_play_favorite(), lambda: window.step(1),
         lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), window.store.set('upscale', True), setattr(window, 'compare_on', True), window.apply_picture()), shot('player-filters'),
+        lambda: (window.store.set('cartoon', 1440), window.apply_picture()), lambda: demo_picture(window), None, shot('player-cartoon'),
+        lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran'), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
         lambda: demo_picture(window), None, shot('player-gpu-picture'), lambda: print('gpu picture path:', 'on' if window.view.ok else 'off (CPU fallback)'),
         lambda: setattr(window, 'compare_on', False),
         lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.store.set('upscale', False), window.apply_picture()), lambda: window.escape(),

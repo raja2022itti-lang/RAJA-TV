@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 
 PANEL = 'https://raja-tv.ctcnvzw6kj.workers.dev'
 APP_NAME = 'RAJA PRO Windows Preview'
-APP_VERSION = '0.7.0'
+APP_VERSION = '0.8.0'
 PLAYER_USER_AGENT = 'RAJA TV/1.0 (Linux; Android)'
 
 class ServiceError(Exception):

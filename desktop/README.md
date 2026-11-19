@@ -1,5 +1,8 @@
 # RAJA PRO — Windows preview
 
+## v0.8.0 (Nov 20 2026)
+- «وضع الكرتون (Anime4K)»: Restore-CNN + Upscale-CNN-x2 (L networks, MIT, bloc97; files in `anime4k/`) run on the GPU by a small mpv-shader runner (`anime4k.py`), to 1080p or 2K chosen by the viewer. Turns itself off if the GPU refuses the shaders.
+
 ## v0.7.0 (Nov 19 2026)
 - Picture path moved to the GPU (OpenGL, `glvideo.py`): the TV app's pixel cleaner shader, and «رفع دقة الصورة» (Catmull-Rom bicubic to the window's real pixels + brightness-only adaptive sharpening). Independent options; CPU fallback when OpenGL is unavailable.
 

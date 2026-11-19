@@ -43,6 +43,7 @@ jobs:
         run: |
           $extra = @()
           if (Test-Path assets) { $extra += @('--add-data', 'assets;assets') }
+          $extra += @('--add-data', 'anime4k;anime4k')
           if (Test-Path assets/icon.ico) { $extra += @('--icon', 'assets/icon.ico') }
           python -m PyInstaller --noconfirm --clean --windowed --onedir --name RAJA-PRO @extra main.py
       - name: Start the packaged app

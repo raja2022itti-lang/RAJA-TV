@@ -13,11 +13,12 @@ import struct
 
 import numpy as np
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QVector2D
 from PySide6.QtOpenGL import (QOpenGLBuffer, QOpenGLFramebufferObject, QOpenGLShader, QOpenGLShaderProgram,
     QOpenGLTexture, QOpenGLVertexArrayObject)
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
+import anime4k
 import filters
 
 GL_TEXTURE_2D, GL_TRIANGLE_STRIP, GL_FLOAT, GL_COLOR_BUFFER_BIT = 0x0DE1, 0x0005, 0x1406, 0x4000
@@ -122,7 +123,8 @@ class GLVideo(QOpenGLWidget):
     def __init__(self):
         super().__init__()
         self.image = None; self.before = None; self.frame = None; self.pending = False; self.subtitle = ''
-        self.level = 0; self.colors = False; self.upscale = False; self.compare = False
+        self.level = 0; self.colors = False; self.upscale = False; self.compare = False; self.cartoon = 0
+        self.a4k = None; self.a4k_programs = {}; self.cartoon_failed = ''; self.on_cartoon_failed = None
         self.enhancer = filters.Enhancer(); self.ok = False; self.tex = None; self.tex_before = None; self.fbos = {}
 
     # ----- frames -----
@@ -191,10 +193,12 @@ class GLVideo(QOpenGLWidget):
         except TypeError: tex.setData(QOpenGLTexture.PixelFormat.BGRA, QOpenGLTexture.PixelType.UInt8, bytes(img.constBits()))
         return tex
 
-    def fbo(self, key, w, h):
+    def fbo(self, key, w, h, float16=False):
         cur = self.fbos.get(key)
         if cur is None or cur.width() != w or cur.height() != h:
-            cur = QOpenGLFramebufferObject(QSize(w, h))
+            if cur is not None: del self.fbos[key]
+            cur = (QOpenGLFramebufferObject(QSize(w, h), QOpenGLFramebufferObject.Attachment.NoAttachment, GL_TEXTURE_2D, 0x881A)
+                   if float16 else QOpenGLFramebufferObject(QSize(w, h)))
             self.f.glBindTexture(GL_TEXTURE_2D, cur.texture())
             for k, v in ((GL_MIN, GL_LINEAR), (GL_MAG, GL_LINEAR), (GL_WRAP_S, GL_CLAMP_TO_EDGE), (GL_WRAP_T, GL_CLAMP_TO_EDGE)):
                 self.f.glTexParameteri(GL_TEXTURE_2D, k, v)
@@ -210,6 +214,51 @@ class GLVideo(QOpenGLWidget):
         for k, v in uniforms.items(): p.setUniformValue1f(p.uniformLocation(k), float(v))
         self.vao.bind(); self.vbo.bind(); p.enableAttributeArray(0); p.setAttributeBuffer(0, GL_FLOAT, 0, 2, 8)
         self.f.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); p.disableAttributeArray(0); self.vbo.release(); self.vao.release(); p.release()
+
+    # ----- cartoon mode (Anime4K) -----
+    def a4k_program(self, key, p):
+        prog = self.a4k_programs.get(key)
+        if prog is None:
+            prog = QOpenGLShaderProgram(self)
+            if not (prog.addShaderFromSourceCode(QOpenGLShader.ShaderTypeBit.Vertex, VERTEX)
+                    and prog.addShaderFromSourceCode(QOpenGLShader.ShaderTypeBit.Fragment, anime4k.fragment(p))):
+                raise RuntimeError(prog.log())
+            prog.bindAttributeLocation('aPos', 0)
+            if not prog.link(): raise RuntimeError(prog.log())
+            self.a4k_programs[key] = prog
+        return prog
+
+    def run_cartoon(self, src, flip, iw, ih, target_h):
+        if self.a4k is None: self.a4k = anime4k.load('L')
+        restore, upscale = self.a4k
+        steps, (ow, oh) = anime4k.plan(iw, ih, target_h)
+        base = self.fbo('a4k_in', iw, ih, float16=True); base.bind()
+        self.run('plain', src, flip, (0, 0, iw, ih)); base.release()
+        tex = {'MAIN': (base.texture(), iw, ih)}
+        chain = [('r', i, p) for i, p in enumerate(restore)]
+        for step in range(steps): chain += [(f'u{step}', i, p) for i, p in enumerate(upscale)]
+        for tag, i, p in chain:
+            sizes = {k: (w, h) for k, (_, w, h) in tex.items()}; sizes['OUTPUT'] = (ow, oh)
+            if p['when'] and not anime4k.rpn(p['when'], sizes) and not tag.startswith('u'): continue
+            w = int(anime4k.rpn(p['width'], sizes)) if p['width'] else sizes['MAIN'][0]
+            h = int(anime4k.rpn(p['height'], sizes)) if p['height'] else sizes['MAIN'][1]
+            out = self.fbo(f'a4k_{tag}_{i}', w, h, float16=True)
+            prog = self.a4k_program(('L', tag[0], i), p)
+            out.bind(); prog.bind(); self.f.glViewport(0, 0, w, h)
+            for unit, name in enumerate(p['binds']):
+                t, bw, bh = tex[name]
+                self.f.glActiveTexture(GL_TEXTURE0 + unit); self.f.glBindTexture(GL_TEXTURE_2D, t)
+                prog.setUniformValue1i(prog.uniformLocation(f'{name}_raw'), unit)
+                prog.setUniformValue(prog.uniformLocation(f'{name}_size'), QVector2D(bw, bh))
+                prog.setUniformValue(prog.uniformLocation(f'{name}_pt'), QVector2D(1.0 / bw, 1.0 / bh))
+            self.vao.bind(); self.vbo.bind(); prog.enableAttributeArray(0); prog.setAttributeBuffer(0, GL_FLOAT, 0, 2, 8)
+            self.f.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); prog.disableAttributeArray(0); self.vbo.release(); self.vao.release()
+            prog.release(); out.release(); self.f.glActiveTexture(GL_TEXTURE0)
+            tex[p['save']] = (out.texture(), w, h)
+        main, mw, mh = tex['MAIN']
+        final = self.fbo('a4k_out', ow, oh); final.bind()
+        self.run('bicubic', main, 0, (0, 0, ow, oh), uWidth=mw, uHeight=mh); final.release()
+        return final.texture(), ow, oh
 
     def paintGL(self):
         dpr = self.devicePixelRatioF(); W, H = int(self.width() * dpr), int(self.height() * dpr)
@@ -233,8 +282,18 @@ class GLVideo(QOpenGLWidget):
                 radius, sigma, core, deblock = CLEAN[self.level]; out = self.fbo('clean', iw, ih); out.bind()
                 self.run('clean', src, flip, (0, 0, iw, ih), uWidth=iw, uHeight=ih, uRadius=radius, uSigma=sigma, uCore=core, uDeblock=deblock)
                 out.release(); src, flip = out.texture(), 0
-            x, y, tw, th = fit(iw, ih, W, H); vp = (x, H - y - th, tw, th); screen = self.defaultFramebufferObject()
-            if self.upscale:
+            screen = self.defaultFramebufferObject()
+            if self.cartoon and not self.cartoon_failed:
+                try:
+                    src, iw, ih = self.run_cartoon(src, flip, iw, ih, self.cartoon); flip = 0
+                except Exception as exc:
+                    self.cartoon_failed = str(exc)[:300]; print('cartoon mode off:', exc)
+                    if self.on_cartoon_failed: QTimer.singleShot(0, self.on_cartoon_failed)
+                self.f.glBindFramebuffer(0x8D40, screen)
+            x, y, tw, th = fit(iw, ih, W, H); vp = (x, H - y - th, tw, th)
+            if self.cartoon and not self.cartoon_failed:
+                self.run('plain', src, flip, vp)
+            elif self.upscale:
                 big = self.fbo('big', tw, th); big.bind()
                 self.run('bicubic', src, flip, (0, 0, tw, th), uWidth=iw, uHeight=ih)
                 big.release(); self.f.glBindFramebuffer(0x8D40, screen)
