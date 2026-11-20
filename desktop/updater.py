@@ -111,12 +111,25 @@ def apply_and_restart(new_files):
     """Starts a hidden script that waits for this app to close, copies the new files over and starts it again."""
     folder = install_dir(); exe = folder / 'RAJA-PRO.exe'
     script = Path(new_files).parent / 'apply.cmd'
+    log = '"%APPDATA%\\RAJA PRO\\update.log"'
     script.write_text('\r\n'.join([
         '@echo off',
         'chcp 65001 >NUL',
-        'ping -n 3 127.0.0.1 >NUL',
-        f'robocopy "{new_files}" "{folder}" /E /R:40 /W:1 /NFL /NDL /NJH /NJS /NP >NUL',
+        'if not exist "%APPDATA%\\RAJA PRO" mkdir "%APPDATA%\\RAJA PRO"',
+        f'echo [%date% %time%] update to {folder} >> {log}',
+        'set N=0',
+        ':again',
+        'ping -n 2 127.0.0.1 >NUL',
+        f'robocopy "{new_files}" "{folder}" /E /R:1 /W:1 /NP /NJH >> {log} 2>&1',
+        'set RC=%ERRORLEVEL%',
+        f'echo robocopy exit %RC% >> {log}',
+        'if %RC% LSS 8 goto done',
+        'set /a N+=1',
+        'if %N% LSS 30 goto again',
+        f'echo gave up after 30 tries >> {log}',
+        ':done',
         f'start "" "{exe}"',
+        f'echo started >> {log}',
         f'rmdir /S /Q "{Path(new_files).parent}"',
     ]) + '\r\n', encoding='utf-8')
     # CREATE_NO_WINDOW only: combined with DETACHED_PROCESS Windows ignores it and opens a visible console.

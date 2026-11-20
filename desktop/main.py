@@ -1011,10 +1011,13 @@ class Window(QMainWindow):
         bridge = Signals(); bridge.done.connect(lambda pct: self.update_btn.setText(f'جاري التنزيل {pct}%'))
         self.update_bridge = bridge
         def done(folder):
-            self.save_progress(); self.player.stop(); self.toast('جاري تثبيت التحديث...')
+            self.save_progress(); self.player.stop()
+            self.update_btn.setText('جاري التثبيت… البرنامج يقفل ويرجع يفتح خلال ثواني')
             try: updater.apply_and_restart(folder)
-            except OSError: self.update_btn.setEnabled(True); self.update_btn.setText('تعذر التثبيت، حاول مرة ثانية'); return
-            QApplication.instance().quit(); QTimer.singleShot(500, lambda: os._exit(0))  # make sure no process keeps the files locked
+            except Exception as exc:
+                self.update_btn.setEnabled(True); self.update_btn.setText('تعذر التثبيت، حاول مرة ثانية'); self.toast(f'تعذر التثبيت: {exc}'); return
+            # Let the message show, then close completely so no file stays locked.
+            QTimer.singleShot(1500, lambda: (QApplication.instance().quit(), QTimer.singleShot(500, lambda: os._exit(0))))
         def fail(message):
             self.update_btn.setEnabled(True); self.update_btn.setText(f"⬆  تحديث {m['version']}"); self.toast(message)
         self.task(lambda: updater.download(m, bridge.done.emit), done, fail)
@@ -1853,6 +1856,8 @@ def run_demo(window, app, shots):
 
 
 if __name__ == '__main__':
+    if '--apply-test' in sys.argv:  # build check: the update helper swaps files and restarts the app
+        updater.apply_and_restart(Path(sys.argv[sys.argv.index('--apply-test') + 1]).resolve()); sys.exit(0)
     if '--panel-check' in sys.argv:
         output = Path(sys.argv[sys.argv.index('--panel-check') + 1])
         try:

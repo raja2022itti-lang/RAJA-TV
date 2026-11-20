@@ -53,6 +53,21 @@ jobs:
           if ($proc.ExitCode -ne 0) { throw 'Packaged app did not start' }
           $proc = Start-Process -FilePath ./dist/RAJA-PRO/RAJA-PRO.exe -ArgumentList @('--demo', '--screenshots', 'packaged-screenshots') -Wait -PassThru
           if ($proc.ExitCode -ne 0) { throw 'Packaged app failed the screen walk-through' }
+      - name: Test the in-app update swap
+        working-directory: desktop
+        run: |
+          $base = Join-Path $env:RUNNER_TEMP 'upd'
+          Copy-Item dist/RAJA-PRO "$base/install" -Recurse
+          Copy-Item dist/RAJA-PRO "$base/work/new" -Recurse
+          Set-Content "$base/work/new/marker.txt" 'new build'
+          Start-Process -FilePath "$base/install/RAJA-PRO.exe" -ArgumentList @('--apply-test', "$base/work/new") -Wait
+          for ($i = 0; $i -lt 40 -and -not (Test-Path "$base/install/marker.txt"); $i++) { Start-Sleep 1 }
+          Start-Sleep 3
+          Get-Content "$env:APPDATA/RAJA PRO/update.log" | Select-Object -Last 15
+          Get-Process RAJA-PRO -ErrorAction SilentlyContinue | Format-Table Id, Path
+          if (-not (Test-Path "$base/install/marker.txt")) { throw 'update swap did not copy the new files' }
+          if (-not (Select-String -Path "$env:APPDATA/RAJA PRO/update.log" -Pattern 'started' -Quiet)) { throw 'update did not restart the app' }
+          Get-Process RAJA-PRO -ErrorAction SilentlyContinue | Stop-Process -Force
       - name: Test packaged panel connection
         working-directory: desktop
         run: |
