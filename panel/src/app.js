@@ -80,7 +80,7 @@ export function migrate(db) {
   db.all(`CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER NOT NULL)`);
 }
 
-import { LEAGUES, TEAM_AR, COMP_AR, TAG_AR, matchOf, channelsFor, riyadhDay } from "./matches.js";
+import { LEAGUES, TEAM_AR, COMP_AR, TAG_AR, matchOf, channelsFor, commentatorFor, riyadhDay } from "./matches.js";
 
 // ------------------------------------------------------------------ helpers
 
@@ -843,6 +843,7 @@ export class PanelApp {
         city: x.vc ? (this.arName(x.vc, "V|") || x.vc) : "",
       };
       m.channels = channelsFor(m, guide);
+      m.commentator = commentatorFor(m, guide);
       return m;
     }).sort((a, b) => a.time - b.time || (order.get(a.league) ?? 99) - (order.get(b.league) ?? 99));
     return { day, matches };

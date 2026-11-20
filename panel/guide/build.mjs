@@ -59,6 +59,20 @@ export function time(t) {
   return ms;
 }
 
+/**
+ * The commentator a programme names: «تعليق: فهد العتيبي», «بتعليق عصام الشوالي», «المعلق - …», "Commentator: …".
+ * Null when none is named (nothing is guessed).
+ */
+export function commentatorOf(text) {
+  const m = /(?:بتعليق|التعليق|تعليق|المعلقين|المعلق|معلق|commentators?|commentary(?:\s+by)?)\s*(?:من|:|：|-|–|—)?\s*([^\n\r.,،|()\[\]{}؛;:!؟?"«»]{3,60})/i.exec(String(text || ""));
+  if (!m) return null;
+  const name = m[1].replace(/\s+و?(?:مباشر|حصري|من|في|على|بين|عبر|live|from|at|on)(?:\s.*)?$/i, "").replace(/\s+/g, " ").trim();
+  // A name: two to five words, no digits.
+  const words = name.split(" ");
+  if (words.length < 2 || words.length > 5 || /\d/.test(name)) return null;
+  return name;
+}
+
 /** One XMLTV file -> { channels: Map(id -> names[]), programmes: Map(id -> [[start, end, title]]) } (window only). */
 export function parse(xml, now) {
   const channels = new Map();
@@ -76,7 +90,11 @@ export function parse(xml, now) {
     const title = decode(/<title[^>]*>([^<]*)<\/title>/.exec(m[2])?.[1] ?? "").trim();
     if (!title) continue;
     if (!programmes.has(ch)) programmes.set(ch, []);
-    programmes.get(ch).push([start, end, title]);
+    // A match's commentator, when the guide names one (Arabic sports channels often write «تعليق: …»):
+    // kept as a fourth item, only when found (the app reads the first three).
+    const desc = decode(/<desc[^>]*>([^<]*)<\/desc>/.exec(m[2])?.[1] ?? "");
+    const by = commentatorOf(title + "\n" + desc);
+    programmes.get(ch).push(by ? [start, end, title, by] : [start, end, title]);
   }
   return { channels, programmes };
 }

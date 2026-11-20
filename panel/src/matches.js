@@ -141,12 +141,26 @@ function channelName(guide, n) {
  * One per channel family (no "4K" and "HD" twice), at most [max].
  */
 export function channelsFor(m, guide, max = 2) {
+  return matchOn(m, guide, max).map((h) => h.name);
+}
+
+/**
+ * The match's commentator, as the guide names it on an Arabic channel showing the match (beIN, SSC, Thmanyah…);
+ * null when the guide names none.
+ */
+export function commentatorFor(m, guide) {
+  const hit = matchOn(m, guide, 6).find((h) => h.by && !/english|french|\b(en|fr)\b/i.test(h.name));
+  return hit ? hit.by : null;
+}
+
+/** The guide channels showing [m], each with the commentator its programme names (if any). */
+function matchOn(m, guide, max) {
   if (!guide || !Array.isArray(guide.p)) return [];
   const hw = teamWords(m.home), aw = teamWords(m.away);
   if (!hw.length || !aw.length) return [];
   const out = [], seen = new Set();
   guide.p.forEach((list, n) => {
-    const hit = (list || []).some(([start, end, title]) => {
+    const hit = (list || []).find(([start, end, title]) => {
       // Starting near kick-off (the guide's beIN times run up to two hours late); replays later at night left out.
       if (!(start >= m.time - 75 * 60_000 && start <= m.time + 150 * 60_000 && end >= m.time)) return false;
       const t = plain(title);
@@ -157,10 +171,10 @@ export function channelsFor(m, guide, max = 2) {
     const family = plain(name).replace(/\b(4k|uhd|fhd|hd|sd|hevc)\b/g, "").replace(/\s+/g, "");
     if (!name || seen.has(family)) return;
     seen.add(family);
-    out.push(name);
+    out.push({ name, by: hit[3] || null });
   });
   // beIN and Saudi channels first: what most customers watch.
-  out.sort((a, b) => rank(a) - rank(b));
+  out.sort((a, b) => rank(a.name) - rank(b.name));
   return out.slice(0, max);
 }
 
