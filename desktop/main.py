@@ -1782,6 +1782,9 @@ def picture_match(window):
     def corr(a, b):
         a, b = a - a.mean(), b - b.mean(); return round(float((a * b).sum() / max(1e-6, np.sqrt((a * a).sum() * (b * b).sum()))), 3)
     sizes = {k: (f.width(), f.height()) for k, f in v.fbos.items() if k in ('a4k_in', 'a4k_out', 'clean')}
+    from PySide6.QtCore import QBuffer, QIODevice as _IO
+    buf = QBuffer(); buf.open(_IO.OpenModeFlag.WriteOnly); shot.scaled(364, 314).save(buf, 'PNG'); import base64
+    print('IMG64', base64.b64encode(bytes(buf.data())).decode())
     return f'{corr(a, b)} (flipped {corr(a, b[::-1])}, mean {a.mean():.0f} vs {b.mean():.0f}, std {a.std():.0f} vs {b.std():.0f}) view {v.width()}x{v.height()} dpr {v.devicePixelRatioF()} grab {shot.width()}x{shot.height()} fbos {sizes}'
 
 
