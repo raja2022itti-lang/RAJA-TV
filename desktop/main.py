@@ -1481,7 +1481,7 @@ class Window(QMainWindow):
         menu = QMenu(self); level = int(self.store.get('pixel_cleaner') or 0)
         menu.addSection('منظّف البكسلة')
         for value, text in ((0, 'إيقاف'), (1, 'خفيف'), (2, 'متوسط'), (3, 'قوي')):
-            a = menu.addAction(text); a.setCheckable(True); a.setChecked(level == value)
+            a = menu.addAction(text + ('  (وضع الكرتون ينظّف بنفسه)' if value and int(self.store.get('cartoon') or 0) else '')); a.setCheckable(True); a.setChecked(level == value)
             a.triggered.connect(lambda checked=False, v=value: (self.store.set('pixel_cleaner', v), self.apply_picture(), self.player_note('منظّف البكسلة: ' + ('إيقاف', 'خفيف', 'متوسط', 'قوي')[v])))
         menu.addSeparator()
         menu.addSection('وضع الكرتون (Anime4K)'); cartoon = int(self.store.get('cartoon') or 0)

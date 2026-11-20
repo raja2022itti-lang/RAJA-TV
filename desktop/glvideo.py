@@ -323,7 +323,8 @@ class GLVideo(QOpenGLWidget):
             iw, ih = img.width(), img.height()
             self.tex = self.upload(img, self.tex)
             src, flip = self.tex.textureId(), 1
-            if self.level:
+            cartoon = self.cartoon and not self.cartoon_failed
+            if self.level and not cartoon:  # the cartoon networks clean the same blocks themselves
                 radius, sigma, core, deblock = CLEAN[self.level]; out = self.fbo('clean', iw, ih); out.bind()
                 self.run('clean', src, flip, (0, 0, iw, ih), uWidth=iw, uHeight=ih, uRadius=radius, uSigma=sigma, uCore=core, uDeblock=deblock)
                 out.release(); src, flip = out.texture(), 0
