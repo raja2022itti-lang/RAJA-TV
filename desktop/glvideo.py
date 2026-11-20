@@ -199,9 +199,10 @@ class GLVideo(QOpenGLWidget):
             if cur is not None: del self.fbos[key]
             cur = (QOpenGLFramebufferObject(QSize(w, h), QOpenGLFramebufferObject.Attachment.NoAttachment, GL_TEXTURE_2D, 0x881A)
                    if float16 else QOpenGLFramebufferObject(QSize(w, h)))
-            self.f.glBindTexture(GL_TEXTURE_2D, cur.texture())
+            self.f.glActiveTexture(GL_TEXTURE0); self.f.glBindTexture(GL_TEXTURE_2D, cur.texture())
             for k, v in ((GL_MIN, GL_LINEAR), (GL_MAG, GL_LINEAR), (GL_WRAP_S, GL_CLAMP_TO_EDGE), (GL_WRAP_T, GL_CLAMP_TO_EDGE)):
                 self.f.glTexParameteri(GL_TEXTURE_2D, k, v)
+            self.f.glBindTexture(GL_TEXTURE_2D, 0)
             self.fbos[key] = cur
         return cur
 
@@ -214,6 +215,7 @@ class GLVideo(QOpenGLWidget):
         for k, v in uniforms.items(): p.setUniformValue1f(p.uniformLocation(k), float(v))
         self.vao.bind(); self.vbo.bind(); p.enableAttributeArray(0); p.setAttributeBuffer(0, GL_FLOAT, 0, 2, 8)
         self.f.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); p.disableAttributeArray(0); self.vbo.release(); self.vao.release(); p.release()
+        self.f.glBindTexture(GL_TEXTURE_2D, 0)
 
     def self_test(self):
         """Checks the two things the cartoon networks need: float textures keep negative values, and vec2
@@ -293,6 +295,8 @@ class GLVideo(QOpenGLWidget):
                 prog.setUniformValue(prog.uniformLocation(f'{name}_pt'), QVector2D(1.0 / bw, 1.0 / bh))
             self.vao.bind(); self.vbo.bind(); prog.enableAttributeArray(0); prog.setAttributeBuffer(0, GL_FLOAT, 0, 2, 8)
             self.f.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); prog.disableAttributeArray(0); self.vbo.release(); self.vao.release()
+            for unit in range(len(p['binds'])):  # never leave a texture bound that a later pass writes to
+                self.f.glActiveTexture(GL_TEXTURE0 + unit); self.f.glBindTexture(GL_TEXTURE_2D, 0)
             prog.release(); out.release(); self.f.glActiveTexture(GL_TEXTURE0)
             tex[p['save']] = (out.texture(), w, h)
         main, mw, mh = tex['MAIN']
