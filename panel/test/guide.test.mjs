@@ -55,3 +55,12 @@ test("channels with known wrong data are left out", () => {
   <programme start="20261107173000 +0000" stop="20261107190000 +0000" channel="KSA.sports.1.ae"><title>Scooby-Doo</title></programme></tv>`;
   assert.equal(build([parse(xml, now)]).keys["ksasports1"], undefined);
 });
+
+test("commentator: taken from the guide only when a name is written", async () => {
+  const { commentatorOf } = await import("../guide/build.mjs");
+  assert.equal(commentatorOf("الهلال × النصر\nتعليق: فهد العتيبي"), "فهد العتيبي");
+  assert.equal(commentatorOf("مباراة مباشرة بتعليق عصام الشوالي من ملعب المملكة"), "عصام الشوالي");
+  assert.equal(commentatorOf("Real Madrid v Barcelona. Commentator: Peter Drury"), "Peter Drury");
+  assert.equal(commentatorOf("الهلال × النصر"), null);
+  assert.equal(commentatorOf("تعليق 2024"), null);
+});

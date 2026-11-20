@@ -1284,6 +1284,17 @@ function loadMatches(day){
         box.insertAdjacentHTML("beforeend", '<button class="btn acc full" id="mpshare">📤 نشر ' + M.posters.length + ' بوستر</button>' +
           '<div class="row" style="gap:8px;overflow-x:auto">' + M.posters.map(function(c, i){ return '<img data-i="' + i + '" src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div><div class="small muted">اضغط بوستر لنشره لحاله.</div>');
         document.getElementById("mpshare").onclick = function(){ shareCanvases(M.posters, "RAJA-TV-match"); };
+        // The commentator of each match: from the TV guide when it names one, or typed here (redraws its poster).
+        box.insertAdjacentHTML("beforeend", '<div class="card stack"><div class="small muted">🎙️ المعلق في القنوات العربية: يطلع في البوستر. يتعبى من دليل القنوات إذا ذكره، وتقدر تكتبه أو تعدله.</div>' +
+          each.map(function(m, i){ return '<div><label>' + esc(m.home.ar + " × " + m.away.ar) + '</label><input data-by="' + i + '" value="' + esc(m.commentator || "") + '" placeholder="اسم المعلق (اختياري)"></div>'; }).join("") + '</div>');
+        box.querySelectorAll("input[data-by]").forEach(function(inp){
+          inp.onchange = function(){
+            var i = +inp.dataset.by, m = each[i];
+            m.commentator = inp.value.trim().slice(0, 60);
+            M.posters[i] = keep(drawMatchPoster(m, logo.complete && logo.naturalWidth ? logo : null));
+            var im = box.querySelector('img[data-i="' + i + '"]'); if (im) im.src = M.posters[i];
+          };
+        });
         box.querySelectorAll("img[data-i]").forEach(function(im){ im.onclick = function(){ shareCanvases([M.posters[+im.dataset.i]], "RAJA-TV-match"); }; });
       }
     }
@@ -1362,14 +1373,18 @@ function drawMatchPoster(m, logo){
     ["#efe3c4", "#1a1408", "الملعب", (m.venue_ar || m.venue) ? (m.venue_ar || m.venue) + (m.city ? " · " + m.city : "") : "غير متوفر", "🏟️"],
     [Y, "#1a1408", "موعد المباراة", arTime(m.time) + " بتوقيت السعودية", "🕘"]
   ];
+  // The commentator (Arabic channels), when the guide names one or it was typed in: a fourth card.
+  var by = String(m.commentator || "").trim();
+  if (by) cards.splice(1, 0, ["#2b2b31", "#fff", "المعلق", by, "🎙️"]);
+  var step = cards.length > 3 ? 132 : 170, ch = cards.length > 3 ? 116 : 140, top = cards.length > 3 ? 1300 : 1330;
   cards.forEach(function(k, i){
-    var x = 70, y = 1330 + i * 170, w = W - 140, h = 140, tilt = [-0.012, 0.01, -0.008][i];
+    var x = 70, y = top + i * step, w = W - 140, h = ch, tilt = [-0.012, 0.01, -0.008, 0.009][i];
     c.save(); c.translate(W / 2, y + h / 2); c.rotate(tilt); c.translate(-W / 2, -(y + h / 2));
     tornCard(c, x, y, w, h, k[0]);
     c.fillStyle = "#1a1408"; c.beginPath(); c.arc(W / 2, y + 4, 12, 0, Math.PI * 2); c.fill(); c.fillStyle = Y; c.beginPath(); c.arc(W / 2, y + 4, 7, 0, Math.PI * 2); c.fill();
-    c.textAlign = "right"; c.fillStyle = k[1]; c.globalAlpha = 0.75; c.font = "700 28px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText(k[2], x + w - 40, y + 52); c.globalAlpha = 1;
-    fit(c, k[3], w - 200, 46, "900"); c.fillText(k[3], x + w - 40, y + 108);
-    c.textAlign = "left"; c.font = "70px -apple-system, system-ui, sans-serif"; c.fillText(k[4], x + 30, y + 98);
+    c.textAlign = "right"; c.fillStyle = k[1]; c.globalAlpha = 0.75; c.font = "700 28px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText(k[2], x + w - 40, y + h * 0.37); c.globalAlpha = 1;
+    fit(c, k[3], w - 200, 46, "900"); c.fillText(k[3], x + w - 40, y + h * 0.77);
+    c.textAlign = "left"; c.font = "70px -apple-system, system-ui, sans-serif"; c.fillText(k[4], x + 30, y + h * 0.7);
     c.restore();
   });
   return cv;
