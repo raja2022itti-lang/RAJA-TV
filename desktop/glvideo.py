@@ -238,6 +238,16 @@ class GLVideo(QOpenGLWidget):
         self.doneCurrent()
         return ', '.join(out)
 
+    def cartoon_test(self, img):
+        """Runs the cartoon chain on [img] off-screen: restore only, then restore + x2. Returns the results."""
+        self.makeCurrent(); out = []
+        tex = self.upload(img.convertToFormat(QImage.Format.Format_RGB32), None)
+        for target in (img.height(), img.height() * 2):
+            t, w, h = self.run_cartoon(tex.textureId(), 1, img.width(), img.height(), target, (img.width(), img.height()))
+            out.append(self.fbos['a4k_out'].toImage())
+        tex.destroy(); self.doneCurrent()
+        return out
+
     # ----- cartoon mode (Anime4K) -----
     def a4k_program(self, key, p):
         prog = self.a4k_programs.get(key)

@@ -1784,6 +1784,18 @@ def picture_match(window):
     return f'{corr(a, b)} (flipped {corr(a, b[::-1])}, mean {a.mean():.0f} vs {b.mean():.0f}, std {a.std():.0f} vs {b.std():.0f})'
 
 
+def cartoon_report(window):
+    img = window.view.image
+    def arr(i):
+        i = i.convertToFormat(QImage.Format.Format_RGB32).scaled(320, 180, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        return np.frombuffer(i.constBits(), np.uint8).reshape(180, i.bytesPerLine())[:, :1280].reshape(180, 320, 4)[..., :3].astype(float).mean(2)
+    b = arr(img)
+    for name, res in zip(('restore', 'restore+x2'), window.view.cartoon_test(img)):
+        a = arr(res); x, y = a - a.mean(), b - b.mean(); fl = b[::-1] - b.mean()
+        c = (x * y).sum() / np.sqrt((x * x).sum() * (y * y).sum()); cf = (x * fl).sum() / np.sqrt((x * x).sum() * (fl * fl).sum())
+        print(f'cartoon {name}: corr {c:.3f} flipped {cf:.3f} mean {a.mean():.0f}/{b.mean():.0f} std {a.std():.0f}/{b.std():.0f}')
+
+
 def run_demo(window, app, shots):
     """Walks every screen once with offline data; exits non-zero if any step raises."""
     failures = []
@@ -1803,7 +1815,7 @@ def run_demo(window, app, shots):
         lambda: window.toggle_play_favorite(), lambda: window.step(1),
         lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), window.store.set('upscale', True), setattr(window, 'compare_on', True), window.apply_picture()), shot('player-filters'),
         lambda: (window.store.set('cartoon', 1440), window.apply_picture()), lambda: demo_picture(window), None, shot('player-cartoon'),
-        lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran', '| match with source:', picture_match(window)), lambda: print('gpu self-test:', window.view.self_test()), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
+        lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran', '| match with source:', picture_match(window)), lambda: print('gpu self-test:', window.view.self_test()), lambda: cartoon_report(window), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
         lambda: demo_picture(window), None, shot('player-gpu-picture'), lambda: print('gpu picture path:', 'on' if window.view.ok else 'off (CPU fallback)', '| match with source:', picture_match(window)),
         lambda: setattr(window, 'compare_on', False),
         lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.store.set('upscale', False), window.apply_picture()), lambda: window.escape(),
