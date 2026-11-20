@@ -1790,7 +1790,7 @@ def cartoon_report(window):
         i = i.convertToFormat(QImage.Format.Format_RGB32).scaled(320, 180, Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
         return np.frombuffer(i.constBits(), np.uint8).reshape(180, i.bytesPerLine())[:, :1280].reshape(180, 320, 4)[..., :3].astype(float).mean(2)
     b = arr(img)
-    for name, res in zip(('restore', 'restore+x2'), window.view.cartoon_test(img)):
+    for name, res in zip(('restore', 'restore+x2', 'cleaner', 'cleaner+cartoon'), window.view.cartoon_test(img)):
         a = arr(res); x, y = a - a.mean(), b - b.mean(); fl = b[::-1] - b.mean()
         c = (x * y).sum() / np.sqrt((x * x).sum() * (y * y).sum()); cf = (x * fl).sum() / np.sqrt((x * x).sum() * (fl * fl).sum())
         print(f'cartoon {name}: corr {c:.3f} flipped {cf:.3f} mean {a.mean():.0f}/{b.mean():.0f} std {a.std():.0f}/{b.std():.0f}')

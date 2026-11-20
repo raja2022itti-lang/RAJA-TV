@@ -242,9 +242,14 @@ class GLVideo(QOpenGLWidget):
         """Runs the cartoon chain on [img] off-screen: restore only, then restore + x2. Returns the results."""
         self.makeCurrent(); out = []
         tex = self.upload(img.convertToFormat(QImage.Format.Format_RGB32), None)
-        for target in (img.height(), img.height() * 2):
-            t, w, h = self.run_cartoon(tex.textureId(), 1, img.width(), img.height(), target, (img.width(), img.height()))
+        iw, ih = img.width(), img.height()
+        for target in (ih, ih * 2):
+            self.run_cartoon(tex.textureId(), 1, iw, ih, target, (iw, ih))
             out.append(self.fbos['a4k_out'].toImage())
+        radius, sigma, core, deblock = CLEAN[2]; c = self.fbo('clean', iw, ih); c.bind()
+        self.run('clean', tex.textureId(), 1, (0, 0, iw, ih), uWidth=iw, uHeight=ih, uRadius=radius, uSigma=sigma, uCore=core, uDeblock=deblock); c.release()
+        out.append(c.toImage())
+        self.run_cartoon(c.texture(), 0, iw, ih, ih * 2, (iw, ih)); out.append(self.fbos['a4k_out'].toImage())
         tex.destroy(); self.doneCurrent()
         return out
 
