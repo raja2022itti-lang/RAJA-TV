@@ -38,6 +38,11 @@ jobs:
       - name: Walk every screen with offline demo data
         working-directory: desktop
         run: python main.py --demo --screenshots screenshots
+      - name: Picture at 150% Windows display scaling
+        working-directory: desktop
+        env:
+          QT_SCALE_FACTOR: '1.5'
+        run: python main.py --demo
       - name: Package Windows app
         working-directory: desktop
         run: |
