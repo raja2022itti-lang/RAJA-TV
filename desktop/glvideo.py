@@ -215,6 +215,29 @@ class GLVideo(QOpenGLWidget):
         self.vao.bind(); self.vbo.bind(); p.enableAttributeArray(0); p.setAttributeBuffer(0, GL_FLOAT, 0, 2, 8)
         self.f.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); p.disableAttributeArray(0); self.vbo.release(); self.vao.release(); p.release()
 
+    def self_test(self):
+        """Checks the two things the cartoon networks need: float textures keep negative values, and vec2
+        uniforms arrive. Returns a short text (for the build log)."""
+        self.makeCurrent()
+        out = []
+        neg = self.a4k_program(('t', 'neg', 0), {'binds': [], 'code': 'uniform vec2 uV;\nvec4 hook() { return vec4(-0.5, uV.x, uV.y, 1.0); }'})
+        add = self.a4k_program(('t', 'add', 0), {'binds': ['A'], 'code': 'vec4 hook() { return A_tex(A_pos) + vec4(1.0, 0.0, 0.0, 0.0); }'})
+        f = self.fbo('t_float', 4, 4, float16=True); f.bind(); neg.bind(); self.f.glViewport(0, 0, 4, 4)
+        neg.setUniformValue(neg.uniformLocation('uV'), QVector2D(0.25, 0.75))
+        self.vao.bind(); self.vbo.bind(); neg.enableAttributeArray(0); neg.setAttributeBuffer(0, GL_FLOAT, 0, 2, 8)
+        self.f.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); neg.release(); f.release()
+        g = self.fbo('t_byte', 4, 4); g.bind(); add.bind(); self.f.glViewport(0, 0, 4, 4)
+        self.f.glActiveTexture(GL_TEXTURE0); self.f.glBindTexture(GL_TEXTURE_2D, f.texture())
+        add.setUniformValue1i(add.uniformLocation('A_raw'), 0)
+        add.enableAttributeArray(0); add.setAttributeBuffer(0, GL_FLOAT, 0, 2, 8)
+        self.f.glDrawArrays(GL_TRIANGLE_STRIP, 0, 4); self.vbo.release(); self.vao.release(); add.release(); g.release()
+        c = g.toImage().pixelColor(1, 1)
+        out.append(f'float textures: {"ok" if 100 < c.red() < 160 else "NOT float (red=%d, want 128)" % c.red()}')
+        out.append(f'vec2 uniforms: {"ok" if abs(c.green() - 64) < 6 and abs(c.blue() - 191) < 6 else "wrong (g=%d b=%d, want 64 191)" % (c.green(), c.blue())}')
+        out.append(f'GL: {self.context().format().majorVersion()}.{self.context().format().minorVersion()}')
+        self.doneCurrent()
+        return ', '.join(out)
+
     # ----- cartoon mode (Anime4K) -----
     def a4k_program(self, key, p):
         prog = self.a4k_programs.get(key)

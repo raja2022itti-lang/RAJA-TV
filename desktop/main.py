@@ -1803,7 +1803,7 @@ def run_demo(window, app, shots):
         lambda: window.toggle_play_favorite(), lambda: window.step(1),
         lambda: (window.store.set('pixel_cleaner', 2), window.store.set('smart_colors', True), window.store.set('upscale', True), setattr(window, 'compare_on', True), window.apply_picture()), shot('player-filters'),
         lambda: (window.store.set('cartoon', 1440), window.apply_picture()), lambda: demo_picture(window), None, shot('player-cartoon'),
-        lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran', '| match with source:', picture_match(window)), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
+        lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran', '| match with source:', picture_match(window)), lambda: print('gpu self-test:', window.view.self_test()), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
         lambda: demo_picture(window), None, shot('player-gpu-picture'), lambda: print('gpu picture path:', 'on' if window.view.ok else 'off (CPU fallback)', '| match with source:', picture_match(window)),
         lambda: setattr(window, 'compare_on', False),
         lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.store.set('upscale', False), window.apply_picture()), lambda: window.escape(),
