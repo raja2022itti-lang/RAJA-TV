@@ -1817,6 +1817,8 @@ def run_demo(window, app, shots):
         lambda: (window.store.set('pixel_cleaner', 0), window.store.set('smart_colors', False), window.store.set('upscale', False), setattr(window, 'compare_on', False),
                  window.store.set('cartoon', 1440), window.apply_picture()), lambda: demo_picture(window), None,
         lambda: print('cartoon alone:', picture_match(window)),
+        lambda: print('cartoon alone again:', picture_match(window)), lambda: print('cartoon alone 3rd:', picture_match(window)),
+        lambda: (demo_picture(window), print('cartoon alone after new image:', picture_match(window), '| gl error', window.view.f.glGetError() if window.view.ok else '-')),
         lambda: (setattr(window, 'compare_on', True), window.apply_picture(), demo_picture(window)), None, lambda: print('cartoon + compare:', picture_match(window)),
         lambda: (window.store.set('pixel_cleaner', 2), window.apply_picture(), demo_picture(window)), None, lambda: print('cartoon + compare + cleaner:', picture_match(window)), shot('player-cartoon'),
         lambda: print('cartoon mode:', 'failed: ' + window.view.cartoon_failed if window.view.cartoon_failed else 'ran', '| match with source:', picture_match(window)), lambda: print('gpu self-test:', window.view.self_test()), lambda: cartoon_report(window), lambda: (window.store.set('cartoon', 0), window.apply_picture()),
