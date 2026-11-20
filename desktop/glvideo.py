@@ -317,14 +317,18 @@ class GLVideo(QOpenGLWidget):
         self.paint_overlay(software=False)
 
     def draw(self, W, H):
+        # QPainter (the overlay labels and subtitles) can leave blending and other state on; the network passes
+        # write raw values (alpha included), so blending would mix each frame into the next.
+        for cap in (0x0BE2, GL_SCISSOR_TEST, 0x0B71, 0x0B90, 0x0B44):  # blend, scissor, depth, stencil, cull
+            self.f.glDisable(cap)
+        self.f.glColorMask(True, True, True, True)
         self.f.glClearColor(0, 0, 0, 1); self.f.glClear(GL_COLOR_BUFFER_BIT)
         img = self.image
         if img is not None:
             iw, ih = img.width(), img.height()
             self.tex = self.upload(img, self.tex)
             src, flip = self.tex.textureId(), 1
-            cartoon = self.cartoon and not self.cartoon_failed
-            if self.level and not cartoon:  # the cartoon networks clean the same blocks themselves
+            if self.level:
                 radius, sigma, core, deblock = CLEAN[self.level]; out = self.fbo('clean', iw, ih); out.bind()
                 self.run('clean', src, flip, (0, 0, iw, ih), uWidth=iw, uHeight=ih, uRadius=radius, uSigma=sigma, uCore=core, uDeblock=deblock)
                 out.release(); src, flip = out.texture(), 0
