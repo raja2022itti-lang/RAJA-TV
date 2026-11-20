@@ -10,6 +10,7 @@ The smart colours run on the CPU (numpy) before upload, only while that option i
 If OpenGL cannot be used, frames are drawn with QPainter and the numpy cleaner instead.
 """
 import struct
+import sys
 
 import numpy as np
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer
@@ -305,8 +306,22 @@ class GLVideo(QOpenGLWidget):
         self.run('bicubic', main, 0, (0, 0, ow, oh), uWidth=mw, uHeight=mh); final.release()
         return final.texture(), ow, oh
 
+    def screen_size(self):
+        """The real size of the surface Qt gave us, read from OpenGL itself (Qt sets the viewport to it before
+        paintGL). Windows display scaling (125%, 150%...) can make width x scale differ from it, which drew the
+        picture too large and shifted."""
+        dpr = self.devicePixelRatioF(); W, H = int(round(self.width() * dpr)), int(round(self.height() * dpr))
+        if sys.platform == 'win32':
+            try:
+                import ctypes
+                vp = (ctypes.c_int * 4)(); ctypes.windll.opengl32.glGetIntegerv(0x0BA2, vp)
+                if vp[2] > 0 and vp[3] > 0: return vp[2], vp[3]
+            except Exception:
+                pass
+        return W, H
+
     def paintGL(self):
-        dpr = self.devicePixelRatioF(); W, H = int(self.width() * dpr), int(self.height() * dpr)
+        W, H = self.screen_size()
         if not self.ok:
             return self.paint_overlay(software=True)
         try:
