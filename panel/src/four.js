@@ -1,3 +1,4 @@
+import { SharedFeed } from "./shared-feed.js";
 // A slot contains an operator-owned MPEG-TS feed. Its source never leaves the panel.
 const headers = { "cache-control": "no-store" };
 const reply = (body, status = 200) => Response.json(body, { status, headers });
@@ -23,6 +24,9 @@ export async function editFour(app, request, method) {
     slots.push({ label: String(s.label || "").slice(0, 80), url, rev: old.url === url ? old.rev : crypto.randomUUID() });
   }
   app.setMeta("four-match", JSON.stringify({ league: String(b.league || "").slice(0,100), table: String(b.table || "").slice(0,600), news: String(b.news || "").slice(0,400), slots }));
+  for (const [i, slot] of slots.entries()) {
+    if (cfg.slots[i].url !== slot.url) app.fourFeeds?.get(i)?.stop();
+  }
   return reply({ ok: true });
 }
 function usable(c, today) { return c && c.enabled && (!c.expires || c.expires >= today); }
@@ -45,12 +49,14 @@ export async function fourMedia(app, index, token, today) {
   if (!usable(c,today)) return reply({},403);
   const slot=config(app).slots[index];
   if (!slot?.url) return reply({},404);
-  try {
-    const upstream=await fetch(slot.url,{ redirect:"error" });
-    if (!upstream.ok || !upstream.body || /html|mpegurl|json/i.test(upstream.headers.get("content-type") || "")) {
-      await upstream.body?.cancel();
-      return reply({},502);
-    }
-    return new Response(upstream.body,{headers:{...headers,"content-type":"video/mp2t"}});
-  } catch { return reply({},502); }
+  const feeds = app.fourFeeds ??= new Map();
+  let feed = feeds.get(index);
+  if (!feed || feed.url !== slot.url) {
+    feed?.stop();
+    feed = new SharedFeed(slot.url, finished => {
+      if (feeds.get(index) === finished) feeds.delete(index);
+    });
+    feeds.set(index, feed);
+  }
+  return feed.subscribe();
 }
