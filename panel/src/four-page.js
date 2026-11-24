@@ -3,8 +3,36 @@ const endpoint='/admin/api/four', form=document.querySelector('form'), statusTex
 async function init(){
  const r=await fetch(endpoint);if(!r.ok)throw Error('سجّل الدخول للوحة أولاً');
  const c=await r.json();for(const k of ['league','table','news'])document.getElementById(k).value=c[k];
- c.slots.forEach((s,i)=>{const f=document.createElement('fieldset'); f.innerHTML='<legend>نافذة '+(i+1)+'</legend><label>اسم المباراة<input class="label"></label><label>رابط MPEG-TS المباشر بحساب البث الخاص (HTTPS)<input type="password" autocomplete="new-password" class="url"></label><label><input type="checkbox"> إزالة المصدر</label>';f.querySelector('.label').value=s.label;f.querySelector('.url').placeholder=s.active?'المصدر محفوظ، اتركه فارغًا للاحتفاظ به':'';document.querySelector('#slots').append(f)});form.querySelector('button').disabled=false;
+ c.slots.forEach((s,i)=>{
+   const f=document.createElement('fieldset');
+   f.innerHTML='<legend>نافذة '+(i+1)+'</legend><label>اسم المباراة<input class="label"></label><label>عنوان سيرفر Xtream (HTTPS)<input class="server" type="url" placeholder="https://example.com"></label><label>يوزر البث<input class="user" autocapitalize="none" autocomplete="off"></label><label>كلمة المرور<input class="pass" type="password" autocomplete="new-password"></label><button type="button" class="load">جلب القنوات</button><p class="msg" role="status"></p><div class="picker" hidden><label>بحث عن قناة<input class="search" type="search"></label><select aria-label="اختيار القناة"></select></div><details><summary>رابط بث مباشر</summary><input class="url" type="password" autocomplete="off"></details><label><input type="checkbox"> إزالة المصدر</label>';
+   const el=k=>f.querySelector(k), msg=el('.msg'), picker=el('.picker'), sel=el('select');
+   let channels=[], generation=0;
+   el('.label').value=s.label;
+   msg.textContent=s.channelName?'القناة المحفوظة: '+s.channelName:(s.active?'مصدر محفوظ':'');
+   if(s.savedAccount) el('.server').placeholder='حساب محفوظ، اضغط جلب القنوات';
+   f.account=()=>({server:el('.server').value.trim(),user:el('.user').value.trim(),pass:el('.pass').value});
+   function filter(){
+     const term=el('.search').value.trim().toLowerCase();
+     sel.replaceChildren(new Option('اختر القناة',''));
+     for(const c of channels.filter(c=>c.name.toLowerCase().includes(term)).slice(0,200)) sel.add(new Option(c.name,c.id));
+   }
+   el('.search').oninput=filter;
+   for(const k of ['.server','.user','.pass']) el(k).oninput=()=>{generation++;picker.hidden=true;sel.replaceChildren();msg.textContent='اضغط جلب القنوات بعد إدخال بياناتك';};
+   el('.load').onclick=async()=>{
+     const version=++generation;
+     msg.textContent='جارٍ جلب القنوات…';picker.hidden=true;sel.replaceChildren();
+     try{
+       const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'channels',slot:i,account:f.account()})});
+       if(!r.ok)throw Error();
+       const data=await r.json();if(version!==generation)return;
+       channels=data.channels;el('.search').value='';filter();picker.hidden=!channels.length;
+       msg.textContent=channels.length?'تم جلب '+channels.length+' قناة. ابحث بالاسم واختر القناة.':'ما فيه قنوات بث مباشر في القائمة';
+     }catch{if(version===generation)msg.textContent='تعذر جلب القنوات. تحقق من عنوان HTTPS واليوزر وكلمة المرور.';}
+   };
+   document.querySelector('#slots').append(f);
+ });form.querySelector('button:not([type])').disabled=false;
 }
 init().catch(e=>statusText.textContent=e.message);
-form.onsubmit=async e=>{e.preventDefault();const b={};for(const k of ['league','table','news'])b[k]=document.getElementById(k).value;b.slots=Array.from(document.querySelectorAll('fieldset'),f=>({label:f.querySelector('.label').value,url:f.querySelector('.url').value,clear:f.querySelector('[type=checkbox]').checked}));try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw Error();location.reload()}catch{statusText.textContent='تعذر الحفظ. تأكد من الروابط وتسجيل الدخول.'}};
+form.onsubmit=async e=>{e.preventDefault();const b={};for(const k of ['league','table','news'])b[k]=document.getElementById(k).value;b.slots=Array.from(document.querySelectorAll('fieldset'),f=>({label:f.querySelector('.label').value,channelId:f.querySelector('select').value,channelName:f.querySelector('select').selectedOptions[0]?.textContent,account:f.account(),url:f.querySelector('.url').value,clear:f.querySelector('[type=checkbox]').checked}));try{const r=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)});if(!r.ok)throw Error();location.reload()}catch{statusText.textContent='تعذر الحفظ. تأكد من الروابط وتسجيل الدخول.'}};
 </script></html>`;
