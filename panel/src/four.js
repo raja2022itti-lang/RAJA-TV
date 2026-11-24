@@ -13,8 +13,7 @@ function accountFor(input, saved) {
 }
 async function channelList(app, b, cfg) {
   try {
-    if (!Number.isInteger(b.slot) || !cfg.slots[b.slot]) return reply({}, 400);
-    const a = accountFor(b.account, cfg.slots[b.slot].account);
+    const a = accountFor(b.account, cfg.account || cfg.slots[b.slot]?.account);
     if (!a) return reply({}, 400);
     const params = new URLSearchParams({username:a.user, password:a.pass, action:"get_live_streams"});
     const rows = JSON.parse(await app.fetchLine(a.server + "/player_api.php?" + params));
@@ -24,21 +23,25 @@ async function channelList(app, b, cfg) {
 }
 export async function editFour(app, request, method) {
   const cfg = config(app);
-  if (method === "GET") return reply({ ...cfg, slots: cfg.slots.map(s => ({ label: s.label || "", active: !!s.url, savedAccount: !!s.account, channelName: s.channelName || "" })) });
+  if (method === "GET") return reply({ league:cfg.league, table:cfg.table, news:cfg.news, updated:cfg.updated || "", savedAccount:!!cfg.account, slots: cfg.slots.map(s => ({ label: s.label || "", active: !!s.url, savedAccount: !!s.account, channelName: s.channelName || "" })) });
   if (method !== "POST") return reply({}, 405);
   const b = await app.body(request);
   if (b.action === "channels") return channelList(app, b, cfg);
   if (!Array.isArray(b.slots) || b.slots.length !== 4) return reply({}, 400);
+  const current = config(app);
+  if (b.updated !== undefined && b.updated !== (current.updated || "")) return reply({}, 409);
+  let shared;
+  try { shared = accountFor(b.account, current.account); } catch { return reply({}, 400); }
   const slots = [];
   for (const [i, s] of b.slots.entries()) {
     if (!s || typeof s !== "object") return reply({}, 400);
-    const old = cfg.slots[i];
+    const old = current.slots[i];
     let account = old.account, channelName = old.channelName;
     let url = s.clear ? "" : String(s.url || old.url || "").trim();
     if (s.clear || s.url) { account = undefined; channelName = ""; }
     else if (s.channelId) {
       try {
-        account = accountFor(s.account, old.account);
+        account = accountFor(s.account, shared || old.account);
         if (!account || !/^\d+$/.test(s.channelId)) return reply({}, 400);
         url = account.server + "/live/" + encodeURIComponent(account.user) + "/" + encodeURIComponent(account.pass) + "/" + s.channelId + ".ts";
         channelName = String(s.channelName || "").slice(0, 150);
@@ -49,11 +52,13 @@ export async function editFour(app, request, method) {
       try { u = new URL(url); } catch { return reply({}, 400); }
       if (u.protocol !== "https:" || u.username || u.password) return reply({}, 400);
     }
-    slots.push({ label: String(s.label || "").slice(0, 80), url, account, channelName, rev: old.url === url ? old.rev : crypto.randomUUID() });
+    slots.push({ label: String(s.label || "").slice(0, 80), url, account: shared && account === shared ? undefined : account, channelName, rev: old.url === url ? old.rev : crypto.randomUUID() });
   }
-  app.setMeta("four-match", JSON.stringify({ league: String(b.league || "").slice(0,100), table: String(b.table || "").slice(0,600), news: String(b.news || "").slice(0,400), slots }));
+  app.setMeta("four-match", JSON.stringify({ account: shared, updated: crypto.randomUUID(), league: String(b.league || "").slice(0,100), table: String(b.table || "").slice(0,600), news: String(b.news || "").slice(0,400), slots }));
   for (const [i, slot] of slots.entries()) {
-    if (cfg.slots[i].url !== slot.url) app.fourFeeds?.get(i)?.stop();
+    if (!slot.url) for (const [key, feed] of app.fourFeeds || []) {
+      if (key.startsWith(i + "/")) feed.stop();
+    }
   }
   return reply({ ok: true });
 }
@@ -78,13 +83,15 @@ export async function fourMedia(app, index, token, today) {
   const slot=config(app).slots[index];
   if (!slot?.url) return reply({},404);
   const feeds = app.fourFeeds ??= new Map();
-  let feed = feeds.get(index);
+  const key = index + "/" + slot.rev;
+  let feed = feeds.get(key);
   if (!feed || feed.url !== slot.url) {
     feed?.stop();
     feed = new SharedFeed(slot.url, finished => {
-      if (feeds.get(index) === finished) feeds.delete(index);
+      if (feeds.get(key) === finished) feeds.delete(key);
     });
-    feeds.set(index, feed);
+    feeds.set(key, feed);
   }
   return feed.subscribe();
 }
+

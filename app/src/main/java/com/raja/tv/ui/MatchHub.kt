@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -101,37 +102,59 @@ private fun FourBoard() {
 
 @Composable
 private fun Tile(slot: JSONObject?, audible: Boolean, select: () -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
     val path = slot?.optString("path").orEmpty()
-    val rev = slot?.optString("rev").orEmpty()
+    val target = Feed(slot?.optString("rev").orEmpty(), path, slot?.optString("label").orEmpty())
     var focused by remember { mutableStateOf(false) }
     Box(modifier.padding(2.dp).background(Color.Black)
         .border(2.dp, if (focused) Color.White else if (audible) gold else Color.DarkGray)
         .onFocusChanged { focused = it.isFocused }.clickable(onClick = select)) {
-        if (path.isNotBlank()) key(rev) {
-            val player = remember { ExoPlayer.Builder(context).build().apply { volume = if (audible) 1f else 0f } }
-            val latestPath by rememberUpdatedState(path)
-            var failures by remember { mutableIntStateOf(0) }
-            DisposableEffect(player) {
-                val listener = object : Player.Listener {
-                    override fun onPlayerError(error: PlaybackException) { failures++ }
-                    override fun onPlaybackStateChanged(state: Int) {
-                        if (state == Player.STATE_ENDED) failures++
-                    }
+        if (path.isBlank()) {
+            Text("بانتظار البث", Modifier.align(Alignment.Center), color = Color.LightGray)
+        } else {
+            var visible by remember { mutableStateOf<Feed?>(null) }
+            val current = visible
+            val layers = if (current != null && current.rev != target.rev) listOf(current, target) else listOf(target)
+            for (feed in layers) key(feed.rev) {
+                val front = feed.rev == visible?.rev
+                FeedVideo(feed, audible && front, Modifier.fillMaxSize().zIndex(if (front) 1f else 0f)) {
+                    visible = feed
                 }
-                player.addListener(listener)
-                onDispose { player.removeListener(listener); player.release() }
             }
-            LaunchedEffect(player, failures) {
-                if (failures > 0) delay(minOf(15000L, 2000L * failures))
-                player.setMediaItem(MediaItem.fromUri(Panel.url + latestPath))
-                player.prepare()
-                player.play()
-            }
-            SideEffect { player.volume = if (audible) 1f else 0f }
-            AndroidView(factory = { TextureView(it).also(player::setVideoTextureView) }, modifier = Modifier.fillMaxSize())
-        } else Text("بانتظار البث", Modifier.align(Alignment.Center), color = Color.LightGray)
-        Text((if (audible && path.isNotBlank()) "🔊  " else "") + slot?.optString("label").orEmpty(),
-            Modifier.align(Alignment.BottomEnd).background(Color.Black.copy(alpha = .65f)).padding(4.dp), color = Color.White)
+            val label = if (current == null || current.rev == target.rev) target.label else current.label
+            Text((if (audible) "🔊  " else "") + label,
+                Modifier.align(Alignment.BottomEnd).zIndex(2f).background(Color.Black.copy(alpha = .65f)).padding(4.dp), color = Color.White)
+        }
     }
+}
+
+private data class Feed(val rev: String, val path: String, val label: String)
+
+@Composable
+private fun FeedVideo(feed: Feed, audible: Boolean, modifier: Modifier, onReady: () -> Unit) {
+    val context = LocalContext.current
+    val player = remember { ExoPlayer.Builder(context).build().apply { volume = 0f } }
+    val latest by rememberUpdatedState(feed)
+    val promote by rememberUpdatedState(onReady)
+    var retries by remember { mutableIntStateOf(0) }
+    var rendered by remember { mutableStateOf(false) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { rendered = true; promote() }
+            override fun onPlayerError(error: PlaybackException) { retries++ }
+            override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) retries++ }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener); player.volume = 0f; player.release() }
+    }
+    LaunchedEffect(player, retries) {
+        if (retries > 0) delay(minOf(15000L, 2000L * retries))
+        rendered = false
+        player.setMediaItem(MediaItem.fromUri(Panel.url + latest.path))
+        player.prepare()
+        player.play()
+        delay(20000)
+        if (!rendered) retries++
+    }
+    SideEffect { player.volume = if (audible) 1f else 0f }
+    AndroidView(factory = { TextureView(it).also(player::setVideoTextureView) }, modifier = modifier)
 }
