@@ -1,3 +1,4 @@
+import { MatchHls } from "./match-hls.js";
 import { SharedFeed } from "./shared-feed.js";
 // A slot contains an operator-owned MPEG-TS feed. Its source never leaves the panel.
 const headers = { "cache-control": "no-store" };
@@ -33,6 +34,12 @@ export async function editFour(app, request, method) {
   if (method === "GET") return reply({ registeredId:cfg.registeredId || "", registered:app.db.all("SELECT c.id,c.username,s.name AS serverName, CASE WHEN lower(s.url) LIKE 'https://%' THEN 1 ELSE 0 END AS secure FROM customers c JOIN servers s ON s.id=c.server_id WHERE c.enabled=1 AND (c.expires='' OR c.expires>=?) ORDER BY c.username,s.name",new Date().toISOString().slice(0,10)), league:cfg.league, table:cfg.table, news:cfg.news, updated:cfg.updated || "", savedAccount:!!cfg.account, slots: cfg.slots.map(s => ({ label: s.label || "", active: !!s.url, savedAccount: !!s.account, channelName: s.channelName || "" })) });
   if (method !== "POST") return reply({}, 405);
   const b = await app.body(request);
+  if (b.action === "resolve") {
+    const user = String(b.username || "").trim(), pass = String(b.password || "");
+    if (!user || !pass || user.length > 120 || pass.length > 120) return reply({},400);
+    const matches = app.db.all("SELECT c.id,c.username,s.name AS serverName,CASE WHEN lower(s.url) LIKE 'https://%' THEN 1 ELSE 0 END AS secure FROM customers c JOIN servers s ON s.id=c.server_id WHERE c.username=? AND c.password=? AND c.enabled=1 AND (c.expires='' OR c.expires>=?) ORDER BY s.name,c.id",user,pass,new Date().toISOString().slice(0,10));
+    return reply({matches});
+  }
   if (b.action === "channels") return channelList(app, b, cfg);
   if (!Array.isArray(b.slots) || b.slots.length !== 4) return reply({}, 400);
   const current = config(app);
@@ -44,6 +51,7 @@ export async function editFour(app, request, method) {
     if (!s || typeof s !== "object") return reply({}, 400);
     const old = current.slots[i];
     let account = old.account, channelName = old.channelName;
+    let hls = old.hls;
     let url = s.clear ? "" : String(s.url || old.url || "").trim();
     if (s.clear || s.url) { account = undefined; channelName = ""; }
     else if (s.channelId) {
@@ -54,12 +62,14 @@ export async function editFour(app, request, method) {
         channelName = String(s.channelName || "").slice(0, 150);
       } catch { return reply({}, 400); }
     }
+    if (s.channelId && !s.url && !s.clear && s.format === "hls") url = url.replace(/\.ts$/, ".m3u8");
+    if (s.clear || s.url || s.channelId) hls = !!url && /\.m3u8(?:[?#]|$)/i.test(url);
     if (url) {
       let u;
       try { u = new URL(url); } catch { return reply({}, 400); }
       if (u.protocol !== "https:" || u.username || u.password) return reply({}, 400);
     }
-    slots.push({ label: String(s.label || "").slice(0, 80), url, account: shared && account === shared ? undefined : account, channelName, rev: old.url === url ? old.rev : crypto.randomUUID() });
+    slots.push({ label: String(s.label || "").slice(0, 80), url, hls, account: shared && account === shared ? undefined : account, channelName, rev: old.url === url ? old.rev : crypto.randomUUID() });
   }
   app.setMeta("four-match", JSON.stringify({ registeredId:b.registeredId ?? current.registeredId, account: (b.registeredId ?? current.registeredId) ? undefined : shared, updated: crypto.randomUUID(), league: String(b.league || "").slice(0,100), table: String(b.table || "").slice(0,600), news: String(b.news || "").slice(0,400), slots }));
   for (const [i, slot] of slots.entries()) {
@@ -77,18 +87,32 @@ export async function fourGuide(app, request, today) {
   if (!usable(c, today)) { app.failed(key); return reply({}, 403); }
   const cfg = config(app);
   app.db.all("DELETE FROM four_tickets WHERE expires < ?", Date.now());
-  let row = app.db.one("SELECT token FROM four_tickets WHERE customer_id=? AND expires>?", c.id, Date.now()+60000);
+  let row = app.db.one("SELECT token FROM four_tickets WHERE customer_id=? AND expires>?", c.id, Date.now());
   if (!row) {
     row = { token: crypto.randomUUID() };
     app.db.all("INSERT INTO four_tickets(token,customer_id,expires) VALUES(?,?,?)",row.token,c.id,Date.now()+600000);
   }
-  return reply({ ok:true, league:cfg.league, table:cfg.table, news:cfg.news, slots:cfg.slots.map((s,i)=>({ label:s.label || "", rev:s.rev || "", path:s.url ? "/api/four/media/"+i+"/"+row.token+".ts" : "" })) });
+  if (row) app.db.all("UPDATE four_tickets SET expires=? WHERE token=?",Date.now()+600000,row.token);
+  return reply({ ok:true, league:cfg.league, table:cfg.table, news:cfg.news, slots:cfg.slots.map((s,i)=>({ label:s.label || "", rev:s.rev || "", path:s.url ? "/api/four/media/"+i+"/"+row.token+(s.hls ? ".m3u8?rev="+s.rev : ".ts") : "" })) });
 }
-export async function fourMedia(app, index, token, today) {
+export async function fourMedia(app, index, token, today, format="ts", id="", range=null, revision="") {
   const c = app.db.one("SELECT c.* FROM four_tickets t JOIN customers c ON c.id=t.customer_id WHERE t.token=? AND t.expires>?",token,Date.now());
   if (!usable(c,today)) return reply({},403);
   const slot=config(app).slots[index];
   if (!slot?.url) return reply({},404);
+  if (format !== "ts") {
+    const relays = app.matchHls ??= new Map();
+    let state = relays.get(index);
+    if (!state || state.rev !== slot.rev) {
+      state = {rev:slot.rev, current:slot.hls ? new MatchHls(slot.url) : null, previous:state?.current, previousRev:state?.rev};
+      relays.set(index,state);
+    }
+    const rev = revision || slot.rev;
+    const relay = rev === state.rev ? state.current : rev === state.previousRev ? state.previous : null;
+    if (!relay) return reply({},404);
+    return relay.serve(id, "/api/four/media/"+index+"/"+token+"/"+rev+"/", range);
+  }
+  if (slot.hls) return reply({},409);
   const feeds = app.fourFeeds ??= new Map();
   const key = index + "/" + slot.rev;
   let feed = feeds.get(key);

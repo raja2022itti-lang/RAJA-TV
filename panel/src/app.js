@@ -286,8 +286,10 @@ export class PanelApp {
       }
       if (path === "/admin/four") return new Response(FOUR_PAGE, {headers: {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-frame-options":"DENY"}});
       if (path === "/api/four" && method === "POST") return await fourGuide(this, request, today());
-      const media = path.match(/^\/api\/four\/media\/([0-3])\/([0-9a-f-]{36})\.ts$/);
-      if (media && method === "GET") return await fourMedia(this, Number(media[1]), media[2], today());
+      const media = path.match(/^\/api\/four\/media\/([0-3])\/([0-9a-f-]{36})\.(ts|m3u8)$/);
+      if (media && method === "GET") return await fourMedia(this, Number(media[1]), media[2], today(), media[3], "", null, url.searchParams.get("rev"));
+      const part = path.match(/^\/api\/four\/media\/([0-3])\/([0-9a-f-]{36})\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.(bin|m3u8)$/);
+      if (part && method === "GET") return await fourMedia(this, Number(part[1]), part[2], today(), part[5], part[4], request.headers.get("range"), part[3]);
       if (path === "/admin") {
         return new Response(PAGE, {
           headers: {

@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                             if (openLast != null) nav.go(Screen.Player(openLast))
                         }
                         Screen.Home -> if (phone) com.raja.tv.ui.PhoneShell(home) else HomeScreen(home)
-                        Screen.Channels -> ChannelsScreen(home)
+                        Screen.Channels -> if (phone) ChannelsScreen(home) else com.raja.tv.ui.MatchHub { ChannelsScreen(home) }
                         Screen.Movies -> MoviesScreen(home)
                         Screen.Series -> SeriesScreen(home)
                         Screen.Settings -> SettingsScreen()

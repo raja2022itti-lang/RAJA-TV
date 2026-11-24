@@ -34,12 +34,12 @@ import org.json.JSONObject
 private val gold = Color(0xffffc632)
 
 @Composable
-fun MatchHub() {
+fun MatchHub(content: @Composable () -> Unit = { MatchesScreen() }) {
     var watching by remember { mutableStateOf(false) }
     if (!watching) {
         Column(Modifier.fillMaxSize()) {
             Button(onClick = { watching = true }) { Text("ملعب الأربعة") }
-            Box(Modifier.weight(1f)) { MatchesScreen() }
+            Box(Modifier.weight(1f)) { content() }
         }
         return
     }

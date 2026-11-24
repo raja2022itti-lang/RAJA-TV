@@ -1,1 +1,8 @@
-{"ar":["ملعب الأربعة: حساب بث مشترك للنوافذ وتبديل المباراة بعد تجهيز صورة القناة الجديدة."],"en":["Four-match TV: one source account and first-frame channel handover."]}
+{
+  "ar": [
+    "ملعب الأربعة من قائمة القنوات، مع دعم روابط البث المباشر HLS (.m3u8)."
+  ],
+  "en": [
+    "Open the four-match board from Live Channels with HLS (.m3u8) support."
+  ]
+}
