@@ -11,9 +11,16 @@ function accountFor(input, saved) {
   if (base.protocol !== "https:" || base.search || base.hash || base.username || base.password || !input.user || !input.pass) throw Error();
   return {server: base.href.replace(/\/+$/, ""), user: String(input.user), pass: String(input.pass)};
 }
+function selectedAccount(app, b, cfg) {
+  const id = b.registeredId ?? cfg.registeredId;
+  if (!id) return accountFor(b.account, cfg.account || cfg.slots[b.slot]?.account);
+  const row = app.db.one("SELECT s.url AS server,c.username AS user,c.password AS pass FROM customers c JOIN servers s ON s.id=c.server_id WHERE c.id=? AND c.enabled=1 AND (c.expires='' OR c.expires>=?)", Number(id), new Date().toISOString().slice(0,10));
+  if (!row) throw Error();
+  return accountFor(row);
+}
 async function channelList(app, b, cfg) {
   try {
-    const a = accountFor(b.account, cfg.account || cfg.slots[b.slot]?.account);
+    const a = selectedAccount(app,b,cfg);
     if (!a) return reply({}, 400);
     const params = new URLSearchParams({username:a.user, password:a.pass, action:"get_live_streams"});
     const rows = JSON.parse(await app.fetchLine(a.server + "/player_api.php?" + params));
@@ -23,7 +30,7 @@ async function channelList(app, b, cfg) {
 }
 export async function editFour(app, request, method) {
   const cfg = config(app);
-  if (method === "GET") return reply({ league:cfg.league, table:cfg.table, news:cfg.news, updated:cfg.updated || "", savedAccount:!!cfg.account, slots: cfg.slots.map(s => ({ label: s.label || "", active: !!s.url, savedAccount: !!s.account, channelName: s.channelName || "" })) });
+  if (method === "GET") return reply({ registeredId:cfg.registeredId || "", registered:app.db.all("SELECT c.id,c.username,s.name AS serverName, CASE WHEN lower(s.url) LIKE 'https://%' THEN 1 ELSE 0 END AS secure FROM customers c JOIN servers s ON s.id=c.server_id WHERE c.enabled=1 AND (c.expires='' OR c.expires>=?) ORDER BY c.username,s.name",new Date().toISOString().slice(0,10)), league:cfg.league, table:cfg.table, news:cfg.news, updated:cfg.updated || "", savedAccount:!!cfg.account, slots: cfg.slots.map(s => ({ label: s.label || "", active: !!s.url, savedAccount: !!s.account, channelName: s.channelName || "" })) });
   if (method !== "POST") return reply({}, 405);
   const b = await app.body(request);
   if (b.action === "channels") return channelList(app, b, cfg);
@@ -31,7 +38,7 @@ export async function editFour(app, request, method) {
   const current = config(app);
   if (b.updated !== undefined && b.updated !== (current.updated || "")) return reply({}, 409);
   let shared;
-  try { shared = accountFor(b.account, current.account); } catch { return reply({}, 400); }
+  try { shared = selectedAccount(app,b,current); } catch { return reply({}, 400); }
   const slots = [];
   for (const [i, s] of b.slots.entries()) {
     if (!s || typeof s !== "object") return reply({}, 400);
@@ -54,7 +61,7 @@ export async function editFour(app, request, method) {
     }
     slots.push({ label: String(s.label || "").slice(0, 80), url, account: shared && account === shared ? undefined : account, channelName, rev: old.url === url ? old.rev : crypto.randomUUID() });
   }
-  app.setMeta("four-match", JSON.stringify({ account: shared, updated: crypto.randomUUID(), league: String(b.league || "").slice(0,100), table: String(b.table || "").slice(0,600), news: String(b.news || "").slice(0,400), slots }));
+  app.setMeta("four-match", JSON.stringify({ registeredId:b.registeredId ?? current.registeredId, account: (b.registeredId ?? current.registeredId) ? undefined : shared, updated: crypto.randomUUID(), league: String(b.league || "").slice(0,100), table: String(b.table || "").slice(0,600), news: String(b.news || "").slice(0,400), slots }));
   for (const [i, slot] of slots.entries()) {
     if (!slot.url) for (const [key, feed] of app.fourFeeds || []) {
       if (key.startsWith(i + "/")) feed.stop();
@@ -94,4 +101,5 @@ export async function fourMedia(app, index, token, today) {
   }
   return feed.subscribe();
 }
+
 
