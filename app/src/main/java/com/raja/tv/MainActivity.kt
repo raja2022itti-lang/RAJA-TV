@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Search -> SearchScreen(home)
                         Screen.AddUser -> LoginScreen(adding = true) { nav.reset(Screen.Splash) }
                         is Screen.Request -> RequestScreen(s.kind, s.title)
-                        Screen.Matches -> com.raja.tv.ui.MatchesScreen()
+                        Screen.Matches -> if (phone) com.raja.tv.ui.MatchesScreen() else com.raja.tv.ui.MatchHub()
                         Screen.Downloads -> com.raja.tv.ui.DownloadsScreen()
                         is Screen.MovieDetail -> if (phone) com.raja.tv.ui.PhoneMovieScreen(s.movie) else MovieScreen(s.movie)
                         is Screen.ShowDetail -> if (phone) com.raja.tv.ui.PhoneShowScreen(s.show) else ShowScreen(s.show)

@@ -1944,7 +1944,7 @@ function viewSettings(main){
     '<button class="btn" id="cp">نسخ الرابط</button></div>' +
     '<h2>تغيير كلمة سر المدير</h2><div class="card stack" id="pf"><div><label>الحالية</label><input type="password" name="current"></div>' +
     '<div><label>الجديدة (8 أحرف أو أكثر)</label><input type="password" name="next"></div><div id="pe"></div><button class="btn acc full" id="pgo">تغيير</button></div>' +
-    '<h2>الجلسة</h2><button class="btn red full" id="out">تسجيل الخروج</button>';
+    '<a href="/admin/four">إدارة ملعب الأربعة</a><h2>الجلسة</h2><button class="btn red full" id="out">تسجيل الخروج</button>';
   document.getElementById("cp").onclick = function(){ copy(S.data.download); };
   var P = S.data.prices || {};
   document.querySelectorAll("#pr input").forEach(function(i){ if (P[i.name] != null) i.value = P[i.name]; });
