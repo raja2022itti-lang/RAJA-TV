@@ -8,6 +8,8 @@
 // `db` is a small SQL helper: all(sql, ...args) -> rows, one(sql, ...args) -> row | null.
 // It runs on the panel's Durable Object (SQLite) on Cloudflare, and on node:sqlite in the tests.
 
+import { editFour, fourGuide, fourMedia } from "./four.js";
+import { FOUR_PAGE } from "./four-page.js";
 import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
 import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
@@ -26,6 +28,7 @@ const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const ADMIN_LIMIT = 8;
 
 export function migrate(db) {
+  db.all("CREATE TABLE IF NOT EXISTS four_tickets(token TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires INTEGER NOT NULL)");
   db.all(`CREATE TABLE IF NOT EXISTS servers(
     id INTEGER PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL UNIQUE, created INTEGER)`);
   db.all(`CREATE TABLE IF NOT EXISTS customers(
@@ -281,6 +284,10 @@ export class PanelApp {
         const bytes = Uint8Array.from(atob(path === "/logo.webp" ? LOGO_WEBP_B64 : MARK_WEBP_B64), (c) => c.charCodeAt(0));
         return new Response(bytes, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
       }
+      if (path === "/admin/four") return new Response(FOUR_PAGE, {headers: {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-frame-options":"DENY"}});
+      if (path === "/api/four" && method === "POST") return await fourGuide(this, request, today());
+      const media = path.match(/^\/api\/four\/media\/([0-3])\/([0-9a-f-]{36})\.ts$/);
+      if (media && method === "GET") return await fourMedia(this, Number(media[1]), media[2], today());
       if (path === "/admin") {
         return new Response(PAGE, {
           headers: {
@@ -636,6 +643,7 @@ export class PanelApp {
       return fail(415, "json", "JSON only");
     }
 
+    if (route === "four") return await editFour(this, request, method);
     if (route === "logout" && method === "POST") {
       const t = cookieToken(request);
       if (t) this.db.all(`DELETE FROM sessions WHERE token = ?`, t);
@@ -2002,3 +2010,4 @@ export class PanelApp {
     return json({ ok: true, added, updated, newServers, errors: errors.slice(0, 50), errorCount: errors.length });
   }
 }
+

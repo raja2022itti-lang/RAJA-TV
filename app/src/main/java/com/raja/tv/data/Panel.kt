@@ -314,6 +314,11 @@ object Panel {
         }
     }
 
+    suspend fun fourMatches(): JSONObject = withContext(Dispatchers.IO) {
+        val (code, result) = post("/api/four", creds())
+        answer(code, result)
+    }
+
     private fun creds(): JSONObject {
         val a = Repo.store.account ?: throw PanelDenied("سجّل الدخول.", "auth")
         return JSONObject().put("username", a.user).put("password", a.pass)

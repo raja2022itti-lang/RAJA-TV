@@ -113,6 +113,7 @@ jobs:
           echo "::notice::APK size: $(du -k RAJA-TV.apk | cut -f1) KB"
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true # The release uploads the verified local APK separately.
         with:
           name: RAJA-TV
           path: RAJA-TV.apk
