@@ -1790,10 +1790,40 @@ function copyCustomer(c, btn){
   }
   freshMessage(c).then(copy).then(done);
 }
+function customerPlaylist(c){
+  var srv=S.data.servers.find(function(x){return String(x.id)===String(c.server_id);});
+  if(!srv || !c.username || !c.password)return null;
+  try{
+    var host=new URL(srv.url);
+    if(!["https:","http:"].includes(host.protocol)||host.username||host.password)return null;
+    host.search="";host.hash="";
+    var base=host.href.replace(/\/+$/,""), url=new URL(base+"/get.php");
+    url.search=new URLSearchParams({username:c.username,password:c.password,type:"m3u_plus",output:"m3u8"}).toString();
+    return {host:base,url:url.href};
+  }catch(e){return null;}
+}
 function sendToCustomer(c){
-  freshMessage(c).then(function(text){
-    if (navigator.share){ navigator.share({ text: text }).catch(function(){ copy(text); }); return; }
-    copy(text);
+  var source=customerPlaylist(c);
+  sheet('<h2>إرسال بيانات العميل</h2><div class="stack"><label>هوست الاشتراك<input data-host readonly dir="ltr"></label>'+
+    '<label>رابط قائمة القنوات (M3U / HLS)<input data-url readonly dir="ltr"></label><div data-info class="small muted"></div>'+
+    '<button class="btn" data-copy>نسخ رابط القائمة</button><label><input type="checkbox" data-include> تضمين الهوست ورابط القائمة في رسالة العميل</label>'+
+    '<div class="row"><button class="btn acc" data-send disabled>إرسال البيانات</button><button class="btn" data-close>إغلاق</button></div></div>',function(box,close){
+    var include=box.querySelector("[data-include]"), copyLink=box.querySelector("[data-copy]"), send=box.querySelector("[data-send]");
+    box.querySelector("[data-host]").value=source?source.host:"";
+    box.querySelector("[data-url]").value=source?source.url:"";
+    box.querySelector("[data-info]").textContent=source?"الرابط يحتوي على بيانات العميل. التشغيل يعتمد على دعم المزوّد لـ HLS.":"تحقق من هوست السيرفر وبيانات العميل.";
+    include.disabled=copyLink.disabled=!source;
+    copyLink.onclick=function(){copy(source.url);};
+    box.querySelector("[data-close]").onclick=close;
+    freshMessage(c).then(function(message){
+      send.disabled=false;
+      send.onclick=function(){
+        var text=message;
+        if(include.checked && source)text+="\n\nهوست الاشتراك: "+source.host+"\nرابط قائمة القنوات:\n"+source.url;
+        if(navigator.share)navigator.share({text:text}).catch(function(e){if(e.name!=="AbortError")copy(text);});
+        else copy(text);
+      };
+    });
   });
 }
 function copy(text){
