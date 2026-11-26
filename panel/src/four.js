@@ -29,11 +29,55 @@ async function channelList(app, b, cfg) {
     return reply({channels: rows.filter(r => r && /^\d+$/.test(String(r.stream_id))).map(r => ({id:String(r.stream_id), name:String(r.name || r.stream_id)}))});
   } catch { return reply({}, 400); }
 }
+function studioAction(app, b, cfg) {
+  const previews = app.fourPreviews ??= new Map();
+  for (const [key, p] of previews) if (p.expires <= Date.now()) previews.delete(key);
+  if (b.action === "studio-preview") {
+    try {
+      let source = String(b.url || "").trim();
+      if (!source) {
+        const account = selectedAccount(app,b,cfg);
+        if (!account || !/^\d+$/.test(String(b.channelId))) return reply({},400);
+        source = account.server + "/live/" + encodeURIComponent(account.user) + "/" + encodeURIComponent(account.pass) + "/" + b.channelId + ".m3u8";
+      }
+      const u = new URL(source);
+      if (u.protocol !== "https:" || u.username || u.password || !/\.m3u8$/i.test(u.pathname)) return reply({},400);
+      const id = crypto.randomUUID();
+      if (previews.size >= 2) previews.delete(previews.keys().next().value);
+      previews.set(id,{source, label:String(b.label || "بث مباشر").slice(0,80), relay:new MatchHls(source), expires:Date.now()+10*60_000});
+      return reply({id,path:"/admin/api/four?preview="+id+"&part=index.m3u8"});
+    } catch { return reply({},400); }
+  }
+  const preview=previews.get(b.id);
+  if (!preview) return reply({},410);
+  if (b.action === "studio-close") { previews.delete(b.id); return reply({ok:true}); }
+  if (!Number.isInteger(b.slot) || !cfg.slots[b.slot]) return reply({},400);
+  if ((cfg.updated || "") !== b.updated) return reply({},409);
+  const old=cfg.slots[b.slot];
+  const slot={url:preview.source, label:preview.label, channelName:preview.label,hls:true,rev:old.url===preview.source ? old.rev : crypto.randomUUID()};
+  cfg.slots[b.slot]=slot;
+  cfg.updated=crypto.randomUUID();
+  app.setMeta("four-match",JSON.stringify(cfg));
+  return reply({ok:true,updated:cfg.updated,label:slot.label});
+}
+
 export async function editFour(app, request, method) {
   const cfg = config(app);
+  if (method === "GET" && request.url) {
+    const params = new URL(request.url).searchParams;
+    if (params.has("preview")) {
+      const id = params.get("preview");
+      const preview = app.fourPreviews?.get(id);
+      if (!preview || preview.expires <= Date.now()) return reply({},410);
+      const part = /^(index\.m3u8|([0-9a-f-]{36})\.(?:bin|m3u8))$/.exec(params.get("part") || "");
+      if (!part) return reply({},404);
+      return preview.relay.serve(part[2] || "", "/admin/api/four?preview="+id+"&part=",request.headers.get("range"));
+    }
+  }
   if (method === "GET") return reply({ registeredId:cfg.registeredId || "", registered:app.db.all("SELECT c.id,c.username,s.name AS serverName, CASE WHEN lower(s.url) LIKE 'https://%' THEN 1 ELSE 0 END AS secure FROM customers c JOIN servers s ON s.id=c.server_id WHERE c.enabled=1 AND (c.expires='' OR c.expires>=?) ORDER BY c.username,s.name",new Date().toISOString().slice(0,10)), league:cfg.league, table:cfg.table, news:cfg.news, updated:cfg.updated || "", savedAccount:!!cfg.account, slots: cfg.slots.map(s => ({ label: s.label || "", active: !!s.url, savedAccount: !!s.account, channelName: s.channelName || "" })) });
   if (method !== "POST") return reply({}, 405);
   const b = await app.body(request);
+  if (["studio-preview","studio-take","studio-close"].includes(b.action)) return studioAction(app,b,config(app));
   if (b.action === "resolve") {
     const user = String(b.username || "").trim(), pass = String(b.password || "");
     if (!user || !pass || user.length > 120 || pass.length > 120) return reply({},400);
@@ -125,5 +169,6 @@ export async function fourMedia(app, index, token, today, format="ts", id="", ra
   }
   return feed.subscribe();
 }
+
 
 
