@@ -374,6 +374,7 @@ enum class S(val ar: String, val en: String) {
     ScheduleLive("مباشر", "Live"),
     ScheduleEnded("انتهت", "Full time"),
     ScheduleKsaTime("بتوقيت السعودية", "Saudi time"),
+    ScheduleCommentator("🎙️ تعليق: %s", "🎙️ Commentary: %s"),
     NotAvailable("غير متوفر", "Not available"),
     NewArrivals("جديد الأفلام والمسلسلات", "New films and series"),
     NewUpdated("آخر تحديث: %s · يتحدث كل 12 ساعة", "Updated %s · every 12 hours"),

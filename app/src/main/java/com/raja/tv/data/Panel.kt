@@ -95,6 +95,8 @@ object Panel {
         val code: String = "",
         /** The goals so far, as the source lists them (for the score clock). */
         val goals: List<Goal> = emptyList(),
+        /** The match's commentator on the Arabic channel, from the panel (the TV guide or typed in); "" when unknown. */
+        val commentator: String = "",
     )
 
     /**
@@ -292,7 +294,8 @@ object Panel {
                 m.optJSONArray("g")?.let { g ->
                     (0 until g.length()).mapNotNull { k -> g.optJSONObject(k) }.filter { it.optString("t") == "h" || it.optString("t") == "a" }
                         .map { Goal(it.optString("k"), it.optString("t") == "h", it.optString("m"), it.optInt("s")) }
-                }.orEmpty()
+                }.orEmpty(),
+                m.optString("cm").trim().take(60)
             )
         }
         return out.sortedBy { it.time }

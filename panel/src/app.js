@@ -746,6 +746,18 @@ export class PanelApp {
       return json({ ok: true });
     }
     if (route === "art" && method === "GET") return await this.art(new URL(request.url).searchParams.get("u"));
+    if (route === "commentator" && method === "POST") {
+      // A match's commentator typed in the posters page: kept for the app's «جدول المباريات» channel too.
+      const b = await this.body(request);
+      const id = str(b.id, 40), by = str(b.by, 60).replace(/\s+/g, " ").trim();
+      if (!id) return fail(400, "id", "no match");
+      const list = this.commentators();
+      if (by) list[id] = by; else delete list[id];
+      const keys = Object.keys(list);
+      for (const k of keys.slice(0, Math.max(0, keys.length - 300))) delete list[k];
+      this.setMeta("commentators", JSON.stringify(list));
+      return json({ ok: true });
+    }
     if (route === "matches" && method === "GET") return json({ ok: true, ...(await this.matches(new URL(request.url).searchParams.get("date"))) });
     if (route === "lines/refresh" && method === "POST") return json({ ok: true, checked: await this.refreshLines(60) });
     if (route === "requests/check" && method === "POST") return json({ ok: true, found: await this.checkLibraries(true) });
@@ -843,7 +855,7 @@ export class PanelApp {
         city: x.vc ? (this.arName(x.vc, "V|") || x.vc) : "",
       };
       m.channels = channelsFor(m, guide);
-      m.commentator = commentatorFor(m, guide);
+      m.commentator = this.commentators()[m.id] || commentatorFor(m, guide);
       return m;
     }).sort((a, b) => a.time - b.time || (order.get(a.league) ?? 99) - (order.get(b.league) ?? 99));
     return { day, matches };
@@ -976,6 +988,11 @@ export class PanelApp {
    * world) and country, and the channel for matches in the next hours (from the TV guide). Open to any app.
    */
   /** The schedule; with [days], only the matches within that many days of now (the TV asks for 2: a small answer). */
+  /** Commentators typed in the panel, by match id. */
+  commentators() {
+    try { return JSON.parse(this.meta("commentators") || "{}") || {}; } catch { return {}; }
+  }
+
   async schedule(days) {
     const f = await this.withLive(await this.scheduleFile());
     const cors = { "access-control-allow-origin": "*", "cache-control": "public, max-age=60" };
@@ -997,6 +1014,7 @@ export class PanelApp {
     const now = Date.now();
     const team = (t) => ({ n: TEAM_AR[t.n] || TEAM_AR[t.s] || this.arName(t.n) || t.s || t.n, en: t.n, a: t.a, c: t.c ? "#" + t.c : "", lg: t.lg || "" });
     const span = Math.min(40, Math.max(0, parseFloat(days) || 0)) * 86_400_000;
+    const typed = this.commentators();
     const m = (f.m || []).filter((x) => !span || Math.abs(x.ko - now) < span).map((x) => {
       const out = { id: x.id, c: x.l, ko: x.ko, h: team(x.h), a: team(x.a), st: x.st, d: x.d, hs: x.hs, as: x.as, v: x.v, r: x.r };
       if (x.g && x.g.length) out.g = x.g;
@@ -1005,8 +1023,13 @@ export class PanelApp {
       if (x.vc) { out.vc = x.vc; out.ca = this.arName(x.vc, "V|"); }
       // The guide covers the next hours only.
       if (guide && x.ko > now - 3 * 3600_000 && x.ko < now + 12 * 3600_000) {
-        out.ch = channelsFor({ time: x.ko, home: { name: x.h.n, short: x.h.s, ar: out.h.n }, away: { name: x.a.n, short: x.a.s, ar: out.a.n } }, guide);
+        const g = { time: x.ko, home: { name: x.h.n, short: x.h.s, ar: out.h.n }, away: { name: x.a.n, short: x.a.s, ar: out.a.n } };
+        out.ch = channelsFor(g, guide);
+        const by = commentatorFor(g, guide);
+        if (by) out.cm = by;
       }
+      // The commentator typed in the panel wins over the guide's.
+      if (typed[x.id]) out.cm = typed[x.id];
       return out;
     });
     return json({ ok: true, at: f.at, comps, m }, 200, cors);
