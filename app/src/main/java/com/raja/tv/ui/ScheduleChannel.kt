@@ -439,6 +439,10 @@ private fun OneMatch(m: Panel.Fixture, lite: Boolean, d: (Float) -> Dp, t: (Floa
                     modifier = Modifier.graphicsLayer { val s = 1f + 0.06f * (bob + 1f); scaleX = s; scaleY = s })
                 Text(S.ScheduleKsaTime.t + "  " + clockFmt.format(Date(m.time)), style = txt(t(17f), color = Color(0xFFDDDDDD)), maxLines = 1)
             }
+            // The commentator, when the panel knows it (Arabic channels).
+            if (m.commentator.isNotBlank()) {
+                Text(S.ScheduleCommentator.f(m.commentator), style = txt(t(18f), true, K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         PaperFoot(m, lite, d, t)
     }
@@ -561,7 +565,8 @@ private fun MiniCard(m: Panel.Fixture, d: (Float) -> Dp, t: (Float) -> Int, modi
         )
         Text("${m.home.name} × ${m.away.name}", style = txt(t(18f), true), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            m.competition + (if (m.channels.isNotEmpty()) " · " + m.channels.first() else ""),
+            m.competition + (if (m.channels.isNotEmpty()) " · " + m.channels.first() else "") +
+                (if (m.commentator.isNotBlank()) " · 🎙️ " + m.commentator else ""),
             style = txt(t(13f), color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis
         )
     }

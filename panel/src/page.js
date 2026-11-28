@@ -1285,12 +1285,13 @@ function loadMatches(day){
           '<div class="row" style="gap:8px;overflow-x:auto">' + M.posters.map(function(c, i){ return '<img data-i="' + i + '" src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div><div class="small muted">اضغط بوستر لنشره لحاله.</div>');
         document.getElementById("mpshare").onclick = function(){ shareCanvases(M.posters, "RAJA-TV-match"); };
         // The commentator of each match: from the TV guide when it names one, or typed here (redraws its poster).
-        box.insertAdjacentHTML("beforeend", '<div class="card stack"><div class="small muted">🎙️ المعلق في القنوات العربية: يطلع في البوستر. يتعبى من دليل القنوات إذا ذكره، وتقدر تكتبه أو تعدله.</div>' +
+        box.insertAdjacentHTML("beforeend", '<div class="card stack"><div class="small muted">🎙️ المعلق في القنوات العربية: يطلع في البوستر وفي قناة «جدول المباريات» بالتطبيق. يتعبى من دليل القنوات إذا ذكره، وتقدر تكتبه أو تعدله.</div>' +
           each.map(function(m, i){ return '<div><label>' + esc(m.home.ar + " × " + m.away.ar) + '</label><input data-by="' + i + '" value="' + esc(m.commentator || "") + '" placeholder="اسم المعلق (اختياري)"></div>'; }).join("") + '</div>');
         box.querySelectorAll("input[data-by]").forEach(function(inp){
           inp.onchange = function(){
             var i = +inp.dataset.by, m = each[i];
             m.commentator = inp.value.trim().slice(0, 60);
+            api("commentator", "POST", { id: m.id, by: m.commentator }).catch(function(){});
             M.posters[i] = keep(drawMatchPoster(m, logo.complete && logo.naturalWidth ? logo : null));
             var im = box.querySelector('img[data-i="' + i + '"]'); if (im) im.src = M.posters[i];
           };
