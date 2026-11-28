@@ -45,6 +45,7 @@ class MainActivity : Activity() {
     private lateinit var matchesRow: LinearLayout
     private lateinit var hadithText: TextView
     private lateinit var hadithSource: TextView
+    private lateinit var prayer: TextView
     private lateinit var saver: FrameLayout
     private lateinit var saverClock: TextView
     private lateinit var saverDate: TextView
@@ -131,16 +132,32 @@ class MainActivity : Activity() {
         head.addView(clock)
         col.addView(head)
 
-        // Greeting and the Hijri date.
-        val second = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, Ui.px(22), 0, 0) }
+        // Greeting on the right; on the left the Hijri date, the next prayer and the hadith of the day.
+        val second = LinearLayout(this).apply { gravity = Gravity.TOP; setPadding(0, Ui.px(22), 0, 0) }
         greeting = Ui.text(this, 70f, Ui.TEXT, bold = true)
         second.addView(greeting)
         second.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.LEFT }
         date = Ui.text(this, 40f, Ui.TEXT, bold = true).apply {
             background = Ui.box(Color.argb(0xC8, 0x08, 0x1C, 0x13), 34f, Ui.CARD_LINE, 1.5f)
             setPadding(Ui.px(34), Ui.px(16), Ui.px(34), Ui.px(16))
         }
-        second.addView(date)
+        side.addView(date)
+        prayer = Ui.text(this, 32f, Ui.GOLD, bold = true).apply { setPadding(Ui.px(10), Ui.px(16), Ui.px(10), 0) }
+        side.addView(prayer)
+        val hadith = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = Ui.box(Color.argb(0xC8, 0x08, 0x1C, 0x13), 22f, Ui.CARD_LINE, 1.5f)
+            setPadding(Ui.px(26), Ui.px(14), Ui.px(26), Ui.px(14))
+        }
+        hadithText = Ui.text(this, 36f, Ui.TEXT, bold = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; maxWidth = Ui.px(640) }
+        hadithSource = Ui.text(this, 26f, Ui.TEXT_SOFT)
+        hadith.addView(hadithText)
+        hadith.addView(View(this).apply { setBackgroundColor(Ui.GOLD) },
+            Ui.lp(Ui.px(3), Ui.px(40)).apply { marginStart = Ui.px(20); marginEnd = Ui.px(20) })
+        hadith.addView(hadithSource)
+        side.addView(hadith, Ui.lp(Ui.WRAP, Ui.WRAP).apply { topMargin = Ui.px(14) })
+        second.addView(side)
         col.addView(second)
 
         col.addView(Ui.section(this, "تطبيقاتي"))
@@ -159,24 +176,6 @@ class MainActivity : Activity() {
         col.addView(matchesRow)
         matchesTitle.visibility = View.GONE
         matchesRow.visibility = View.GONE
-
-        // Hadith of the day, between two gold lines; focusable so the remote can always reach it.
-        col.addView(Ui.section(this, "حديث اليوم", longLine = true))
-        val hadith = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            tag = "hadith:today"
-            isFocusable = true
-            setPadding(Ui.px(20), Ui.px(14), Ui.px(20), Ui.px(14))
-            setOnFocusChangeListener { v, has -> v.background = if (has) Ui.box(Color.argb(0x66, 0, 0, 0), 20f, Ui.GOLD, 3f) else null }
-        }
-        hadithText = Ui.text(this, 58f, Ui.TEXT, bold = true).apply { maxLines = 3; ellipsize = TextUtils.TruncateAt.END }
-        hadithSource = Ui.text(this, 32f, Ui.TEXT_SOFT)
-        hadith.addView(hadithText, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        hadith.addView(View(this).apply { setBackgroundColor(Ui.GOLD) },
-            Ui.lp(Ui.px(3), Ui.px(52)).apply { marginStart = Ui.px(30); marginEnd = Ui.px(30) })
-        hadith.addView(hadithSource)
-        col.addView(hadith)
-        col.addView(View(this).apply { setBackgroundColor(Ui.GOLD) }, Ui.lp(Ui.MATCH, Ui.px(3)).apply { topMargin = Ui.px(14) })
 
         buildSaver()
         root.addView(saver, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
@@ -208,6 +207,7 @@ class MainActivity : Activity() {
         val h = Hadith.today()
         hadithText.text = "«" + h.text + "»"
         hadithSource.text = h.source
+        prayer.text = nextPrayer()
         if (saver.visibility == View.VISIBLE) fillSaver()
     }
 
@@ -404,12 +404,16 @@ class MainActivity : Activity() {
         saverDate.text = Dates.hijri()
         saverWeather.text = Weather.text
         saverWeather.visibility = if (Weather.text.isEmpty()) View.GONE else View.VISIBLE
+        saverPrayer.text = nextPrayer()
+        val h = Hadith.today()
+        saverHadith.text = "«" + h.text + "»\n" + h.source
+    }
+
+    private fun nextPrayer(): String {
         val city = Cities.list[Prefs.city(this)]
         val (name, at, mins) = Prayer.next(city.lat, city.lng)
         val left = if (mins >= 60) "بعد " + Ui.ar(mins / 60) + " س و" + Ui.ar(mins % 60) + " د" else "بعد " + Ui.ar(mins) + " دقيقة"
-        saverPrayer.text = "الصلاة القادمة: $name $at · $left"
-        val h = Hadith.today()
-        saverHadith.text = "«" + h.text + "»\n" + h.source
+        return "الصلاة القادمة: $name $at · $left"
     }
 
     private fun showSaver() {
