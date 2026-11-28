@@ -443,6 +443,11 @@ private fun OneMatch(m: Panel.Fixture, lite: Boolean, d: (Float) -> Dp, t: (Floa
             if (m.commentator.isNotBlank()) {
                 Text(S.ScheduleCommentator.f(m.commentator), style = txt(t(18f), true, K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            // The channels showing the match.
+            if (m.channels.isNotEmpty()) {
+                Text(S.ScheduleChannels.f(m.channels.distinct().take(3).joinToString(" · ")), style = txt(t(18f), true, Color.White),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = d(560f)))
+            }
         }
         PaperFoot(m, lite, d, t)
     }
