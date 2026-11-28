@@ -34,16 +34,19 @@ object FrameReader {
     /** Whether the picture may be read on this device. */
     private fun allowed(): Boolean {
         val sp = Repo.store.sp
-        val version = com.raja.tv.BuildConfig.VERSION_CODE
+        // 32-bit-only devices (armeabi-v7a TVs such as TCL Smart TV Pro): ML Kit's native reader crashes the app
+        // there during live play, so the picture is never read on them (the score clock keeps to the delay).
+        if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return false
         if (!checked) {
             checked = true
             // Still marked as reading from the last run: the app stopped inside a reading (a crash in the reader's
-            // own code, which leaves no error behind). Reading is switched off until the next version.
+            // own code, which leaves no error behind). Reading is switched off on this device for good.
             if (sp.getBoolean("ocr_busy", false)) {
-                sp.edit().putBoolean("ocr_busy", false).putInt("ocr_off_version", version).apply()
+                sp.edit().putBoolean("ocr_busy", false).putBoolean("ocr_off", true).apply()
             }
         }
-        return sp.getInt("ocr_off_version", -1) != version
+        // Once it stopped the app on this device, reading stays off for good (not only until the next version).
+        return !sp.getBoolean("ocr_off", false) && sp.getInt("ocr_off_version", -1) == -1
     }
 
     /**
@@ -69,7 +72,7 @@ object FrameReader {
             // Kept for the next start, which tells the panel (the error's lines only).
             runCatching { java.io.File(app.filesDir, "last_crash.txt").writeText("Thread: " + t.name + "\n" + trace.take(3500)) }
             if (trace.contains("mlkit", true) || trace.contains("vision", true) || trace.contains("FrameReader") || trace.contains("PixelCopy")) {
-                sp.edit().putInt("ocr_off_version", com.raja.tv.BuildConfig.VERSION_CODE).commit()
+                sp.edit().putBoolean("ocr_off", true).commit()
             }
             before?.uncaughtException(t, e)
         }
