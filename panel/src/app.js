@@ -934,39 +934,48 @@ export class PanelApp {
     return this.db.one(`SELECT ar FROM team_ar WHERE en = ?`, kind + name)?.ar || "";
   }
 
-  /** Asks the AI for the Arabic names still missing (one batch, a few seconds at most); kept for next time. */
+  /**
+   * Asks the AI for the Arabic names still missing, in small batches side by side (a big batch often ran out of
+   * time and was lost whole, leaving those names in English); kept for next time.
+   */
   async learnArabic(names, kind = "") {
     const missing = [...new Set(names.filter((n) => n && !this.arName(n, kind)))].slice(0, 80);
     if (!missing.length || !this.env.AI) return 0;
-    try {
-      const what = kind === "V|" ? "football stadium names and city names (write proper names in Arabic letters as Arab sports media do)"
-        : kind ? "football competition names (leagues and cups)" : "football club and national team names";
+    const what = kind === "V|" ? "football stadium names and city names (write proper names in Arabic letters as Arab sports media do)"
+      : kind ? "football competition names (leagues and cups)" : "football club and national team names";
+    const batches = [];
+    for (let i = 0; i < missing.length; i += 20) batches.push(missing.slice(i, i + 20));
+    const one = async (batch) => {
       const r = await Promise.race([
         this.env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
-          max_tokens: 1800,
+          max_tokens: 900,
           temperature: 0,
           messages: [
-            { role: "system", content: `Translate these ${what} into the Arabic names used by Arab sports media (beIN, Kooora). Answer ONLY a JSON object {"English name": "الاسم العربي"}.` },
-            { role: "user", content: JSON.stringify(missing) },
+            { role: "system", content: `Translate these ${what} into the Arabic names used by Arab sports media (beIN, Kooora). Every name must be written in Arabic letters, even unknown ones (write them as they sound). Answer ONLY a JSON object {"English name": "الاسم العربي"}.` },
+            { role: "user", content: JSON.stringify(batch) },
           ],
         }),
-        new Promise((_, no) => setTimeout(() => no(new Error("slow")), 9000)),
+        new Promise((_, no) => setTimeout(() => no(new Error("slow")), 15000)),
       ]);
       const text = String((r && (r.response ?? r.result?.response)) || "");
       const m = text.match(/\{[\s\S]*\}/);
       const got = m ? JSON.parse(m[0]) : {};
+      // The AI sometimes changes a name's case or spacing: matched loosely.
+      const loose = {};
+      for (const [k, v] of Object.entries(got)) loose[String(k).toLowerCase().replace(/\s+/g, " ").trim()] = v;
       let n = 0;
-      for (const en of missing) {
-        const ar = typeof got[en] === "string" ? got[en].trim().slice(0, 80) : "";
+      for (const en of batch) {
+        const v = got[en] ?? loose[en.toLowerCase().replace(/\s+/g, " ").trim()];
+        const ar = typeof v === "string" ? v.trim().slice(0, 80) : "";
         if (ar && /[\u0600-\u06FF]/.test(ar)) {
           this.db.all(`INSERT OR REPLACE INTO team_ar(en, ar) VALUES(?, ?)`, kind + en, ar);
           n++;
         }
       }
       return n;
-    } catch {
-      return 0;
-    }
+    };
+    const done = await Promise.allSettled(batches.map(one));
+    return done.reduce((n, d) => n + (d.status === "fulfilled" ? d.value : 0), 0);
   }
 
   /** Teaches the Arabic names of a whole schedule, a batch at a time (run by the half-hourly alarm). */
@@ -1039,29 +1048,8 @@ export class PanelApp {
   async arabicTeams(list) {
     const teams = list.flatMap((m) => [m.home, m.away]);
     const known = (t) => TEAM_AR[t.name] || TEAM_AR[t.short] || this.db.one(`SELECT ar FROM team_ar WHERE en = ?`, t.name)?.ar;
-    const missing = [...new Set(teams.filter((t) => !known(t)).map((t) => t.name))].slice(0, 60);
-    if (missing.length && this.env.AI) {
-      try {
-        const r = await Promise.race([
-          this.env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
-            max_tokens: 900,
-            temperature: 0,
-            messages: [
-              { role: "system", content: "Translate football club and national team names into the Arabic names used by Arab sports media (beIN, Kooora). Answer ONLY a JSON object {\"English name\": \"الاسم العربي\"}." },
-              { role: "user", content: JSON.stringify(missing) },
-            ],
-          }),
-          new Promise((_, no) => setTimeout(() => no(new Error("slow")), 8000)),
-        ]);
-        const text = String((r && (r.response ?? r.result?.response)) || "");
-        const m = text.match(/\{[\s\S]*\}/);
-        const got = m ? JSON.parse(m[0]) : {};
-        for (const en of missing) {
-          const ar = typeof got[en] === "string" ? got[en].trim().slice(0, 60) : "";
-          if (ar && /[\u0600-\u06FF]/.test(ar)) this.db.all(`INSERT OR REPLACE INTO team_ar(en, ar) VALUES(?, ?)`, en, ar);
-        }
-      } catch {}
-    }
+    const missing = [...new Set(teams.filter((t) => !known(t)).map((t) => t.name))];
+    if (missing.length) await this.learnArabic(missing).catch(() => 0);
     for (const t of teams) t.ar = known(t) || t.short || t.name;
   }
 
