@@ -835,7 +835,12 @@ export class PanelApp {
     const order = new Map(LEAGUES.map(([c], i) => [c, i]));
     const list = (f.m || []).filter((x) => riyadhDay(x.ko) === day && !minor.test(x.l) && (f.leagues || {})[x.l]);
     // Names still missing are learnt behind the answer (the AI can take seconds); they show next time.
-    this.learnArabic(list.flatMap((x) => [x.h.n, x.a.n])).catch(() => {});
+    // Waited for a few seconds at most, so most names are Arabic on the first look.
+    await Promise.race([Promise.all([
+      this.learnArabic(list.flatMap((x) => [x.h.n, x.a.n])).catch(() => 0),
+      this.learnArabic(list.map((x) => x.v).filter(Boolean), "V|").catch(() => 0),
+      this.learnArabic([...new Set(list.map((x) => x.l))].filter((l) => !COMP_AR[l]).map((l) => f.leagues[l].n), "L|").catch(() => 0),
+    ]), new Promise((ok) => setTimeout(ok, 5000))]);
     let guide = null;
     try {
       const r = await this.fetchGuide();
@@ -940,7 +945,10 @@ export class PanelApp {
    */
   async learnArabic(names, kind = "") {
     const missing = [...new Set(names.filter((n) => n && !this.arName(n, kind)))].slice(0, 80);
-    if (!missing.length || !this.env.AI) return 0;
+    if (!missing.length) return 0;
+    // Wikipedia's own Arabic names (free, no daily allowance) alongside the AI; Wikipedia's win when both answer.
+    const wikiRun = this.wikiArabic(missing.slice(0, 25), kind).catch(() => 0);
+    if (!this.env.AI) return wikiRun;
     const what = kind === "V|" ? "football stadium names and city names (write proper names in Arabic letters as Arab sports media do)"
       : kind ? "football competition names (leagues and cups)" : "football club and national team names";
     const batches = [];
@@ -968,14 +976,46 @@ export class PanelApp {
         const v = got[en] ?? loose[en.toLowerCase().replace(/\s+/g, " ").trim()];
         const ar = typeof v === "string" ? v.trim().slice(0, 80) : "";
         if (ar && /[\u0600-\u06FF]/.test(ar)) {
-          this.db.all(`INSERT OR REPLACE INTO team_ar(en, ar) VALUES(?, ?)`, kind + en, ar);
+          this.db.all(`INSERT OR IGNORE INTO team_ar(en, ar) VALUES(?, ?)`, kind + en, ar);
           n++;
         }
       }
       return n;
     };
     const done = await Promise.allSettled(batches.map(one));
-    return done.reduce((n, d) => n + (d.status === "fulfilled" ? d.value : 0), 0);
+    const wiki = await wikiRun;
+    return wiki + done.reduce((n, d) => n + (d.status === "fulfilled" ? d.value : 0), 0);
+  }
+
+  /** Arabic names from Wikidata (the names on Arabic Wikipedia), for teams, competitions and stadiums. */
+  async wikiArabic(names, kind = "") {
+    const head = { "user-agent": "RAJA-Panel/1.0 (team names)" };
+    const api = "https://www.wikidata.org/w/api.php?format=json&origin=*&";
+    const fits = kind === "V|" ? /stadium|arena|ground|venue|park|city|town|capital|municipality|commune/i
+      : kind ? /league|cup|competition|championship|tournament|football|soccer/i
+      : /football|soccer|national team|club/i;
+    const get = async (q) => {
+      const r = await Promise.race([fetch(api + q, { headers: head }), new Promise((_, no) => setTimeout(() => no(new Error("slow")), 6000))]);
+      return r.ok ? r.json() : {};
+    };
+    // Each name: its first few matches on Wikidata.
+    const found = await Promise.allSettled(names.map((n) =>
+      get("action=wbsearchentities&type=item&language=en&limit=7&search=" + encodeURIComponent(n))
+        .then((o) => ({ n, ids: (o.search || []).filter((x) => fits.test(x.description || "")).map((x) => x.id) }))));
+    const want = found.filter((f) => f.status === "fulfilled" && f.value.ids.length).map((f) => f.value);
+    const ids = [...new Set(want.flatMap((w) => w.ids))].slice(0, 50);
+    if (!ids.length) return 0;
+    const ents = (await get("action=wbgetentities&props=labels&languages=ar&ids=" + ids.join("|"))).entities || {};
+    let n = 0;
+    for (const w of want) {
+      const id = w.ids.find((i) => ents[i]?.labels?.ar?.value);
+      const ar = id ? ents[id].labels.ar.value.replace(/\s*\(.*?\)\s*/g, " ").trim().slice(0, 80) : "";
+      if (ar && /[\u0600-\u06FF]/.test(ar)) {
+        this.db.all(`INSERT OR REPLACE INTO team_ar(en, ar) VALUES(?, ?)`, kind + w.n, ar);
+        n++;
+      }
+    }
+    return n;
   }
 
   /** Teaches the Arabic names of a whole schedule, a batch at a time (run by the half-hourly alarm). */
