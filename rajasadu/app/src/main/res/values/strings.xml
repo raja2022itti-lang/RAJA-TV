@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_service_label">RAJA OS السدو: زر Home</string>
+    <string name="home_service_desc">يخلّي زر Home في الريموت يفتح RAJA OS. الضغطة الطويلة تفتح إعدادات الشاشة.</string>
+</resources>

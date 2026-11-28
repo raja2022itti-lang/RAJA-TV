@@ -1,0 +1,209 @@
+package com.raja.sadu
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+/** Settings: favourite clubs (up to 4) and the city used for prayer times and weather. */
+class SettingsActivity : Activity() {
+
+    private lateinit var counter: TextView
+    private lateinit var chosenRow: LinearLayout
+    private lateinit var results: LinearLayout
+    private lateinit var search: EditText
+    private lateinit var cityRow: LinearLayout
+    private var all: List<Club> = emptyList()
+    private var chosen = mutableListOf<Club>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Ui.init(this)
+        chosen = Prefs.clubs(this).toMutableList()
+
+        val root = FrameLayout(this).apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = Ui.sadu(this@SettingsActivity, 0.62f)
+        }
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.px(120), Ui.px(50), Ui.px(120), Ui.px(80))
+        }
+        scroll.addView(col)
+        root.addView(scroll, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        setContentView(root)
+
+        col.addView(Ui.text(this, 64f, Ui.TEXT, bold = true).apply { text = "الإعدادات" })
+
+        // Favourite clubs.
+        val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        head.addView(Ui.section(this, "أنديتي المفضلة"))
+        head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        counter = Ui.text(this, 34f, Ui.GOLD, bold = true)
+        head.addView(counter)
+        col.addView(head)
+
+        chosenRow = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) }
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipChildren = false; addView(chosenRow) })
+
+        search = EditText(this).apply {
+            hint = "ابحث باسم النادي… مثل الهلال أو Real Madrid"
+            setHintTextColor(Ui.TEXT_SOFT)
+            setTextColor(Ui.TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 36f * Ui.s)
+            isSingleLine = true
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setPadding(Ui.px(30), Ui.px(20), Ui.px(30), Ui.px(20))
+            background = Ui.box(Ui.CARD, 22f, Ui.CARD_LINE, 1.5f)
+            setOnFocusChangeListener { v, has -> v.background = if (has) Ui.box(Ui.CARD, 22f, Ui.GOLD, 4f) else Ui.box(Ui.CARD, 22f, Ui.CARD_LINE, 1.5f) }
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) { showResults() }
+            })
+        }
+        col.addView(search, Ui.lp(Ui.MATCH, Ui.WRAP).apply { topMargin = Ui.px(20) })
+
+        results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, Ui.px(10), 0, 0) }
+        col.addView(results)
+        results.addView(Ui.text(this, 30f, Ui.TEXT_SOFT).apply { text = "جارٍ تحميل قائمة الأندية…"; setPadding(0, Ui.px(20), 0, 0) })
+
+        // City for prayer times and weather.
+        col.addView(Ui.section(this, "المدينة (لأوقات الصلاة والطقس)"))
+        cityRow = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) }
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipChildren = false; addView(cityRow) })
+        showCities()
+
+        showChosen()
+        io.execute {
+            val list = Schedule.clubs(this)
+            // Clubs with an Arabic name first (Saudi, Gulf and the big European clubs), then the rest.
+            val sorted = list.sortedWith(compareBy<Club>({ if (it.name != it.en) 0 else 1 }, { it.name }))
+            uiHandler.post {
+                all = sorted
+                if (all.isEmpty()) {
+                    results.removeAllViews()
+                    results.addView(Ui.text(this, 30f, Ui.TEXT_SOFT).apply {
+                        text = "تعذّر تحميل قائمة الأندية. تأكد من الاتصال بالإنترنت وارجع للصفحة."
+                        setPadding(0, Ui.px(20), 0, 0)
+                    })
+                } else showResults()
+            }
+        }
+    }
+
+    private fun showChosen() {
+        counter.text = Ui.ar(chosen.size) + " من " + Ui.ar(4)
+        chosenRow.removeAllViews()
+        if (chosen.isEmpty()) {
+            chosenRow.addView(Ui.text(this, 30f, Ui.TEXT_SOFT).apply { text = "ما اخترت أندية بعد. ابحث تحت واضغط موافق للإضافة." })
+            return
+        }
+        chosen.forEachIndexed { i, club ->
+            val chip = LinearLayout(this).apply {
+                tag = "chip:" + club.id
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(Ui.px(22), 0, Ui.px(22), 0)
+                setOnClickListener {
+                    chosen.removeAll { it.id == club.id }
+                    save()
+                    Toast.makeText(this@SettingsActivity, "حُذف ${club.name}", Toast.LENGTH_SHORT).show()
+                }
+            }
+            Ui.card(chip)
+            val logo = ImageView(this)
+            Logos.into(logo, club.logo)
+            chip.addView(logo, Ui.lp(Ui.px(52), Ui.px(52)))
+            chip.addView(Ui.text(this, 30f, Ui.TEXT, bold = true).apply {
+                text = club.name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(Ui.px(14), 0, Ui.px(14), 0)
+            }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            chip.addView(Ui.text(this, 26f, Color.rgb(0xF0, 0x9A, 0x8A), bold = true).apply { text = "✕ حذف" })
+            chosenRow.addView(chip, Ui.lp(Ui.px(400), Ui.px(96)).apply { if (i > 0) marginStart = Ui.px(22) })
+        }
+    }
+
+    private fun save() {
+        Prefs.setClubs(this, chosen)
+        val tag = currentFocus?.tag
+        val hadChip = chosenRow.hasFocus()
+        showChosen()
+        showResults()
+        val again = if (tag != null) window.decorView.findViewWithTag<View>(tag) else null
+        when {
+            again != null -> again.requestFocus()
+            hadChip && chosen.isNotEmpty() -> chosenRow.getChildAt(0).requestFocus()
+            else -> search.requestFocus()
+        }
+    }
+
+    private fun showResults() {
+        if (all.isEmpty()) return
+        val q = Schedule.key(search.text.toString())
+        val found = (if (q.isEmpty()) all else all.filter { Schedule.key(it.name).contains(q) || Schedule.key(it.en).contains(q) }).take(12)
+        results.removeAllViews()
+        if (found.isEmpty()) {
+            results.addView(Ui.text(this, 30f, Ui.TEXT_SOFT).apply {
+                text = "ما لقينا نادي بهذا الاسم في جدول المباريات الحالي."; setPadding(0, Ui.px(20), 0, 0)
+            })
+            return
+        }
+        for (club in found) {
+            val added = chosen.any { it.id == club.id }
+            val row = LinearLayout(this).apply {
+                tag = "club:" + club.id
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(Ui.px(24), 0, Ui.px(24), 0)
+                setOnClickListener {
+                    when {
+                        chosen.any { it.id == club.id } -> Toast.makeText(this@SettingsActivity, "${club.name} مضاف من قبل", Toast.LENGTH_SHORT).show()
+                        chosen.size >= 4 -> Toast.makeText(this@SettingsActivity, "الحد ٤ أندية. احذف نادي أولًا", Toast.LENGTH_SHORT).show()
+                        else -> { chosen.add(club); save() }
+                    }
+                }
+            }
+            Ui.card(row, 18f)
+            val logo = ImageView(this)
+            Logos.into(logo, club.logo)
+            row.addView(logo, Ui.lp(Ui.px(50), Ui.px(50)))
+            row.addView(Ui.text(this, 32f, Ui.TEXT, bold = true).apply { text = club.name; setPadding(Ui.px(18), 0, Ui.px(18), 0) })
+            if (club.name != club.en) row.addView(Ui.text(this, 24f, Ui.TEXT_SOFT).apply { text = club.en })
+            row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            row.addView(Ui.text(this, 28f, if (added) Ui.TEXT_SOFT else Ui.GOLD, bold = true).apply { text = if (added) "مضاف ✓" else "+ إضافة" })
+            results.addView(row, Ui.lp(Ui.MATCH, Ui.px(84)).apply { topMargin = Ui.px(12) })
+        }
+    }
+
+    private fun showCities() {
+        cityRow.removeAllViews()
+        val sel = Prefs.city(this)
+        Cities.list.forEachIndexed { i, c ->
+            val chip = Ui.text(this, 30f, if (i == sel) Ui.GOLD else Ui.TEXT, bold = true).apply {
+                text = if (i == sel) "✓ " + c.name else c.name
+                gravity = Gravity.CENTER
+                setPadding(Ui.px(30), 0, Ui.px(30), 0)
+                setOnClickListener {
+                    Prefs.setCity(this@SettingsActivity, i)
+                    showCities()
+                    cityRow.getChildAt(i)?.requestFocus()
+                }
+            }
+            Ui.card(chip, 40f)
+            cityRow.addView(chip, Ui.lp(Ui.WRAP, Ui.px(80)).apply { if (i > 0) marginStart = Ui.px(18) })
+        }
+    }
+}
