@@ -1,6 +1,8 @@
 package com.raja.os
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.provider.Settings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,6 +23,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var home: HomeView
+    private var askedHomeKey = false
 
     private val timeRx = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) { home.tick() }
@@ -64,6 +67,25 @@ class MainActivity : Activity() {
         home.tick()
         home.online = isOnline()
         home.requestFocus()
+        askHomeKey()
+    }
+
+    /** Until the Home-button service is on, offer to open the accessibility settings (once per launch). */
+    private fun askHomeKey() {
+        if (askedHomeKey || HomeKeyService.isEnabled(this)) return
+        askedHomeKey = true
+        AlertDialog.Builder(this)
+            .setTitle("خلّ زر Home يفتح RAJA OS")
+            .setMessage("مرة وحدة بس: من الصفحة الجاية اختر «RAJA OS: زر Home» وفعّله.")
+            .setPositiveButton("فتح الإعدادات") { _, _ ->
+                try {
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } catch (e: Exception) {
+                    Toast.makeText(this, "افتحها من الإعدادات ← إمكانية الوصول", Toast.LENGTH_LONG).show()
+                }
+            }
+            .setNegativeButton("لاحقًا", null)
+            .show()
     }
 
     override fun onPause() {
