@@ -33,6 +33,13 @@ jobs:
         run: |
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in signing/raja.jks.enc -out "$RUNNER_TEMP/raja.jks" -pass env:RAJA_KEY_PASSWORD
           echo "RAJA_KEYSTORE_FILE=$RUNNER_TEMP/raja.jks" >> "$GITHUB_ENV"
+      - name: Arabic font (Tajawal from Google Fonts, OFL licence)
+        run: |
+          for w in Bold Medium; do
+            l=$(echo "$w" | tr 'A-Z' 'a-z')
+            curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-$w.ttf" -o "rajasadu/app/src/main/assets/tajawal_$l.ttf" \
+              && echo "::notice::Tajawal $w added" || echo "::warning::Tajawal $w could not be downloaded; the system font is used"
+          done
       - name: Build APK
         env:
           RAJA_KEY_PASSWORD: ${{ secrets.RAJA_KEY_PASSWORD }}

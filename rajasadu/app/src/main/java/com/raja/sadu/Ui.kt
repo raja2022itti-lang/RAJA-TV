@@ -51,6 +51,17 @@ object Ui {
         return t
     }
 
+    private var arBold: Typeface? = null
+    private var arMedium: Typeface? = null
+    /** Tajawal (clear on TV screens); the system font when it is missing. */
+    fun arabic(c: Context, bold: Boolean): Typeface {
+        if (arBold == null) {
+            arBold = try { Typeface.createFromAsset(c.assets, "tajawal_bold.ttf") } catch (e: Exception) { Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD) }
+            arMedium = try { Typeface.createFromAsset(c.assets, "tajawal_medium.ttf") } catch (e: Exception) { Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL) }
+        }
+        return (if (bold) arBold else arMedium)!!
+    }
+
     private val AR_DIGITS = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
     fun ar(n: Int): String = ar(n.toString())
     fun ar(s: String): String {
@@ -60,11 +71,12 @@ object Ui {
     }
 
     fun text(c: Context, size: Float, color: Int = TEXT, bold: Boolean = false): TextView = TextView(c).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * s)
+        // Nothing smaller than 30px on the 1080p reference, so it reads from 3 metres.
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, maxOf(size, 30f) * s)
         setTextColor(color)
-        typeface = Typeface.create(Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
-        includeFontPadding = false
-        setShadowLayer(6f * s, 0f, 2f * s, Color.argb(0xAA, 0, 0, 0))
+        typeface = arabic(c, bold)
+        includeFontPadding = true
+        setShadowLayer(8f * s, 0f, 2f * s, Color.argb(0xE6, 0, 0, 0))
     }
 
     fun icon(c: Context, res: Int, size: Int, tint: Int = TEXT): ImageView = ImageView(c).apply {

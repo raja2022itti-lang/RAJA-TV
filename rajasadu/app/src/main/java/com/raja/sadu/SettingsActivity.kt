@@ -67,6 +67,7 @@ class SettingsActivity : Activity() {
             setTextColor(Ui.TEXT)
             setTextSize(TypedValue.COMPLEX_UNIT_PX, 36f * Ui.s)
             isSingleLine = true
+            typeface = Ui.arabic(this@SettingsActivity, false)
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(Ui.px(30), Ui.px(20), Ui.px(30), Ui.px(20))
             background = Ui.box(Ui.CARD, 22f, Ui.CARD_LINE, 1.5f)
