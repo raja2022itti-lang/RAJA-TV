@@ -26,7 +26,7 @@ object Names {
         "play movies & tv" to "أفلام بلاي", "google tv" to "جوجل تي في", "music" to "الموسيقى", "gallery" to "المعرض",
         "browser" to "المتصفح", "file manager" to "مدير الملفات", "media center" to "مشغل الوسائط", "live tv" to "البث المباشر",
         "youtube music" to "يوتيوب ميوزك", "youtube kids" to "يوتيوب كيدز", "spotify" to "سبوتيفاي", "disney+" to "ديزني بلس",
-        "search" to "البحث", "google" to "جوجل", "assistant" to "المساعد", "app store" to "متجر التطبيقات",
+        "search" to "البحث", "voice search" to "البحث الصوتي", "system tracing" to "تتبّع النظام", "google" to "جوجل", "assistant" to "المساعد", "app store" to "متجر التطبيقات",
     )
 
     fun ar(pkg: String, label: String): String {

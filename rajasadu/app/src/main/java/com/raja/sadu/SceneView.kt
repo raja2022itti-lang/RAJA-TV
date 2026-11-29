@@ -146,10 +146,10 @@ class SceneView(
     }
 
     /** The app's name, large and in Arabic; dark ink on tickets, light with a shadow elsewhere. */
-    private fun nameText(t: String, mat: String): TextView = Ui.text(a, 34f, if (mat == "ticket") Color.rgb(0x14, 0x1C, 0x30) else Color.WHITE, bold = true).apply {
+    private fun nameText(t: String, mat: String): TextView = Ui.text(a, 34f, Color.WHITE, bold = true).apply {
         text = t; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
         if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(18, 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        if (mat == "ticket") setShadowLayer(0f, 0f, 0f, 0) else setShadowLayer(6f, 0f, 2f, Color.argb(0xD0, 0, 0, 0))
+        setShadowLayer(8f, 0f, 2f, Color.argb(0xF0, 0, 0, 0))
     }
 
     /** An app's name stitched under its symbol, readable from the sofa. */

@@ -42,7 +42,7 @@ object Woven {
             "wood" -> 0xF6E7C8 to 0x2CB8AA
             "sea" -> 0xFFFFFF to 0x2FE0D2
             "silver" -> 0xFFFFFF to 0x8EB2E8
-            "ticket" -> 0x1C2B4A to (if (lum(accent) > 200) 0xC8102E else accent and 0xFFFFFF)
+            "ticket" -> 0xFFFFFF to (if (lum(accent) > 200) 0xC8102E else accent and 0xFFFFFF)
             else -> 0xFFFFFF to 0xE6C06E
         }
         val carved = kind in setOf("mountain", "clay", "sandstone", "wood")
