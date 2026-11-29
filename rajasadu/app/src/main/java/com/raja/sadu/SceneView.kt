@@ -149,9 +149,11 @@ class SceneView(
     private fun styleSlot(f: FrameLayout) {
         val rad = s.radius * k / Ui.s
         f.isFocusable = true; f.isFocusableInTouchMode = true; f.isClickable = true
-        f.background = Ui.box(s.cardColor, rad, Color.argb(0x40, 255, 255, 255), 1.5f)
+        val st = Cards.style(s.key)
+        f.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        f.background = Cards.bg(st, s.accent, rad * Ui.s, false)
         f.setOnFocusChangeListener { v, has ->
-            v.background = Ui.box(s.cardColor, rad, if (has) s.accent else Color.argb(0x40, 255, 255, 255), if (has) 6f else 1.5f)
+            v.background = Cards.bg(st, s.accent, rad * Ui.s, has)
             v.animate().scaleX(if (has) 1.05f else 1f).scaleY(if (has) 1.05f else 1f).setDuration(120).start()
             v.elevation = if (has) 10f else 0f
         }
@@ -192,10 +194,7 @@ class SceneView(
             }
             f.tag = "app:" + app.pkg; f.contentDescription = app.label
             val inner = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(Ui.px(10), Ui.px(6), Ui.px(10), Ui.px(6)) }
-            if (app.banner != null) {
-                inner.addView(ImageView(a).apply { setImageDrawable(app.banner); scaleType = ImageView.ScaleType.FIT_CENTER },
-                    LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
-            } else {
+            run {
                 val sz = (minOf(f.layoutParams.width, f.layoutParams.height) * 0.45f).toInt()
                 inner.addView(ImageView(a).apply { setImageDrawable(app.icon) }, LinearLayout.LayoutParams(sz, sz))
                 inner.addView(Ui.text(a, 28f, Ui.TEXT, bold = true).apply { text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER },

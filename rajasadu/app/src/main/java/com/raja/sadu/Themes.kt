@@ -42,4 +42,26 @@ object Themes {
 
     /** The Sadu weave under its veil. */
     fun background(c: Context, t: Theme): Drawable = Ui.sadu(c, t.veil)
+
+    /** Background of the settings and app screens: the chosen gallery design (darkened), or the Sadu weave. */
+    fun screen(c: Context): Drawable {
+        val sc = Scenes.of(Prefs.scene(c)) ?: return Ui.sadu(c, list[0].veil)
+        val b = BitmapFactory.decodeResource(c.resources, sc.image(c)) ?: return Ui.sadu(c, list[0].veil)
+        return object : Drawable() {
+            val p = Paint(Paint.FILTER_BITMAP_FLAG)
+            val veil = Paint().apply { color = Color.argb(0x99, 0, 0, 0) }
+            val src = Rect(); val dst = RectF()
+            override fun draw(canvas: Canvas) {
+                val r = bounds; val bw = b.width.toFloat(); val bh = b.height.toFloat()
+                val sc2 = maxOf(r.width() / bw, r.height() / bh)
+                val sw = (r.width() / sc2).toInt(); val sh = (r.height() / sc2).toInt()
+                src.set(((bw - sw) / 2).toInt(), ((bh - sh) / 2).toInt(), ((bw + sw) / 2).toInt(), ((bh + sh) / 2).toInt())
+                dst.set(r); canvas.drawBitmap(b, src, dst, p); canvas.drawRect(r, veil)
+            }
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity(): Int = PixelFormat.OPAQUE
+        }
+    }
 }

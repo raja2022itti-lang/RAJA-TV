@@ -19,7 +19,7 @@ class AllAppsActivity : Activity() {
         val root = FrameLayout(this).apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             Ui.theme = Themes.of(Prefs.theme(this@AllAppsActivity))
-            background = Themes.background(this@AllAppsActivity, Ui.theme)
+            background = Themes.screen(this@AllAppsActivity)
         }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = LinearLayout(this).apply {

@@ -22,7 +22,7 @@ class CustomizeActivity : Activity() {
         Ui.theme = Themes.of(Prefs.theme(this))
         val root = FrameLayout(this).apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = Themes.background(this@CustomizeActivity, Ui.theme)
+            background = Themes.screen(this@CustomizeActivity)
         }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.px(120), Ui.px(50), Ui.px(120), Ui.px(60)) }
         col.addView(Ui.text(this, 60f, Ui.TEXT, bold = true).apply { text = "تخصيص الواجهة" })
