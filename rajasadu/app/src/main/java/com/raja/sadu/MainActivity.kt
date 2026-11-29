@@ -792,7 +792,7 @@ class MainActivity : Activity() {
             val out = seen.map { (p, ri) ->
                 App(
                     p,
-                    try { ri.loadLabel(pm).toString() } catch (e: Exception) { p },
+                    Names.ar(p, try { ri.loadLabel(pm).toString() } catch (e: Exception) { p }),
                     try { ri.loadIcon(pm) } catch (e: Exception) { null },
                     try { ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(p) } catch (e: Exception) { null },
                     isSystemTool(p, ri.activityInfo.applicationInfo.flags),

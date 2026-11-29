@@ -21,6 +21,20 @@ object Cards {
         else -> "glass"
     }
 
+    /** The material the app symbols are drawn in, per design. */
+    fun material(key: String): String = when (key) {
+        "okaz" -> "woven"
+        "shubra", "shafa" -> "rose"
+        "dheeayn" -> "mountain"
+        "masmak" -> "clay"
+        "hegra" -> "sandstone"
+        "balad" -> "wood"
+        "farasan" -> "sea"
+        "gate", "hall" -> "silver"
+        "street", "seats", "cafe", "tram" -> "ticket"
+        else -> "glass"
+    }
+
     fun bg(kind: String, accent: Int, radius: Float, focused: Boolean): Drawable = object : Drawable() {
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }

@@ -145,6 +145,13 @@ class SceneView(
         }
     }
 
+    /** The app's name, large and in Arabic; dark ink on tickets, light with a shadow elsewhere. */
+    private fun nameText(t: String, mat: String): TextView = Ui.text(a, 34f, if (mat == "ticket") Color.rgb(0x14, 0x1C, 0x30) else Color.WHITE, bold = true).apply {
+        text = t; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+        if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(18, 34, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        if (mat == "ticket") setShadowLayer(0f, 0f, 0f, 0) else setShadowLayer(6f, 0f, 2f, Color.argb(0xD0, 0, 0, 0))
+    }
+
     /** An app's name stitched under its symbol, readable from the sofa. */
     private fun wovenLabel(t: String): TextView = Ui.text(a, 40f, CREAM, bold = true).apply {
         text = t; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
@@ -218,8 +225,10 @@ class SceneView(
                         addView(ImageView(a).apply { setImageBitmap(Woven.stitch(a, "short:" + sc.first, a.getDrawable(sc.third), sz)) }, LinearLayout.LayoutParams(sz, sz))
                         addView(wovenLabel(sc.second))
                     } else {
-                        addView(Ui.icon(a, sc.third, 48))
-                        addView(Ui.text(a, 28f, Ui.TEXT, bold = true).apply { text = sc.second; maxLines = 1; gravity = Gravity.CENTER })
+                        val sz = (minOf(f.layoutParams.width, f.layoutParams.height) * 0.42f).toInt()
+                        val mat = Cards.material(s.key)
+                        addView(ImageView(a).apply { setImageBitmap(Woven.render(a, "short:" + sc.first, a.getDrawable(sc.third), sz, mat, s.accent)) }, LinearLayout.LayoutParams(sz, sz))
+                        addView(nameText(sc.second, mat))
                     }
                 }, LayoutParams(Ui.MATCH, Ui.MATCH))
                 f.setOnClickListener { shortcut(sc.first) }
@@ -237,10 +246,10 @@ class SceneView(
                 }, LinearLayout.LayoutParams((w * 0.82f).toInt(), (h * 0.62f).toInt()))
                 inner.addView(wovenLabel(app.label), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).apply { topMargin = Ui.px(10) })
             } else run {
-                val sz = (minOf(f.layoutParams.width, f.layoutParams.height) * 0.45f).toInt()
-                inner.addView(ImageView(a).apply { setImageDrawable(app.icon) }, LinearLayout.LayoutParams(sz, sz))
-                inner.addView(Ui.text(a, 28f, Ui.TEXT, bold = true).apply { text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER },
-                    LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+                val sz = (minOf(f.layoutParams.width, f.layoutParams.height) * 0.5f).toInt()
+                val mat = Cards.material(s.key)
+                inner.addView(ImageView(a).apply { setImageBitmap(Woven.render(a, app.pkg, app.icon, sz, mat, s.accent)) }, LinearLayout.LayoutParams(sz, sz))
+                inner.addView(nameText(app.label, mat), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
             }
             f.addView(inner, LayoutParams(Ui.MATCH, Ui.MATCH))
             f.setOnClickListener { a.press(app) }
