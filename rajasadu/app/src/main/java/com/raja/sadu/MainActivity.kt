@@ -131,6 +131,7 @@ class MainActivity : Activity() {
             setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10))
             layoutParams = Ui.lp(Ui.px(70), Ui.px(70))
             isFocusable = true
+            isFocusableInTouchMode = true
             isClickable = true
             background = null
             setOnFocusChangeListener { v, has -> v.background = if (has) Ui.box(Color.argb(0x55, 0, 0, 0), 35f, Ui.GOLD, 4f) else null }
@@ -246,6 +247,8 @@ class MainActivity : Activity() {
         appsArea.removeAllViews()
         appsArea.addView(Layouts.build(this, shownLayout, list), FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         restoreFocus()
+        // Once more after the first layout pass, so the chosen card is surely focused and scrolled into view.
+        appsArea.postDelayed({ if (appsArea.findFocus() == null) restoreFocus() }, 400)
     }
 
     fun openAllApps() = startActivity(Intent(this, AllAppsActivity::class.java))

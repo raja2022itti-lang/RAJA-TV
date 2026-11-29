@@ -109,6 +109,7 @@ object Ui {
     /** Makes a view a remote-friendly card: dark green, gold frame and a small lift when chosen. */
     fun card(v: View, radius: Float = 24f) {
         v.isFocusable = true
+        v.isFocusableInTouchMode = true
         v.isClickable = true
         v.background = box(CARD, radius, CARD_LINE, 1.5f)
         v.setOnFocusChangeListener { view, has ->
@@ -153,10 +154,8 @@ object Ui {
             if (c.width != lastW) {
                 lastW = c.width
                 val max = c.width + sv.paddingLeft + sv.paddingRight - sv.width
-                if (max > 0) sv.post {
-                    sv.scrollTo(max, 0)
-                    sv.findFocus()?.let { f -> sv.requestChildFocus(c, f) }
-                }
+                // A row holding the focus is scrolled to the focused card by Android itself.
+                if (max > 0 && sv.findFocus() == null) sv.post { if (sv.findFocus() == null) sv.scrollTo(max, 0) }
             }
         }
     }

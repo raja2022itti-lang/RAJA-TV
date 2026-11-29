@@ -290,6 +290,7 @@ object Layouts {
 
         init {
             isFocusable = true
+            isFocusableInTouchMode = true
             clipChildren = false
             clipToPadding = false
             tag = "nav:stage"
@@ -489,6 +490,7 @@ object Layouts {
             tag = "app:" + app.pkg
             contentDescription = app.label
             isFocusable = true
+            isFocusableInTouchMode = true
             setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
             setOnLongClickListener { a.toggleFavourite(app); true }
         }
