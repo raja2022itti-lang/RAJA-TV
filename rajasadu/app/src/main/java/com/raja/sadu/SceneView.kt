@@ -55,6 +55,7 @@ class SceneView(
         clockText.gravity = Gravity.CENTER
         clockText.maxLines = 1
         if (android.os.Build.VERSION.SDK_INT >= 26) clockText.setAutoSizeTextTypeUniformWithConfiguration(14, 60, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        if (s.clockBlank != null) put(ImageView(a).apply { setImageResource(s.res(a, s.clockBlank)); scaleType = ImageView.ScaleType.FIT_XY }, s.clock)
         put(clockText, R4(s.clock.l, s.clock.t, s.clock.r, s.clock.t + minOf(s.clock.h, 90)))
         // Settings, next to the clock.
         val gs = 70
@@ -74,7 +75,8 @@ class SceneView(
             style(f)
             if (i == s.allSlot) {
                 f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
-                put(ImageView(a).apply { setImageResource(s.glyph(a, "apps", sl)); scaleType = ImageView.ScaleType.FIT_CENTER }, sl.b, f, sl.f)
+                // A design with its symbols printed already shows «التطبيقات» in this place.
+                if (!s.printed) put(ImageView(a).apply { setImageResource(s.glyph(a, "apps", sl)); scaleType = ImageView.ScaleType.FIT_CENTER }, sl.b, f, sl.f)
                 f.setOnClickListener { a.openAllApps() }
             }
         }
@@ -117,6 +119,7 @@ class SceneView(
             if (app == null) {
                 f.tag = null; f.contentDescription = null; f.isFocusable = false
                 f.setOnClickListener(null); f.setOnKeyListener(null)
+                if (s.printed) put(ImageView(a).apply { setImageResource(s.res(a, sl.blank)); scaleType = ImageView.ScaleType.FIT_XY }, sl.b, f, sl.f)
                 return@forEachIndexed
             }
             f.isFocusable = true
@@ -124,15 +127,25 @@ class SceneView(
             val area = FrameLayout(a)
             put(area, sl.b, f, sl.f)
             val sym = Scenes.symbolOf(app.pkg)
+            if (s.printed) {
+                // The picture already shows this place's own app; another app first covers it with the
+                // place's empty material, then draws its own symbol cut from this design.
+                if (sym == sl.app) { wire(f, i, app); return@forEachIndexed }
+                area.addView(ImageView(a).apply { setImageResource(s.res(a, sl.blank)); scaleType = ImageView.ScaleType.FIT_XY },
+                    LayoutParams(Ui.MATCH, Ui.MATCH))
+            }
             val res = if (sym != null) s.glyph(a, sym, sl) else 0
             if (res != 0) {
                 area.addView(ImageView(a).apply { setImageResource(res); scaleType = ImageView.ScaleType.FIT_CENTER },
                     LayoutParams(Ui.MATCH, Ui.MATCH))
             } else area.addView(realIcon(app, sl), LayoutParams(Ui.MATCH, Ui.MATCH))
-            f.setOnClickListener { a.press(app) }
-            val idx = i
-            f.setOnKeyListener { v, code, e -> page(v, idx, code, e) || Layouts.favHandle(a, v, code, e, app) }
+            wire(f, i, app)
         }
+    }
+
+    private fun wire(f: FrameLayout, idx: Int, app: App) {
+        f.setOnClickListener { a.press(app) }
+        f.setOnKeyListener { v, code, e -> page(v, idx, code, e) || Layouts.favHandle(a, v, code, e, app) }
     }
 
     /** Any other app: its real icon (not recoloured, not stretched) on a plate, and its name in the design's ink. */

@@ -35,7 +35,7 @@ after=$(prefs | grep -o 'name="order">[^<]*')
 
 log "design list"
 start --ez noprompt true --ez gallery true; sleep 3; dump
-[ "$(has gallery:23)" -ge 1 ] && ok "the list holds 23 designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
+[ "$(has gallery:48)" -ge 1 ] && ok "the list holds 48 designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
 adb exec-out screencap -p > "$OUT/gallery.png"; key BACK
 
 log "symbols and OK on «مدرج بلباو»"
@@ -53,11 +53,21 @@ log "«جريدة الأبطال»"
 adb shell am force-stop $PKG; start --es scene newspaper --ez noprompt true; sleep 2
 adb exec-out screencap -p > "$OUT/newspaper.png"
 
-log "all 23 designs"
-for SC in scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18; do
+log "all 48 designs"
+for SC in scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18 taif_rose taif_hada taif_shubra taif_shafa taif_okaz riyadh_mud riyadh_glass riyadh_wadi riyadh_gold riyadh_metro sharq_ahsa sharq_ithra sharq_khobar sharq_qatif sharq_qara makkah_wood makkah_brass makkah_stone makkah_leather makkah_copper madinah_wood madinah_brass madinah_rock madinah_palm madinah_rail; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
   dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown, focus $(focused)" || bad "$SC not shown"
   adb exec-out screencap -p > "$OUT/scene_$SC.png"
+done
+
+log "OK opens the right app (سوق عكاظ, مترو الرياض)"
+for SC in taif_okaz riyadh_metro; do
+  for n in 0 1 2 3; do
+    adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
+    for m in $(seq 1 $n); do key DPAD_RIGHT; done
+    f=$(focused); key DPAD_CENTER; sleep 3; tp=$(top)
+    case "$tp" in $PKG/*) bad "$SC: OK on $f stayed home";; *) ok "$SC: OK on $f opened $tp";; esac
+  done
 done
 
 log "sliding past the last place (مدرج بلباو)"

@@ -11,17 +11,19 @@ class R4(val l: Int, val t: Int, val r: Int, val b: Int) {
  * where the app's symbol and name are drawn, [app] the app the approved design shows there. [ink] is the design's
  * own ink/thread/metal colour at that place; [tone] 1 = light cloth, 2 = dark cloth (for designs that alternate).
  */
-class Slot(val app: String, val f: R4, val b: R4, val ink: Int, val tone: Int, val darkBg: Boolean)
+class Slot(val app: String, val f: R4, val b: R4, val ink: Int, val tone: Int, val darkBg: Boolean, val blank: String? = null)
 
 /**
  * A design (approved pair: the original is the reference, the emptied picture is the background). The app
  * symbols are cut from the original, so each app keeps the design's own material: ink on newsprint, embroidery on
  * the scarf, engraving on metal. Other apps show their real icon on a local plate.
  */
-class Scene(val key: String, val name: String, val nav: String, val clock: R4, val clockInk: Int, val slots: List<Slot>) {
+class Scene(val key: String, val name: String, val nav: String, val clock: R4, val clockInk: Int, val slots: List<Slot>,
+            val printed: Boolean = false, val clockBlank: String? = null) {
     val kind: Int get() = 0
     val allSlot: Int get() = slots.indexOfFirst { it.app == "apps" }
     fun image(c: android.content.Context): Int = c.resources.getIdentifier("scene_$key", "drawable", c.packageName)
+    fun res(c: android.content.Context, n: String?): Int = if (n == null) 0 else c.resources.getIdentifier(n, "drawable", c.packageName)
     fun thumb(c: android.content.Context): Int = c.resources.getIdentifier("scene_${key}_t", "drawable", c.packageName)
 
     /** The design's own symbol for an app, fitted to the cloth/paper tone of the place it is shown in. */
@@ -212,6 +214,206 @@ object Scenes {
                 Slot("shahid", R4(1000, 660, 1380, 880), R4(1015, 662, 1379, 863), 0xFF9AADB0.toInt(), 2, true),
                 Slot("raja", R4(1440, 480, 1760, 820), R4(1440, 480, 1760, 820), 0xFF484444.toInt(), 1, false),
             )),
+        Scene("taif_rose", "الطائف | حصاد الورد", "grid", R4(1631, 132, 1870, 199), 0xFFF3F3F2.toInt(),
+            listOf(
+                Slot("youtube", R4(924, 207, 1385, 621), R4(942, 223, 1367, 613), 0xFFF6F0E4.toInt(), 0, true, "b_taif_rose_0"),
+                Slot("netflix", R4(1413, 207, 1762, 616), R4(1426, 223, 1749, 608), 0xFFF6F0E4.toInt(), 0, true, "b_taif_rose_1"),
+                Slot("raja", R4(823, 583, 1134, 872), R4(835, 594, 1122, 867), 0xFFF6F0E4.toInt(), 0, true, "b_taif_rose_2"),
+                Slot("shahid", R4(1162, 596, 1574, 872), R4(1178, 607, 1558, 867), 0xFFF6F0E4.toInt(), 0, true, "b_taif_rose_3"),
+                Slot("apps", R4(1589, 583, 1837, 872), R4(1598, 594, 1828, 867), 0xFFF6F0E4.toInt(), 0, true, "b_taif_rose_4"),
+            ), printed = true, clockBlank = "c_taif_rose"),
+        Scene("taif_hada", "الطائف | تلفريك الهدا", "grid", R4(1679, 132, 1905, 194), 0xFFF4F5F8.toInt(),
+            listOf(
+                Slot("youtube", R4(1000, 300, 1302, 584), R4(1027, 325, 1275, 573), 0xFFF6F0E4.toInt(), 0, true, "b_taif_hada_0"),
+                Slot("netflix", R4(1365, 300, 1666, 584), R4(1392, 325, 1639, 573), 0xFFF6F0E4.toInt(), 0, true, "b_taif_hada_1"),
+                Slot("raja", R4(925, 591, 1176, 848), R4(947, 614, 1154, 838), 0xFFF6F0E4.toInt(), 0, true, "b_taif_hada_2"),
+                Slot("shahid", R4(1189, 591, 1490, 848), R4(1216, 614, 1463, 838), 0xFFF6F0E4.toInt(), 0, true, "b_taif_hada_3"),
+                Slot("apps", R4(1503, 591, 1729, 848), R4(1523, 614, 1709, 838), 0xFFF6F0E4.toInt(), 0, true, "b_taif_hada_4"),
+            ), printed = true, clockBlank = "c_taif_hada"),
+        Scene("taif_shubra", "الطائف | قصر شبرا", "grid", R4(1656, 133, 1882, 193), 0xFFFAF9F8.toInt(),
+            listOf(
+                Slot("youtube", R4(929, 233, 1330, 560), R4(965, 262, 1294, 547), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shubra_0"),
+                Slot("netflix", R4(1338, 233, 1752, 560), R4(1375, 262, 1715, 547), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shubra_1"),
+                Slot("raja", R4(929, 577, 1200, 861), R4(953, 602, 1176, 850), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shubra_2"),
+                Slot("shahid", R4(1205, 577, 1518, 861), R4(1233, 602, 1490, 850), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shubra_3"),
+                Slot("apps", R4(1531, 577, 1757, 861), R4(1551, 602, 1737, 850), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shubra_4"),
+            ), printed = true, clockBlank = "c_taif_shubra"),
+        Scene("taif_shafa", "الطائف | الشفا", "grid", R4(1654, 138, 1880, 198), 0xFFFAFAFA.toInt(),
+            listOf(
+                Slot("youtube", R4(887, 234, 1289, 560), R4(923, 263, 1253, 547), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shafa_0"),
+                Slot("netflix", R4(1302, 234, 1691, 560), R4(1337, 263, 1656, 547), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shafa_1"),
+                Slot("raja", R4(769, 565, 1101, 854), R4(798, 591, 1072, 843), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shafa_2"),
+                Slot("shahid", R4(1113, 565, 1490, 854), R4(1146, 591, 1457, 843), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shafa_3"),
+                Slot("apps", R4(1498, 565, 1804, 854), R4(1525, 591, 1777, 843), 0xFFF6F0E4.toInt(), 0, true, "b_taif_shafa_4"),
+            ), printed = true, clockBlank = "c_taif_shafa"),
+        Scene("taif_okaz", "الطائف | سوق عكاظ", "grid", R4(1656, 127, 1882, 187), 0xFFF5F5F4.toInt(),
+            listOf(
+                Slot("youtube", R4(1016, 265, 1393, 578), R4(1049, 293, 1360, 566), 0xFFF6F0E4.toInt(), 0, true, "b_taif_okaz_0"),
+                Slot("netflix", R4(1393, 265, 1732, 578), R4(1423, 293, 1702, 566), 0xFFF6F0E4.toInt(), 0, true, "b_taif_okaz_1"),
+                Slot("raja", R4(916, 591, 1205, 854), R4(942, 614, 1179, 844), 0xFFF6F0E4.toInt(), 0, true, "b_taif_okaz_2"),
+                Slot("shahid", R4(1205, 591, 1556, 854), R4(1236, 614, 1525, 844), 0xFFF6F0E4.toInt(), 0, true, "b_taif_okaz_3"),
+                Slot("apps", R4(1556, 591, 1769, 854), R4(1575, 614, 1750, 844), 0xFFF6F0E4.toInt(), 0, true, "b_taif_okaz_4"),
+            ), printed = true, clockBlank = "c_taif_okaz"),
+        Scene("riyadh_mud", "الرياض | الطين النجدي", "row", R4(1739, 140, 1885, 193), 0xFFEBEBEF.toInt(),
+            listOf(
+                Slot("raja", R4(552, 486, 845, 886), R4(578, 522, 819, 870), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_mud_0"),
+                Slot("youtube", R4(864, 500, 1120, 886), R4(887, 534, 1097, 871), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_mud_1"),
+                Slot("netflix", R4(1133, 500, 1373, 886), R4(1154, 534, 1352, 871), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_mud_2"),
+                Slot("shahid", R4(1387, 513, 1632, 886), R4(1409, 546, 1610, 872), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_mud_3"),
+                Slot("apps", R4(1637, 526, 1885, 886), R4(1659, 558, 1863, 872), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_mud_4"),
+            ), printed = true, clockBlank = "c_riyadh_mud"),
+        Scene("riyadh_glass", "الرياض | الزجاج", "row", R4(1747, 140, 1893, 193), 0xFFF1F2F5.toInt(),
+            listOf(
+                Slot("raja", R4(547, 473, 840, 900), R4(573, 511, 814, 883), 0xFF281C12.toInt(), 0, false, "b_riyadh_glass_0"),
+                Slot("youtube", R4(861, 486, 1120, 900), R4(884, 523, 1097, 884), 0xFF281C12.toInt(), 0, false, "b_riyadh_glass_1"),
+                Slot("netflix", R4(1139, 494, 1387, 900), R4(1161, 530, 1365, 884), 0xFF281C12.toInt(), 0, false, "b_riyadh_glass_2"),
+                Slot("shahid", R4(1400, 505, 1627, 886), R4(1420, 539, 1607, 871), 0xFF281C12.toInt(), 0, false, "b_riyadh_glass_3"),
+                Slot("apps", R4(1640, 513, 1867, 886), R4(1660, 546, 1847, 872), 0xFF281C12.toInt(), 0, false, "b_riyadh_glass_4"),
+            ), printed = true, clockBlank = "c_riyadh_glass"),
+        Scene("riyadh_wadi", "الرياض | وادي حنيفة", "row", R4(1739, 149, 1885, 202), 0xFFF9F9FB.toInt(),
+            listOf(
+                Slot("raja", R4(499, 490, 819, 904), R4(527, 527, 791, 888), 0xFF281C12.toInt(), 0, false, "b_riyadh_wadi_0"),
+                Slot("youtube", R4(832, 498, 1104, 904), R4(856, 534, 1080, 888), 0xFF281C12.toInt(), 0, false, "b_riyadh_wadi_1"),
+                Slot("netflix", R4(1112, 509, 1373, 904), R4(1135, 544, 1350, 889), 0xFF281C12.toInt(), 0, false, "b_riyadh_wadi_2"),
+                Slot("shahid", R4(1381, 517, 1632, 904), R4(1403, 551, 1610, 889), 0xFF281C12.toInt(), 0, false, "b_riyadh_wadi_3"),
+                Slot("apps", R4(1637, 525, 1885, 904), R4(1659, 559, 1863, 889), 0xFF281C12.toInt(), 0, false, "b_riyadh_wadi_4"),
+            ), printed = true, clockBlank = "c_riyadh_wadi"),
+        Scene("riyadh_gold", "الرياض | المصمك الذهبي", "row", R4(1746, 148, 1893, 202), 0xFFF5F3F5.toInt(),
+            listOf(
+                Slot("raja", R4(516, 437, 829, 878), R4(544, 476, 801, 861), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_gold_0"),
+                Slot("youtube", R4(837, 445, 1110, 878), R4(861, 483, 1086, 861), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_gold_1"),
+                Slot("netflix", R4(1112, 450, 1385, 878), R4(1136, 488, 1361, 861), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_gold_2"),
+                Slot("shahid", R4(1385, 450, 1653, 878), R4(1409, 488, 1629, 861), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_gold_3"),
+                Slot("apps", R4(1653, 450, 1915, 878), R4(1676, 488, 1892, 861), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_gold_4"),
+            ), printed = true, clockBlank = "c_riyadh_gold"),
+        Scene("riyadh_metro", "الرياض | المترو", "row", R4(1739, 152, 1885, 205), 0xFFF5F4F6.toInt(),
+            listOf(
+                Slot("raja", R4(525, 493, 853, 920), R4(554, 531, 824, 903), 0xFFF6F0E4.toInt(), 0, true, "b_riyadh_metro_0"),
+                Slot("youtube", R4(864, 501, 1144, 920), R4(889, 538, 1119, 904), 0xFF281C12.toInt(), 0, false, "b_riyadh_metro_1"),
+                Slot("netflix", R4(1152, 512, 1413, 920), R4(1175, 548, 1390, 904), 0xFF281C12.toInt(), 0, false, "b_riyadh_metro_2"),
+                Slot("shahid", R4(1424, 520, 1680, 920), R4(1447, 556, 1657, 904), 0xFF281C12.toInt(), 0, false, "b_riyadh_metro_3"),
+                Slot("apps", R4(1685, 533, 1912, 920), R4(1705, 567, 1892, 905), 0xFF281C12.toInt(), 0, false, "b_riyadh_metro_4"),
+            ), printed = true, clockBlank = "c_riyadh_metro"),
+        Scene("sharq_ahsa", "الشرقية | الأحساء", "grid", R4(1739, 138, 1890, 194), 0xFFFEFEFE.toInt(),
+            listOf(
+                Slot("raja", R4(660, 244, 1038, 617), R4(694, 277, 1004, 603), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ahsa_0"),
+                Slot("youtube", R4(1053, 244, 1456, 617), R4(1089, 277, 1420, 603), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ahsa_1"),
+                Slot("netflix", R4(1466, 244, 1852, 617), R4(1500, 277, 1818, 603), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ahsa_2"),
+                Slot("shahid", R4(756, 635, 1411, 899), R4(814, 658, 1353, 889), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ahsa_3"),
+                Slot("apps", R4(1431, 635, 1751, 899), R4(1459, 658, 1723, 889), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ahsa_4"),
+            ), printed = true, clockBlank = "c_sharq_ahsa"),
+        Scene("sharq_ithra", "الشرقية | إثراء", "grid", R4(1753, 137, 1905, 193), 0xFFF7F6F7.toInt(),
+            listOf(
+                Slot("raja", R4(669, 238, 1047, 609), R4(703, 271, 1013, 595), 0xFF281C12.toInt(), 0, false, "b_sharq_ithra_0"),
+                Slot("youtube", R4(1065, 238, 1451, 609), R4(1099, 271, 1417, 595), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ithra_1"),
+                Slot("netflix", R4(1471, 238, 1859, 609), R4(1505, 271, 1825, 595), 0xFF281C12.toInt(), 0, false, "b_sharq_ithra_2"),
+                Slot("shahid", R4(732, 634, 1413, 904), R4(793, 658, 1352, 894), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ithra_3"),
+                Slot("apps", R4(1438, 634, 1829, 904), R4(1473, 658, 1794, 894), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_ithra_4"),
+            ), printed = true, clockBlank = "c_sharq_ithra"),
+        Scene("sharq_khobar", "الشرقية | الخبر", "grid", R4(1751, 141, 1902, 197), 0xFFF9F8F7.toInt(),
+            listOf(
+                Slot("raja", R4(743, 242, 1109, 615), R4(775, 275, 1077, 601), 0xFF281C12.toInt(), 0, false, "b_sharq_khobar_0"),
+                Slot("youtube", R4(1109, 242, 1487, 615), R4(1143, 275, 1453, 601), 0xFF281C12.toInt(), 0, false, "b_sharq_khobar_1"),
+                Slot("netflix", R4(1499, 242, 1852, 615), R4(1530, 275, 1821, 601), 0xFF281C12.toInt(), 0, false, "b_sharq_khobar_2"),
+                Slot("shahid", R4(756, 627, 1411, 917), R4(814, 653, 1353, 906), 0xFF281C12.toInt(), 0, false, "b_sharq_khobar_3"),
+                Slot("apps", R4(1431, 627, 1751, 917), R4(1459, 653, 1723, 906), 0xFF281C12.toInt(), 0, false, "b_sharq_khobar_4"),
+            ), printed = true, clockBlank = "c_sharq_khobar"),
+        Scene("sharq_qatif", "الشرقية | القطيف", "grid", R4(1766, 141, 1905, 197), 0xFFFBFBFB.toInt(),
+            listOf(
+                Slot("raja", R4(681, 242, 1060, 616), R4(715, 275, 1026, 602), 0xFF281C12.toInt(), 0, false, "b_sharq_qatif_0"),
+                Slot("youtube", R4(1072, 242, 1451, 616), R4(1106, 275, 1417, 602), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_qatif_1"),
+                Slot("netflix", R4(1463, 242, 1849, 616), R4(1497, 275, 1815, 602), 0xFF281C12.toInt(), 0, false, "b_sharq_qatif_2"),
+                Slot("shahid", R4(764, 628, 1400, 923), R4(821, 654, 1343, 912), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_qatif_3"),
+                Slot("apps", R4(1420, 628, 1766, 923), R4(1451, 654, 1735, 912), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_qatif_4"),
+            ), printed = true, clockBlank = "c_sharq_qatif"),
+        Scene("sharq_qara", "الشرقية | جبل قارة", "grid", R4(1739, 143, 1895, 201), 0xFFFCFBFA.toInt(),
+            listOf(
+                Slot("raja", R4(693, 247, 1071, 630), R4(727, 281, 1037, 615), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_qara_0"),
+                Slot("youtube", R4(1078, 247, 1474, 630), R4(1113, 281, 1439, 615), 0xFF281C12.toInt(), 0, false, "b_sharq_qara_1"),
+                Slot("netflix", R4(1482, 247, 1877, 630), R4(1517, 281, 1842, 615), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_qara_2"),
+                Slot("shahid", R4(751, 637, 1456, 919), R4(814, 662, 1393, 908), 0xFF281C12.toInt(), 0, false, "b_sharq_qara_3"),
+                Slot("apps", R4(1461, 637, 1814, 919), R4(1492, 662, 1783, 908), 0xFFF6F0E4.toInt(), 0, true, "b_sharq_qara_4"),
+            ), printed = true, clockBlank = "c_sharq_qara"),
+        Scene("makkah_wood", "مكة | الرواشين", "grid", R4(1725, 146, 1862, 196), 0xFFEEEBE8.toInt(),
+            listOf(
+                Slot("raja", R4(1025, 246, 1412, 566), R4(1059, 274, 1378, 554), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_wood_0"),
+                Slot("youtube", R4(1425, 246, 1812, 566), R4(1459, 274, 1778, 554), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_wood_1"),
+                Slot("netflix", R4(988, 584, 1275, 891), R4(1013, 611, 1250, 879), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_wood_2"),
+                Slot("shahid", R4(1288, 584, 1575, 891), R4(1313, 611, 1550, 879), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_wood_3"),
+                Slot("apps", R4(1590, 584, 1850, 891), R4(1613, 611, 1827, 879), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_wood_4"),
+            ), printed = true, clockBlank = "c_makkah_wood"),
+        Scene("makkah_brass", "مكة | الفوانيس النحاسية", "grid", R4(1728, 147, 1880, 198), 0xFFF5F3F0.toInt(),
+            listOf(
+                Slot("raja", R4(1009, 193, 1400, 559), R4(1044, 225, 1365, 545), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_brass_0"),
+                Slot("youtube", R4(1413, 193, 1842, 559), R4(1451, 225, 1804, 545), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_brass_1"),
+                Slot("netflix", R4(883, 571, 1219, 899), R4(913, 600, 1189, 886), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_brass_2"),
+                Slot("shahid", R4(1229, 571, 1557, 899), R4(1258, 600, 1528, 886), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_brass_3"),
+                Slot("apps", R4(1567, 571, 1905, 899), R4(1597, 600, 1875, 886), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_brass_4"),
+            ), printed = true, clockBlank = "c_makkah_brass"),
+        Scene("makkah_stone", "مكة | جبال الحجاز", "grid", R4(1725, 145, 1862, 195), 0xFFF8F6F2.toInt(),
+            listOf(
+                Slot("raja", R4(938, 215, 1400, 570), R4(979, 246, 1359, 556), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_stone_0"),
+                Slot("youtube", R4(1405, 215, 1862, 570), R4(1446, 246, 1821, 556), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_stone_1"),
+                Slot("netflix", R4(925, 578, 1262, 920), R4(955, 608, 1232, 907), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_stone_2"),
+                Slot("shahid", R4(1275, 578, 1600, 920), R4(1304, 608, 1571, 907), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_stone_3"),
+                Slot("apps", R4(1605, 578, 1895, 920), R4(1631, 608, 1869, 907), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_stone_4"),
+            ), printed = true, clockBlank = "c_makkah_stone"),
+        Scene("makkah_leather", "مكة | قوافل الجلد", "grid", R4(1741, 141, 1880, 192), 0xFFE9E2DB.toInt(),
+            listOf(
+                Slot("raja", R4(896, 224, 1388, 570), R4(940, 255, 1344, 557), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_leather_0"),
+                Slot("youtube", R4(1413, 224, 1867, 570), R4(1453, 255, 1827, 557), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_leather_1"),
+                Slot("netflix", R4(820, 585, 1173, 923), R4(851, 615, 1142, 910), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_leather_2"),
+                Slot("shahid", R4(1186, 585, 1539, 923), R4(1217, 615, 1508, 910), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_leather_3"),
+                Slot("apps", R4(1552, 585, 1892, 923), R4(1582, 615, 1862, 910), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_leather_4"),
+            ), printed = true, clockBlank = "c_makkah_leather"),
+        Scene("makkah_copper", "مكة | النحاس المخرّم", "grid", R4(1725, 136, 1862, 186), 0xFFFDFCFA.toInt(),
+            listOf(
+                Slot("raja", R4(975, 224, 1400, 554), R4(1013, 253, 1362, 541), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_copper_0"),
+                Slot("youtube", R4(1412, 224, 1862, 554), R4(1452, 253, 1822, 541), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_copper_1"),
+                Slot("netflix", R4(938, 574, 1238, 916), R4(965, 604, 1211, 903), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_copper_2"),
+                Slot("shahid", R4(1250, 574, 1575, 916), R4(1279, 604, 1546, 903), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_copper_3"),
+                Slot("apps", R4(1580, 574, 1870, 916), R4(1606, 604, 1844, 903), 0xFFF6F0E4.toInt(), 0, true, "b_makkah_copper_4"),
+            ), printed = true, clockBlank = "c_makkah_copper"),
+        Scene("madinah_wood", "المدينة | الخشب المنقوش", "grid", R4(1700, 181, 1900, 251), 0xFFF5F0E6.toInt(),
+            listOf(
+                Slot("raja", R4(1106, 259, 1442, 569), R4(1136, 286, 1412, 557), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_wood_0"),
+                Slot("youtube", R4(1455, 259, 1809, 569), R4(1486, 286, 1778, 557), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_wood_1"),
+                Slot("netflix", R4(1028, 582, 1308, 866), R4(1053, 607, 1283, 855), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_wood_2"),
+                Slot("shahid", R4(1326, 582, 1623, 866), R4(1352, 607, 1597, 855), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_wood_3"),
+                Slot("apps", R4(1631, 582, 1868, 866), R4(1652, 607, 1847, 855), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_wood_4"),
+            ), printed = true, clockBlank = null),
+        Scene("madinah_brass", "المدينة | النحاس", "grid", R4(1700, 181, 1900, 251), 0xFFF5F0E6.toInt(),
+            listOf(
+                Slot("raja", R4(990, 259, 1364, 569), R4(1023, 286, 1331, 557), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_brass_0"),
+                Slot("youtube", R4(1395, 259, 1778, 569), R4(1429, 286, 1744, 557), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_brass_1"),
+                Slot("netflix", R4(894, 582, 1209, 885), R4(922, 609, 1181, 873), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_brass_2"),
+                Slot("shahid", R4(1235, 582, 1571, 885), R4(1265, 609, 1541, 873), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_brass_3"),
+                Slot("apps", R4(1592, 582, 1881, 885), R4(1618, 609, 1855, 873), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_brass_4"),
+            ), printed = true, clockBlank = null),
+        Scene("madinah_rock", "المدينة | جبل أحد", "grid", R4(1700, 177, 1900, 247), 0xFFF5F0E6.toInt(),
+            listOf(
+                Slot("raja", R4(925, 204, 1351, 552), R4(963, 235, 1313, 539), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_rock_0"),
+                Slot("youtube", R4(1377, 204, 1817, 552), R4(1416, 235, 1778, 539), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_rock_1"),
+                Slot("netflix", R4(835, 565, 1184, 888), R4(866, 594, 1153, 876), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_rock_2"),
+                Slot("shahid", R4(1209, 565, 1558, 888), R4(1240, 594, 1527, 876), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_rock_3"),
+                Slot("apps", R4(1576, 565, 1881, 888), R4(1603, 594, 1854, 876), 0xFFF6F0E4.toInt(), 0, true, "b_madinah_rock_4"),
+            ), printed = true, clockBlank = null),
+        Scene("madinah_palm", "المدينة | خوص النخيل", "grid", R4(1700, 177, 1900, 247), 0xFFF5F0E6.toInt(),
+            listOf(
+                Slot("raja", R4(964, 216, 1351, 552), R4(998, 246, 1317, 539), 0xFF281C12.toInt(), 0, false, "b_madinah_palm_0"),
+                Slot("youtube", R4(1377, 216, 1778, 552), R4(1413, 246, 1742, 539), 0xFF281C12.toInt(), 0, false, "b_madinah_palm_1"),
+                Slot("netflix", R4(951, 565, 1222, 888), R4(975, 594, 1198, 876), 0xFF281C12.toInt(), 0, false, "b_madinah_palm_2"),
+                Slot("shahid", R4(1235, 565, 1571, 888), R4(1265, 594, 1541, 876), 0xFF281C12.toInt(), 0, false, "b_madinah_palm_3"),
+                Slot("apps", R4(1584, 565, 1855, 888), R4(1608, 594, 1831, 876), 0xFF281C12.toInt(), 0, false, "b_madinah_palm_4"),
+            ), printed = true, clockBlank = null),
+        Scene("madinah_rail", "المدينة | سكة حديد الحجاز", "grid", R4(1700, 176, 1900, 246), 0xFFF5F0E6.toInt(),
+            listOf(
+                Slot("raja", R4(925, 195, 1313, 510), R4(959, 223, 1279, 498), 0xFF281C12.toInt(), 0, false, "b_madinah_rail_0"),
+                Slot("youtube", R4(1326, 195, 1920, 510), R4(1379, 223, 1867, 498), 0xFF281C12.toInt(), 0, false, "b_madinah_rail_1"),
+                Slot("netflix", R4(757, 557, 1132, 911), R4(790, 588, 1099, 897), 0xFF281C12.toInt(), 0, false, "b_madinah_rail_2"),
+                Slot("shahid", R4(1145, 557, 1545, 911), R4(1181, 588, 1509, 897), 0xFF281C12.toInt(), 0, false, "b_madinah_rail_3"),
+                Slot("apps", R4(1558, 557, 1907, 911), R4(1589, 588, 1876, 897), 0xFF281C12.toInt(), 0, false, "b_madinah_rail_4"),
+            ), printed = true, clockBlank = null),
     )
 
     fun of(key: String): Scene? = list.firstOrNull { it.key == key }
