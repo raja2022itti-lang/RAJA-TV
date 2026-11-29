@@ -97,6 +97,8 @@ class SceneView(
                 put(logoPatch(m.awayLogo), spots.awayLogo)
                 spots.homeExtra.forEach { put(logoPatch(m.homeLogo), it) }
                 spots.awayExtra.forEach { put(logoPatch(m.awayLogo), it) }
+                spots.plain.forEach { put(View(a).apply { background = Ui.box(Color.argb(0xF0, 0x16, 0x14, 0x18), 10f) }, it) }
+                spots.title?.let { put(namePatch(m.comp), it) }
                 spots.homeName?.let { put(namePatch(m.home), it) }
                 spots.awayName?.let { put(namePatch(m.away), it) }
                 put(namePatch(when {
@@ -108,7 +110,8 @@ class SceneView(
             } else {
                 // No match on that day: the printed example is covered, not shown as if it were real.
                 put(logoPatch(""), spots.homeLogo); put(logoPatch(""), spots.awayLogo)
-                (spots.homeExtra + spots.awayExtra).forEach { put(logoPatch(""), it) }
+                (spots.homeExtra + spots.awayExtra + spots.plain).forEach { put(logoPatch(""), it) }
+                spots.title?.let { put(namePatch(""), it) }
                 spots.homeName?.let { put(namePatch(""), it) }; spots.awayName?.let { put(namePatch(""), it) }
                 put(namePatch("لا توجد مباراة قادمة"), spots.time)
             }
