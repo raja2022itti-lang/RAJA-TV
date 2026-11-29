@@ -76,11 +76,8 @@ object Layouts {
     private fun vbox(c: Context) = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
     private fun hbox(c: Context) = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
 
-    private fun hscroll(c: Context, child: View) = HorizontalScrollView(c).apply {
-        isHorizontalScrollBarEnabled = false; clipChildren = false; clipToPadding = false
-        isFocusable = false
+    private fun hscroll(c: Context, child: View): View = HRow(c, child).apply {
         setPadding(Ui.px(14), Ui.px(14), Ui.px(14), Ui.px(14))
-        addView(child)
     }
 
     private fun lp(w: Int, h: Int, start: Int = 0, top: Int = 0) =

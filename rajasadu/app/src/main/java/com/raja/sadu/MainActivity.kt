@@ -201,14 +201,7 @@ class MainActivity : Activity() {
         setPadding(Ui.px(14), Ui.px(14), Ui.px(14), Ui.px(14))
     }
 
-    private fun hscroll(child: View): HorizontalScrollView = HorizontalScrollView(this).apply {
-        isHorizontalScrollBarEnabled = false
-        clipChildren = false
-        clipToPadding = false
-        isFocusable = false
-        addView(child)
-        Ui.startAtRight(this)
-    }
+    private fun hscroll(child: View): View = HRow(this, child)
 
     private fun gapLp(w: Int, h: Int, first: Boolean): LinearLayout.LayoutParams =
         Ui.lp(w, h).apply { if (!first) marginStart = Ui.px(26) }
