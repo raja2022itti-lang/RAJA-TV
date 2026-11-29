@@ -111,8 +111,26 @@ object Layouts {
         }
         box.addView(inner, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         box.setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
-        box.setOnLongClickListener { a.toggleFavourite(app); true }
+        favKey(a, box, app)
         return box
+    }
+
+    private val held = HashSet<View>()
+
+    /** Holding OK on an app adds it to (or removes it from) the favourites; a short press still opens it. */
+    fun favKey(a: MainActivity, v: View, app: App) {
+        v.setOnKeyListener { view, code, e ->
+            val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+            when {
+                !ok -> false
+                e.action == KeyEvent.ACTION_DOWN && e.repeatCount >= 1 && !held.contains(view) -> {
+                    held.add(view); view.isPressed = false; a.toggleFavourite(app); true
+                }
+                e.action == KeyEvent.ACTION_DOWN && held.contains(view) -> true
+                e.action == KeyEvent.ACTION_UP && held.remove(view) -> { view.isPressed = false; true }
+                else -> false
+            }
+        }
     }
 
     fun allTile(a: MainActivity, title: String = "كل التطبيقات"): View {
@@ -200,7 +218,7 @@ object Layouts {
             val base = item.onFocusChangeListener
             item.setOnFocusChangeListener { v, has -> base?.onFocusChange(v, has); if (has) show(app) }
             item.setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
-            item.setOnLongClickListener { a.toggleFavourite(app); true }
+            favKey(a, item, app)
             list.addView(item, lp(Ui.px(440), Ui.px(76), 0, if (i == 0) 0 else Ui.px(12)))
         }
         list.addView(allTile(a).apply { (this as LinearLayout).orientation = LinearLayout.HORIZONTAL }, lp(Ui.px(440), Ui.px(76), 0, Ui.px(12)))
@@ -376,7 +394,7 @@ object Layouts {
                 contentDescription = app.label
                 setPadding(Ui.px(20), 0, Ui.px(20), 0)
                 setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
-                setOnLongClickListener { a.toggleFavourite(app); true }
+                favKey(a, this, app)
             }
             Ui.card(item, 16f)
             item.addView(ImageView(a).apply { setImageDrawable(app.icon) }, lp(Ui.px(48), Ui.px(48)))
@@ -442,7 +460,7 @@ object Layouts {
                     contentDescription = app.label
                     setPadding(Ui.px(16), 0, Ui.px(16), 0)
                     setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
-                    setOnLongClickListener { a.toggleFavourite(app); true }
+                    favKey(a, this, app)
                 }
                 Ui.card(item, 14f)
                 item.addView(ImageView(a).apply { setImageDrawable(app.icon) }, lp(Ui.px(46), Ui.px(46)))
@@ -489,7 +507,7 @@ object Layouts {
             isFocusable = true
             isFocusableInTouchMode = true
             setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
-            setOnLongClickListener { a.toggleFavourite(app); true }
+            favKey(a, this, app)
         }
         val disc = FrameLayout(a).apply { background = ring(false) }
         disc.addView(ImageView(a).apply { setImageDrawable(app.icon) }, FrameLayout.LayoutParams(Ui.px(96), Ui.px(96), Gravity.CENTER))
