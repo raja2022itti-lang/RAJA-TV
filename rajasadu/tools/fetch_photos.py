@@ -24,12 +24,12 @@ PLACES = [
 ]
 
 def get(url):
-    for t in range(3):
+    for t in range(6):
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
                 return r.read()
         except Exception as e:
-            err = e; time.sleep(2 + t * 3)
+            err = e; time.sleep(15 + t * 15 if "429" in str(e) else 3)
     raise err
 
 def js(url): return json.loads(get(url))
@@ -55,7 +55,10 @@ for key, queries in PLACES:
     if not found:
         print(f"::warning::{key}: no photo found"); fails += 1; continue
     qid, label, fname = found
-    info = js("https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=2400&format=json&titles=" + urllib.parse.quote("File:" + fname))
+    import os
+    if os.path.exists(OUT + f"photo_{key}.webp"):
+        print(f"::notice::{key}: kept the photo already saved"); continue
+    info = js("https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1920&format=json&titles=" + urllib.parse.quote("File:" + fname))
     page = next(iter(info["query"]["pages"].values()))
     ii = page["imageinfo"][0]
     meta = ii.get("extmetadata", {})
@@ -71,7 +74,7 @@ for key, queries in PLACES:
     img.save(OUT + f"photo_{key}.webp", "WEBP", quality=72, method=6)
     credits.append(f"{key}\t{label} ({qid})\t{fname}\t{artist}\t{lic}\t{ii.get('descriptionurl','')}")
     print(f"::notice::{key}: {label} {qid} — {fname} — {lic}")
-    time.sleep(1)
+    time.sleep(6)
 
 with open("rajasadu/app/src/main/assets/photo_credits.txt", "w", encoding="utf-8") as f:
     f.write("\n".join(credits) + "\n")
