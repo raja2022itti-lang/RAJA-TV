@@ -138,7 +138,7 @@ cs=$(adb shell run-as $PKG cat shared_prefs/raja.xml | grep -o 'calS" value="[0-
 [ "$cs" = "0.95" ] && ok "screen size kept after reboot ($cs)" || bad "screen size after reboot: $cs"
 
 log "gallery designs (معرض الواجهات)"
-for SC in masmak jeddah ula baha farasan street seats cafe tram uclgate uclhall; do
+for SC in shubra shafa okaz masmak jeddah ula baha farasan street seats cafe tram uclgate uclhall; do
   adb shell am force-stop $PKG
   start --es scene $SC --ez noprompt true
   dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown" || bad "$SC not shown"
@@ -146,9 +146,9 @@ for SC in masmak jeddah ula baha farasan street seats cafe tram uclgate uclhall;
   adb exec-out screencap -p > "$OUT/scene_$SC.png"
 done
 
-log "four places in a row, then the fifth and sixth (ترام المباراة) — recorded"
+log "four places in a row, then the fifth and sixth (سوق عكاظ) — recorded"
 adb shell am force-stop $PKG
-start --es scene tram --ez noprompt true
+start --es scene okaz --ez noprompt true
 adb shell screenrecord --time-limit 40 --bit-rate 4000000 /sdcard/demo.mp4 &
 REC=$!
 sleep 2
@@ -157,10 +157,10 @@ sleep 1; key DPAD_RIGHT; s5=$(focused); sleep 1; key DPAD_RIGHT; s6=$(focused)
 log "  · 1:$s1 2:$s2 3:$s3 4:$s4 5:$s5 6:$s6"
 [ -n "$s5" ] && [ "$s5" != "$s4" ] && [ "$s6" != "$s5" ] && ok "moving past the fourth slides the row (5th then 6th chosen)" || bad "row did not slide"
 dump; [ "$(has "$(echo $s1 | tr -d '"')")" -eq 0 ] && ok "first app left the screen after two steps" || log "  · first app still shown"
-adb exec-out screencap -p > "$OUT/tram_sixth.png"
+adb exec-out screencap -p > "$OUT/okaz_sixth.png"
 sleep 1; key DPAD_CENTER; sleep 4
 t=$(top); case "$t" in $PKG/*) bad "OK on $s6 stayed in RAJA OS ($t)";; *) ok "OK on $s6 opened $t";; esac
-sleep 3; wait $REC 2>/dev/null; adb pull /sdcard/demo.mp4 "$OUT/demo_tram.mp4" > /dev/null 2>&1 && ok "recording saved" || bad "no recording"
+sleep 3; wait $REC 2>/dev/null; adb pull /sdcard/demo.mp4 "$OUT/demo_okaz.mp4" > /dev/null 2>&1 && ok "recording saved" || bad "no recording"
 
 log "RESULT: $pass passed, $fail failed"
 exit 0

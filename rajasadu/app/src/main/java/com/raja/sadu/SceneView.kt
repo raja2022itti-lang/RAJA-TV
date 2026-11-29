@@ -31,7 +31,7 @@ class SceneView(
     private val slotViews = ArrayList<FrameLayout>()
     private val clockText = Ui.text(a, 40f, Color.WHITE, bold = true)
     private val dateText = Ui.text(a, 24f, Ui.TEXT_SOFT)
-    private val appSlots: Int = s.slots.size - (if (s.allSlot >= 0) 1 else 0)
+    private val appSlots: Int = s.slots.size - (if (s.allSlot >= 0) 1 else 0) - (if (s.settingsSlot >= 0) 1 else 0)
 
     private fun px(v: Int) = (v * k).toInt()
 
@@ -76,6 +76,16 @@ class SceneView(
                 }, LayoutParams(Ui.MATCH, Ui.MATCH))
                 styleSlot(f)
                 f.setOnClickListener { a.openAllApps() }
+            }
+            if (i == s.settingsSlot) {
+                f.tag = "nav:tvsettings"; f.contentDescription = "الإعدادات"
+                f.addView(LinearLayout(a).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                    addView(Ui.icon(a, R.drawable.ic_settings, 56))
+                    addView(Ui.text(a, 34f, Ui.TEXT, bold = true).apply { text = "الإعدادات" })
+                }, LayoutParams(Ui.MATCH, Ui.MATCH))
+                styleSlot(f)
+                f.setOnClickListener { try { a.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (e: Exception) {} }
             }
         }
         bind()
@@ -143,7 +153,7 @@ class SceneView(
     private fun bind() {
         var n = 0
         slotViews.forEachIndexed { i, f ->
-            if (i == s.allSlot) return@forEachIndexed
+            if (i == s.allSlot || i == s.settingsSlot) return@forEachIndexed
             val app = apps.getOrNull(offset + n)
             n++
             if (f.childCount > 0) f.removeAllViews()
@@ -174,7 +184,7 @@ class SceneView(
     /** Slides the window when moving past the first or the last place. */
     private fun page(v: View, idx: Int, code: Int, e: KeyEvent): Boolean {
         if (e.action != KeyEvent.ACTION_DOWN) return false
-        val places = slotViews.indices.filter { it != s.allSlot }
+        val places = slotViews.indices.filter { it != s.allSlot && it != s.settingsSlot }
         val first = places.first(); val last = places.last()
         val fwd = when (s.nav) { "row" -> code == KeyEvent.KEYCODE_DPAD_RIGHT; "col" -> code == KeyEvent.KEYCODE_DPAD_DOWN
             else -> code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN }

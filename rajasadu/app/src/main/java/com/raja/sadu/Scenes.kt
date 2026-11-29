@@ -26,6 +26,7 @@ class Scene(
     val tabs: List<Pair<R4, String>>,
     val match: MatchSpots? = null,
     val allSlot: Int = -1,        // a place that always opens «كل التطبيقات»
+    val settingsSlot: Int = -1,   // a place that always opens the TV's settings
     val cardColor: Int = 0xF0101214.toInt(),
 ) {
     fun image(c: android.content.Context): Int = c.resources.getIdentifier("scene_$key", "drawable", c.packageName)
@@ -37,6 +38,19 @@ object Scenes {
     private fun c(x: Long) = x.toInt()
 
     val list = listOf(
+        Scene("shubra", "الطائف | قصر شبرا وبتلات الورد", 0, c(0xFFF07AB0),
+            listOf(r(1036, 336, 1230, 526), r(858, 232, 1104, 322), r(1186, 232, 1414, 322), r(866, 516, 1094, 612), r(1186, 516, 1414, 612)),
+            "grid", 96, r(1520, 22, 1652, 74), r(40, 820, 1632, 898),
+            listOf(r(1295, 25, 1477, 77) to "home", r(1098, 25, 1252, 77) to "apps", r(918, 25, 1040, 77) to "live", r(728, 25, 848, 77) to "sports")),
+        Scene("shafa", "الطائف | ورد الشفا", 0, c(0xFFFF5FA8),
+            listOf(r(225, 350, 602, 502), r(664, 386, 978, 516), r(1030, 404, 1292, 522), r(308, 550, 716, 706), r(788, 556, 1116, 690), r(1168, 558, 1446, 682)),
+            "grid", 22, r(1075, 10, 1225, 62), r(20, 828, 1652, 908),
+            listOf(r(1414, 12, 1557, 62) to "home", r(1280, 12, 1395, 62) to "apps"),
+            allSlot = 4, settingsSlot = 5),
+        Scene("okaz", "الطائف | سوق عكاظ", 0, c(0xFFF2C14A),
+            listOf(r(150, 376, 482, 546), r(570, 414, 826, 552), r(1018, 420, 1262, 546), r(1338, 404, 1622, 542)),
+            "row", 24, r(1065, 8, 1185, 62), r(20, 812, 1652, 908),
+            listOf(r(1468, 12, 1652, 60) to "home", r(1240, 12, 1425, 60) to "apps")),
         Scene("masmak", "الرياض | قصر المصمك", 0, c(0xFFF2B640),
             listOf(r(1330, 178, 1634, 340), r(1016, 178, 1315, 338), r(1330, 357, 1632, 518), r(1016, 357, 1315, 518), r(1016, 538, 1315, 695), r(1330, 538, 1632, 695)),
             "grid", 22, r(1470, 30, 1590, 85), r(30, 782, 1642, 900),
