@@ -36,6 +36,7 @@ class CustomizeActivity : Activity() {
             Toast.makeText(this, if (Prefs.hideSystem(this)) "تطبيقات النظام مخفية" else "رجعت تطبيقات النظام لأماكنها", Toast.LENGTH_SHORT).show()
         }
         item(col, "tv").text = "إعدادات التلفزيون"
+        item(col, "credits") { showCredits() }.text = "مصادر صور المعالم"
         val scroll = ScrollView(this).apply { addView(col) }
         root.addView(scroll, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         setContentView(root)
@@ -63,6 +64,18 @@ class CustomizeActivity : Activity() {
         Ui.card(t)
         col.addView(t, Ui.lp(Ui.px(1100), Ui.px(104)).apply { topMargin = Ui.px(22) })
         return t
+    }
+
+    /** Authors and licences of the landmark photos (Wikimedia Commons), as their licences require. */
+    private fun showCredits() {
+        val txt = try {
+            assets.open("photo_credits.txt").bufferedReader().readLines().filter { it.isNotBlank() }.joinToString("\n\n") { l ->
+                val f = l.split('\t')
+                f.getOrElse(1) { "" } + "\n" + f.getOrElse(3) { "" } + " — " + f.getOrElse(4) { "" } + "\nWikimedia Commons: " + f.getOrElse(2) { "" }
+            }
+        } catch (e: Exception) { "" }
+        android.app.AlertDialog.Builder(this).setTitle("مصادر صور المعالم").setMessage(txt.ifEmpty { "—" })
+            .setPositiveButton("تم", null).show()
     }
 
     private fun refresh() {

@@ -57,7 +57,7 @@ for key, queries in PLACES:
     qid, label, fname = found
     import os
     if os.path.exists(OUT + f"photo_{key}.webp"):
-        print(f"::notice::{key}: kept the photo already saved"); continue
+        print(f"::notice::{key}: kept the photo already saved"); credits.append(None); continue
     info = js("https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1920&format=json&titles=" + urllib.parse.quote("File:" + fname))
     page = next(iter(info["query"]["pages"].values()))
     ii = page["imageinfo"][0]
@@ -76,6 +76,16 @@ for key, queries in PLACES:
     print(f"::notice::{key}: {label} {qid} — {fname} — {lic}")
     time.sleep(6)
 
-with open("rajasadu/app/src/main/assets/photo_credits.txt", "w", encoding="utf-8") as f:
-    f.write("\n".join(credits) + "\n")
+# Keep the credits of photos kept from earlier runs.
+path = "rajasadu/app/src/main/assets/photo_credits.txt"
+old = {}
+try:
+    for l in open(path, encoding="utf-8"):
+        if "\t" in l: old[l.split("\t")[0]] = l.rstrip("\n")
+except FileNotFoundError: pass
+for l in credits:
+    if l: old[l.split("\t")[0]] = l
+credits = [c for c in credits if c]
+with open(path, "w", encoding="utf-8") as f:
+    f.write("\n".join(old.values()) + "\n")
 print(f"::notice::photos: {len(credits)} saved, {fails} missing")
