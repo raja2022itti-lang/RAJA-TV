@@ -15,7 +15,7 @@ PLACES = [
     ("madinah", ["Al-Masjid an-Nabawi", "Prophet's Mosque"]),
     ("ahsa", ["Ibrahim Palace", "Al-Qarah Mountain", "Al-Ahsa Oasis"]),
     ("ula", ["Qasr al-Farid", "Hegra"]),
-    ("hail", ["A'arif Fort", "Airif Fort", "Qishlah Palace", "Jabal Aja"]),
+    ("hail", ["A'arif Fort", "Airif Fort", "Al Qishlah", "Qishla Palace", "Ha'il", "Hail"]),
     ("najran", ["Al-Ukhdood", "Najran"]),
     ("tabuk", ["Tabuk Castle", "Hisma Desert", "Tabuk"]),
     ("baha", ["Dhee Ain", "Dhi Ain", "Thee Ain", "Al Bahah"]),

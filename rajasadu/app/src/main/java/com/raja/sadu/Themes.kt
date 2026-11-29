@@ -52,6 +52,17 @@ object Themes {
         Theme(18, "ليالي دوري الأبطال", "ليلة الأبطال", R.drawable.bg_ucl, c(0xFFD6DEEA), c(0xE6081436), c(0x66D6DEEA), 16f, 5f, 0.18f),
     )
 
+    /** The landmark photo of a city look (WebP in the app, so it shows without internet). */
+    private val PHOTO = mapOf(
+        1 to "taif", 2 to "diriyah", 3 to "abha", 4 to "riyadh", 5 to "madinah", 6 to "ahsa", 7 to "ula", 8 to "hail",
+        9 to "najran", 10 to "tabuk", 11 to "baha", 12 to "taif", 13 to "abha", 14 to "ula", 15 to "farasan",
+    )
+
+    private fun photo(c: Context, id: Int): Int {
+        val key = PHOTO[id] ?: return 0
+        return c.resources.getIdentifier("photo_$key", "drawable", c.packageName)
+    }
+
     fun of(id: Int): Theme = list.firstOrNull { it.id == id } ?: list[0]
 
     fun label(id: Int): String {
@@ -71,10 +82,15 @@ object Themes {
     /** The look's background, filling the screen (centre crop) under a dark veil for readable text. */
     fun background(c: Context, t: Theme): Drawable {
         if (t.bg == 0) return Ui.sadu(c, t.veil)
-        val b = BitmapFactory.decodeResource(c.resources, t.bg)
+        val ph = photo(c, t.id)
+        val b = BitmapFactory.decodeResource(c.resources, if (ph != 0) ph else t.bg)
+        // With a landmark photo, darken only where the text and icons sit (top band and the lower rows).
+        val photoMode = ph != 0
         return object : Drawable() {
             val p = Paint(Paint.FILTER_BITMAP_FLAG)
-            val veil = Paint().apply { color = Color.argb((t.veil * 255).toInt(), 0, 0, 0) }
+            val veil = Paint().apply { color = Color.argb(((if (photoMode) 0.06f else t.veil) * 255).toInt(), 0, 0, 0) }
+            val top = Paint()
+            val low = Paint()
             val src = Rect()
             val dst = RectF()
             override fun draw(canvas: Canvas) {
@@ -86,6 +102,13 @@ object Themes {
                 dst.set(r)
                 canvas.drawBitmap(b, src, dst, p)
                 canvas.drawRect(r, veil)
+                if (photoMode) {
+                    val h = r.height().toFloat()
+                    top.shader = android.graphics.LinearGradient(0f, 0f, 0f, h * 0.36f, Color.argb(0xC0, 0, 0, 0), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP)
+                    canvas.drawRect(r.left.toFloat(), 0f, r.right.toFloat(), h * 0.36f, top)
+                    low.shader = android.graphics.LinearGradient(0f, h * 0.5f, 0f, h, Color.TRANSPARENT, Color.argb(0xB0, 0, 0, 0), android.graphics.Shader.TileMode.CLAMP)
+                    canvas.drawRect(r.left.toFloat(), h * 0.5f, r.right.toFloat(), h.toFloat(), low)
+                }
             }
             override fun setAlpha(alpha: Int) {}
             override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
