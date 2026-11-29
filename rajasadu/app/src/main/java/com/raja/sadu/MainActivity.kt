@@ -497,6 +497,14 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "افتحها من الإعدادات ← إمكانية الوصول", Toast.LENGTH_LONG).show()
                 }
             }
+            .setNeutralButton("ما قدرت أفعّله") { _, _ ->
+                AlertDialog.Builder(this)
+                    .setTitle("نعيد تثبيت التطبيق بطريقة تفتح القفل")
+                    .setMessage("أندرويد يقفل هذا الإعداد للتطبيقات المثبتة من Downloader. بنحمّل RAJA OS السدو ونثبّته فوق نفسه، وبعدها ارجع لإمكانية الوصول وفعّله. اختياراتك ما تنحذف.")
+                    .setPositiveButton("ابدأ") { _, _ -> SelfUpdate.start(this) }
+                    .setNegativeButton("إلغاء", null)
+                    .show()
+            }
             .setNegativeButton("لاحقًا", null)
             .show()
     }

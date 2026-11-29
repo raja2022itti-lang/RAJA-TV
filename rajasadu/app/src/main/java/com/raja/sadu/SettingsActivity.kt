@@ -90,6 +90,17 @@ class SettingsActivity : Activity() {
         col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipChildren = false; addView(cityRow) })
         showCities()
 
+        // Update / re-install (also unlocks the Home-button setting after a Downloader install).
+        col.addView(Ui.section(this, "التطبيق"))
+        val upd = Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
+            text = "تحديث RAJA OS السدو وفتح قفل زر Home"
+            gravity = Gravity.CENTER
+            setPadding(Ui.px(36), 0, Ui.px(36), 0)
+            setOnClickListener { SelfUpdate.start(this@SettingsActivity) }
+        }
+        Ui.card(upd, 40f)
+        col.addView(upd, Ui.lp(Ui.WRAP, Ui.px(90)).apply { leftMargin = Ui.px(10); topMargin = Ui.px(6) })
+
         showChosen()
         io.execute {
             val list = Schedule.clubs(this)
