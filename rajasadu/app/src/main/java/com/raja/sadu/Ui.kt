@@ -24,12 +24,14 @@ import android.widget.TextView
 
 /** Shared look of RAJA OS (Sadu edition), sized on a 1920×1080 reference screen. */
 object Ui {
-    val GOLD = Color.rgb(0xE6, 0xC0, 0x6E)
+    /** The active look; set before building a screen. */
+    var theme: Theme = Themes.list[0]
+    val GOLD: Int get() = theme.accent
     val GOLD_SOFT = Color.rgb(0xC9, 0xA4, 0x5C)
     val TEXT = Color.rgb(0xF3, 0xEE, 0xE2)
     val TEXT_SOFT = Color.rgb(0xCF, 0xC6, 0xB4)
-    val CARD = Color.argb(0xEB, 0x0E, 0x26, 0x1B)
-    val CARD_LINE = Color.argb(0x40, 0xE6, 0xC0, 0x6E)
+    val CARD: Int get() = theme.card
+    val CARD_LINE: Int get() = theme.line
 
     var s = 1f
         private set
@@ -107,13 +109,15 @@ object Ui {
     }
 
     /** Makes a view a remote-friendly card: dark green, gold frame and a small lift when chosen. */
-    fun card(v: View, radius: Float = 24f) {
+    fun card(v: View, radiusIn: Float = -1f) {
+        val radius = if (radiusIn < 0f) theme.radius else radiusIn
+        val frame = theme.frame
         v.isFocusable = true
         v.isFocusableInTouchMode = true
         v.isClickable = true
         v.background = box(CARD, radius, CARD_LINE, 1.5f)
         v.setOnFocusChangeListener { view, has ->
-            view.background = if (has) box(Color.argb(0xF2, 0x12, 0x30, 0x22), radius, GOLD, 5f)
+            view.background = if (has) box(CARD, radius, GOLD, frame)
             else box(CARD, radius, CARD_LINE, 1.5f)
             view.animate().scaleX(if (has) 1.06f else 1f).scaleY(if (has) 1.06f else 1f).setDuration(160).start()
             view.elevation = if (has) 12f * s else 0f

@@ -18,7 +18,8 @@ class AllAppsActivity : Activity() {
         Ui.init(this)
         val root = FrameLayout(this).apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = Ui.sadu(this@AllAppsActivity, 0.5f)
+            Ui.theme = Themes.of(Prefs.theme(this@AllAppsActivity))
+            background = Themes.background(this@AllAppsActivity, Ui.theme)
         }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = LinearLayout(this).apply {
@@ -33,7 +34,7 @@ class AllAppsActivity : Activity() {
         setContentView(root)
 
         io.execute {
-            val apps = MainActivity.installedApps(this)
+            val apps = MainActivity.installedApps(this).let { l -> if (Prefs.hideSystem(this)) l.filter { !it.system } else l }
             uiHandler.post {
                 var row: LinearLayout? = null
                 apps.forEachIndexed { i, a ->

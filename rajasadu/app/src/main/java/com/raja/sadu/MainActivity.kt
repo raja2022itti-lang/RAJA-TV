@@ -29,7 +29,7 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    class App(val pkg: String, val label: String, val icon: Drawable?, val banner: Drawable?)
+    class App(val pkg: String, val label: String, val icon: Drawable?, val banner: Drawable?, val system: Boolean = false)
 
     private lateinit var root: FrameLayout
     private lateinit var scroll: ScrollView
@@ -39,6 +39,15 @@ class MainActivity : Activity() {
     private lateinit var date: TextView
     private lateinit var appsArea: FrameLayout
     private var apps: List<App> = emptyList()
+    private var allApps: List<App> = emptyList()
+    private var shownTheme = -1
+    private var shownHide = false
+    private var today: List<Match> = emptyList()
+    var uclMatches: List<Match> = emptyList()
+        private set
+    private var editMode = false
+    private var picked: App? = null
+    private lateinit var themeChip: TextView
     private var shownLayout = -1
     private lateinit var inputsTitle: View
     private lateinit var inputsScroll: View
@@ -99,8 +108,12 @@ class MainActivity : Activity() {
     private fun readTestExtras(i: Intent?) {
         if (i == null) return
         val l = i.getIntExtra("layout", -1)
-        if (l in 0..11) Prefs.setLayout(this, l)
+        if (l in -1..18 && i.hasExtra("layout")) Prefs.setLayout(this, l)
         if (i.getBooleanExtra("noprompt", false)) askedHomeKey = true
+        if (i.hasExtra("hide")) Prefs.setHideSystem(this, i.getBooleanExtra("hide", false))
+        val th = i.getIntExtra("theme", -1)
+        if (th in 0..18) Prefs.setTheme(this, th)
+        if (i.getBooleanExtra("edit", false)) { editMode = true; picked = null; if (allApps.isNotEmpty()) showApps() }
     }
 
     // ---------- layout ----------
@@ -124,6 +137,8 @@ class MainActivity : Activity() {
         head.addView(Ui.text(this, 44f, Ui.GOLD).apply {
             text = "RAJA OS"; typeface = Ui.latin(this@MainActivity); setPaddingRelative(Ui.px(18), 0, 0, 0)
         })
+        themeChip = Ui.text(this, 34f, Ui.TEXT, bold = true).apply { setPadding(Ui.px(26), Ui.px(6), Ui.px(26), Ui.px(6)) }
+        head.addView(themeChip, Ui.lp(Ui.WRAP, Ui.WRAP).apply { marginStart = Ui.px(30) })
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val gear = Ui.icon(this, R.drawable.ic_settings, 46).apply {
             tag = "nav:settings"
@@ -229,19 +244,71 @@ class MainActivity : Activity() {
 
     private fun loadApps() {
         io.execute {
-            val apps = installedApps(this)
-            uiHandler.post { showApps(apps) }
+            val all = installedApps(this)
+            uiHandler.post { allApps = all; showApps() }
         }
     }
 
-    private fun showApps(list: List<App>) {
-        apps = list
+    /** The apps in the user's order; system apps left out when «إخفاء تطبيقات النظام» is on. */
+    private fun arranged(includeHidden: Boolean): List<App> {
+        val order = Prefs.order(this)
+        val pos = HashMap<String, Int>()
+        order.forEachIndexed { i, p -> pos[p] = i }
+        val base = allApps.withIndex().sortedWith(compareBy({ pos[it.value.pkg] ?: (10000 + it.index) })).map { it.value }
+        return if (!includeHidden && Prefs.hideSystem(this)) base.filter { !it.system } else base
+    }
+
+    private fun applyTheme() {
+        shownTheme = Prefs.theme(this)
+        Ui.theme = Themes.of(shownTheme)
+        root.background = Themes.background(this, Ui.theme)
+        themeChip.text = Themes.label(shownTheme)
+        themeChip.background = Ui.box(Color.argb(0x88, 0, 0, 0), 40f, Ui.GOLD, 2f)
+    }
+
+    private fun showApps() {
+        applyTheme()
+        shownHide = Prefs.hideSystem(this)
+        apps = arranged(false)
         shownLayout = Prefs.layout(this)
         appsArea.removeAllViews()
-        appsArea.addView(Layouts.build(this, shownLayout, list), FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        val holder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        if (editMode) holder.addView(Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
+            text = picked?.let { "نقل «${it.label}»: اختر المكان الجديد بالأسهم واضغط موافق للتثبيت · رجوع للإلغاء" }
+                ?: "تعديل الأماكن: اختر التطبيق بزر موافق · رجوع لإنهاء التعديل"
+            background = Ui.box(Color.argb(0xCC, 0, 0, 0), 20f, Ui.GOLD, 3f)
+            setPadding(Ui.px(26), Ui.px(14), Ui.px(26), Ui.px(14))
+        }, Ui.lp(Ui.WRAP, Ui.WRAP).apply { topMargin = Ui.px(16) })
+        holder.addView(Layouts.build(this, shownLayout, apps, today), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        appsArea.addView(holder, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         restoreFocus()
         // Once more after the first layout pass, so the chosen card is surely focused and scrolled into view.
         appsArea.postDelayed({ if (appsArea.findFocus() == null) restoreFocus() }, 400)
+    }
+
+    /** OK on an app: opens it, or in «تعديل الأماكن» picks it up and drops it on another app's place (they swap). */
+    fun press(app: App) {
+        if (!editMode) { openApp(this, app.pkg, app.label); return }
+        val p = picked
+        when {
+            p == null -> { picked = app; lastTag = "app:" + app.pkg; showApps() }
+            p.pkg == app.pkg -> { picked = null; showApps() }
+            else -> {
+                val full = arranged(true).map { it.pkg }.toMutableList()
+                val i = full.indexOf(p.pkg); val j = full.indexOf(app.pkg)
+                if (i >= 0 && j >= 0) { full[i] = app.pkg; full[j] = p.pkg; Prefs.setOrder(this, full) }
+                picked = null
+                lastTag = "app:" + p.pkg
+                showApps()
+                Toast.makeText(this, "تم تثبيت «${p.label}» في مكانه الجديد", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun openRajaTv() {
+        if (packageManager.getLaunchIntentForPackage("com.raja.tv") == null && packageManager.getLeanbackLaunchIntentForPackage("com.raja.tv") == null) {
+            Toast.makeText(this, "ثبّت RAJA TV لمشاهدة المباريات", Toast.LENGTH_SHORT).show()
+        } else openApp(this, "com.raja.tv", "RAJA TV")
     }
 
     fun openAllApps() = startActivity(Intent(this, AllAppsActivity::class.java))
@@ -249,7 +316,7 @@ class MainActivity : Activity() {
     fun toggleFavourite(app: App) {
         val added = Prefs.toggleFavourite(this, app.pkg)
         Toast.makeText(this, if (added) "أُضيف ${app.label} للمفضلة" else "أُزيل ${app.label} من المفضلة", Toast.LENGTH_SHORT).show()
-        if (shownLayout == 6) showApps(apps)
+        if (shownLayout == 6) showApps()
     }
 
     // ---------- TV inputs ----------
@@ -307,10 +374,17 @@ class MainActivity : Activity() {
 
     private fun loadFixtures() {
         val clubs = Prefs.clubs(this)
-        if (clubs.isEmpty()) { showFixtures(emptyList(), false); return }
+        if (clubs.isEmpty()) showFixtures(emptyList(), false)
         io.execute {
-            val f = Schedule.fixtures(this, clubs)
-            uiHandler.post { showFixtures(f, true) }
+            val f = if (clubs.isEmpty()) emptyList() else Schedule.fixtures(this, clubs)
+            val t = Schedule.today(this)
+            val u = Schedule.today(this, "uefa.champions", 7).ifEmpty { t }
+            uiHandler.post {
+                if (clubs.isNotEmpty()) showFixtures(f, true)
+                val changed = t.map { it.id + it.score } != today.map { it.id + it.score } || u.map { it.id } != uclMatches.map { it.id }
+                today = t; uclMatches = u
+                if (changed && allApps.isNotEmpty() && !editMode) showApps()
+            }
         }
     }
 
@@ -422,7 +496,13 @@ class MainActivity : Activity() {
             if (event.action == KeyEvent.ACTION_UP) saver.visibility = View.GONE
             return true
         }
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) return true // a home screen never closes
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (editMode && event.action == KeyEvent.ACTION_UP) {
+                if (picked != null) picked = null else editMode = false
+                showApps()
+            }
+            return true // a home screen never closes
+        }
         return super.dispatchKeyEvent(event)
     }
 
@@ -447,7 +527,8 @@ class MainActivity : Activity() {
         uiHandler.removeCallbacks(fixturesRun)
         tickRun.run()
         fixturesRun.run()
-        if (Prefs.layout(this) != shownLayout && shownLayout != -1) showApps(apps)
+        if (shownLayout != -1 && (Prefs.layout(this) != shownLayout || Prefs.theme(this) != shownTheme || Prefs.hideSystem(this) != shownHide)) showApps()
+        else if (shownTheme != -1) Ui.theme = Themes.of(shownTheme)
         restoreFocus()
         resetIdle()
         askHomeKey()
@@ -516,6 +597,7 @@ class MainActivity : Activity() {
                     try { ri.loadLabel(pm).toString() } catch (e: Exception) { p },
                     try { ri.loadIcon(pm) } catch (e: Exception) { null },
                     try { ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(p) } catch (e: Exception) { null },
+                    (ri.activityInfo.applicationInfo.flags and (android.content.pm.ApplicationInfo.FLAG_SYSTEM or android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0,
                 )
             }
             fun rank(a: App): Int {

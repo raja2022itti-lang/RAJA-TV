@@ -44,6 +44,12 @@ fun httpGet(url: String, timeout: Int = 15000): ByteArray? = try {
 /** A favourite club: ESPN team id, the name to show, and its logo link. */
 data class Club(val id: String, val name: String, val logo: String, val en: String)
 
+/** A match of today's schedule, ready to show. */
+class Match(
+    val id: String, val home: String, val away: String, val homeLogo: String, val awayLogo: String,
+    val comp: String, val code: String, val ko: Long, val live: Boolean, val done: Boolean, val score: String, val tbd: Boolean,
+)
+
 /** The next match of a club, ready to show. */
 class Fixture(val club: Club, val opponent: String, val competition: String, val ko: Long, val tbd: Boolean, val live: Boolean)
 
@@ -64,8 +70,22 @@ object Prefs {
         p(c).edit().putString("clubs", a.toString()).apply()
     }
 
-    fun layout(c: Context): Int = p(c).getInt("layout", 0).coerceIn(0, 11)
-    fun setLayout(c: Context, no: Int) { p(c).edit().putInt("layout", no).commit() }
+    /** شكل الواجهة (0 = السدو, 1–18). */
+    fun theme(c: Context): Int = p(c).getInt("theme", 0).coerceIn(0, 18)
+    fun setTheme(c: Context, id: Int) { p(c).edit().putInt("theme", id).commit() }
+    /** توزيع التطبيقات chosen by the user; -1 = the look's own layout. */
+    fun layoutChoice(c: Context): Int = p(c).getInt("layout2", -1).coerceIn(-1, 18)
+    fun setLayoutChoice(c: Context, no: Int) { p(c).edit().putInt("layout2", no).commit() }
+    /** The layout actually shown. */
+    fun layout(c: Context): Int = layoutChoice(c).let { if (it >= 0) it else theme(c) }
+    fun setLayout(c: Context, no: Int) = setLayoutChoice(c, no)
+
+    /** The user's own order of apps (package names). */
+    fun order(c: Context): List<String> = p(c).getString("order", "").orEmpty().split(',').filter { it.isNotBlank() }
+    fun setOrder(c: Context, list: List<String>) { p(c).edit().putString("order", list.joinToString(",")).commit() }
+
+    fun hideSystem(c: Context): Boolean = p(c).getBoolean("hideSystem", false)
+    fun setHideSystem(c: Context, on: Boolean) { p(c).edit().putBoolean("hideSystem", on).commit() }
 
     fun favourites(c: Context): List<String> =
         p(c).getString("favs", "").orEmpty().split(',').filter { it.isNotBlank() }
@@ -193,6 +213,45 @@ object Schedule {
             out.add(Fixture(club, teamName(opp), comp, m.optLong("ko"), tbd, m.optString("st") == "in"))
         }
         return out
+    }
+
+    private val TOP = listOf(
+        "uefa.champions", "ksa.1", "eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "afc.champions", "ksa.kings_cup",
+        "uefa.europa", "fifa.cwc", "fifa.worldq.afc", "eng.fa", "esp.copa_del_rey", "uefa.europa.conf", "ksa.2",
+    )
+
+    private fun rank(code: String): Int = TOP.indexOf(code).let { if (it < 0) 100 else it }
+
+    /**
+     * Matches of today (Saudi time), the most important competitions first. With [days] > 0, the next days
+     * are included too (used for the Champions League nights).
+     */
+    fun today(c: Context, onlyCode: String? = null, days: Int = 0): List<Match> {
+        val d = load(c) ?: return emptyList()
+        val ms = d.optJSONArray("m") ?: return emptyList()
+        val leagues = d.optJSONObject("leagues")
+        val tz = TimeZone.getTimeZone("Asia/Riyadh")
+        val start = Calendar.getInstance(tz).apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val end = start + (days + 1) * 86400_000L
+        val out = ArrayList<Match>()
+        for (k in 0 until ms.length()) {
+            val m = ms.getJSONObject(k)
+            if (blocked(m)) continue
+            val ko = m.optLong("ko")
+            if (ko < start || ko >= end) continue
+            val code = m.optString("l")
+            if (onlyCode != null && code != onlyCode) continue
+            val h = m.optJSONObject("h") ?: continue
+            val a = m.optJSONObject("a") ?: continue
+            val st = m.optString("st")
+            val comp = compAr?.optString(code).orEmpty().ifEmpty { leagues?.optJSONObject(code)?.optString("n").orEmpty().ifEmpty { code } }
+            val score = if (st == "pre") "" else Ui.ar(m.optString("hs")) + " - " + Ui.ar(m.optString("as"))
+            out.add(Match(m.optString("id"), teamName(h), teamName(a), h.optString("lg"), a.optString("lg"), comp, code, ko,
+                st == "in", st == "post", score, m.optString("d").contains("TBD", ignoreCase = true)))
+        }
+        return out.sortedWith(compareBy<Match>({ rank(it.code) }, { it.ko }))
     }
 
     /** Arabic search key: no "ال", hamza forms and taa marbuta folded, lower case for Latin names. */

@@ -24,11 +24,11 @@ log "screen: $(adb shell wm size | tr -d '\r' | tail -1), $(adb shell wm density
 adb shell pm list packages -3 | sed 's/package://' > "$OUT/third-party-apps.txt"
 log "launcher apps on the emulator: $(adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null | grep -c 'packageName=')"
 
-for L in 0 1 2 3 4 5 6 7 8 9 10 11; do
+for L in $(seq 0 18); do
   N=$(printf %02d $L)
   log "layout $N"
   adb shell am force-stop $PKG
-  start --ei layout $L --ez noprompt true
+  start --ei theme $L --ei layout -1 --ez noprompt true
   f0=$(focused)
   [ "$(has "layout:$N")" -ge 1 ] && ok "layout:$N is on screen" || bad "layout:$N not found"
   [ -n "$f0" ] && ok "focus on start: $f0" || bad "nothing focused on start"
@@ -64,32 +64,63 @@ dump; n=$(has "$(echo "$fa" | tr -d '"')")
 [ "$n" -ge 2 ] && ok "long OK added $fa to favourites (shown $n times)" || bad "long OK did not add $fa (shown $n times)"
 adb exec-out screencap -p > "$OUT/favourites_added.png"
 
-log "layout picker with the remote"
+log "look picker with the remote (الإعدادات ← تخصيص الواجهة ← شكل الواجهة)"
 adb shell am force-stop $PKG
-start --ei layout 0 --ez noprompt true
+start --ei theme 0 --ei layout -1 --ez noprompt true
 for i in 1 2 3 4 5 6; do f=$(focused); [ "$f" = '"الإعدادات"' ] && break; key DPAD_UP; done
 [ "$(focused)" = '"الإعدادات"' ] && ok "reached the settings button" || bad "could not reach settings ($(focused))"
 key DPAD_CENTER; sleep 2
-for i in 1 2 3 4 5 6 7 8; do f=$(focused); [ "$f" = '"توزيع التطبيقات"' ] && break; key DPAD_DOWN; done
-[ "$(focused)" = '"توزيع التطبيقات"' ] && ok "reached المظهر ← توزيع التطبيقات" || bad "could not reach the layout setting ($(focused))"
+for i in 1 2 3 4 5 6 7 8; do f=$(focused); [ "$f" = '"تخصيص الواجهة"' ] && break; key DPAD_DOWN; done
+[ "$(focused)" = '"تخصيص الواجهة"' ] && ok "reached تخصيص الواجهة" || bad "could not reach تخصيص الواجهة ($(focused))"
 key DPAD_CENTER; sleep 2
-f=$(focused); [ "$f" = '"layout-option:00"' ] && ok "picker opens on the current layout ($f)" || bad "picker focus: $f"
-dump; c=$(grep -o 'content-desc="layout-option:[0-9]*"' /tmp/u.xml | wc -l); log "  · options visible on screen: $c"
-adb exec-out screencap -p > "$OUT/picker.png"
+f=$(focused); [ "$f" = '"customize:theme"' ] && ok "customize opens on شكل الواجهة" || bad "customize focus: $f"
+adb exec-out screencap -p > "$OUT/customize.png"
+key DPAD_CENTER; sleep 2
+f=$(focused); [ "$f" = '"theme-option:0"' ] && ok "look picker opens on the current look ($f)" || bad "look picker focus: $f"
 for i in 1 2 3 4 5 6 7; do key DPAD_DOWN; done
-f=$(focused); [ "$f" = '"layout-option:07"' ] && ok "moved to $f" || bad "expected option 07, got $f"
+f=$(focused); [ "$f" = '"theme-option:7"' ] && ok "moved to $f (preview shown)" || bad "expected theme-option:7, got $f"
+adb exec-out screencap -p > "$OUT/picker_preview_07.png"
 key DPAD_CENTER; sleep 1
-adb exec-out screencap -p > "$OUT/picker_chosen_07.png"
-key BACK; key BACK; sleep 2
-dump; [ "$(has layout:07)" -ge 1 ] && ok "home switched to layout 07 right after choosing" || bad "home did not switch to 07"
-adb exec-out screencap -p > "$OUT/home_after_pick_07.png"
-adb shell am force-stop $PKG
-start --ez noprompt true
-dump; [ "$(has layout:07)" -ge 1 ] && ok "layout 07 kept after the app was closed and opened again" || bad "layout not kept after restart"
+key BACK; key BACK; key BACK; sleep 2
+dump; [ "$(has layout:07)" -ge 1 ] && ok "home shows look 07 with its own layout" || bad "home did not switch to 07"
+adb shell am force-stop $PKG; start --ez noprompt true
+dump; [ "$(has layout:07)" -ge 1 ] && ok "look 07 kept after restart" || bad "look not kept after restart"
+
+log "look and layout chosen separately (الطائف + توزيع الرياض)"
+adb shell am force-stop $PKG; start --ei theme 1 --ei layout 4 --ez noprompt true
+dump; [ "$(has layout:04)" -ge 1 ] && ok "look 01 shows layout 04" || bad "layout 04 not shown with look 01"
+adb exec-out screencap -p > "$OUT/taif_look_riyadh_layout.png"
+adb shell am force-stop $PKG; start --ei theme 3 --ez noprompt true
+dump; [ "$(has layout:04)" -ge 1 ] && ok "changing only the look kept layout 04" || bad "layout lost when the look changed"
+
+log "moving apps with the remote (تعديل الأماكن)"
+adb shell am force-stop $PKG; start --ei theme 0 --ei layout 1 --ez noprompt true --ez edit true
+a1=$(focused); key DPAD_CENTER; sleep 1; key DPAD_LEFT; b1=$(focused); key DPAD_CENTER; sleep 2
+adb shell am force-stop $PKG; start --ez noprompt true
+dump; order=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | sed 's/content-desc=//' | grep -v ':' | tr '\n' ' ')
+log "  · picked $a1, dropped on $b1; order now: $(echo $order | cut -c1-200)"
+first=$(focused)
+[ "$first" = "$b1" ] && ok "the two apps swapped places and the order was kept after restart" || bad "swap not kept (first is $first, expected $b1)"
+adb exec-out screencap -p > "$OUT/after_move.png"
+
+log "hide system apps"
+c0=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | grep -vc ':')
+adb shell am force-stop $PKG; start --ez noprompt true --ez hide true
+dump; c1=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | grep -vc ':')
+[ "$c1" -lt "$c0" ] && ok "fewer cards with system apps hidden ($c0 -> $c1)" || bad "hiding changed nothing ($c0 -> $c1)"
+[ "$(has 'الإعدادات')" -ge 1 ] && ok "settings button still there" || bad "settings button gone"
+adb exec-out screencap -p > "$OUT/hidden_system.png"
+adb shell am force-stop $PKG; start --ez noprompt true --ez hide false
+dump; c2=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | grep -vc ':')
+[ "$c2" -eq "$c0" ] && ok "apps came back when the switch was turned off ($c2)" || bad "apps did not come back ($c2 vs $c0)"
+f=$(focused); [ "$f" = "$b1" ] && ok "moved order still in place after showing system apps again" || log "  · first card now $f"
+
+log "after rebooting the emulator"
 adb reboot; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done; sleep 10
 adb shell wm density 320
 start --ez noprompt true
-dump; [ "$(has layout:07)" -ge 1 ] && ok "layout 07 kept after rebooting the emulator" || bad "layout not kept after reboot"
+dump; [ "$(has layout:01)" -ge 1 ] && ok "layout kept after reboot" || bad "layout lost after reboot"
+f=$(focused); [ "$f" = "$b1" ] && ok "app order kept after reboot" || bad "order after reboot: $f"
 adb exec-out screencap -p > "$OUT/after_reboot.png"
 
 log "RESULT: $pass passed, $fail failed"

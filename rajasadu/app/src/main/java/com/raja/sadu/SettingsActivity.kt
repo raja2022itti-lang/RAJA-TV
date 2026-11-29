@@ -38,7 +38,8 @@ class SettingsActivity : Activity() {
 
         val root = FrameLayout(this).apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = Ui.sadu(this@SettingsActivity, 0.62f)
+            Ui.theme = Themes.of(Prefs.theme(this@SettingsActivity))
+            background = Themes.background(this@SettingsActivity, Ui.theme)
         }
         val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = false }
         val col = LinearLayout(this).apply {
@@ -52,12 +53,12 @@ class SettingsActivity : Activity() {
         col.addView(Ui.text(this, 64f, Ui.TEXT, bold = true).apply { text = "الإعدادات" })
 
         // Appearance → app layout.
-        col.addView(Ui.section(this, "المظهر"))
+        col.addView(Ui.section(this, "الواجهة"))
         layoutCard = Ui.text(this, 34f, Ui.TEXT, bold = true).apply {
-            contentDescription = "توزيع التطبيقات"
+            contentDescription = "تخصيص الواجهة"
             gravity = Gravity.CENTER_VERTICAL
             setPadding(Ui.px(36), 0, Ui.px(36), 0)
-            setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, LayoutPickerActivity::class.java)) }
+            setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, CustomizeActivity::class.java)) }
         }
         Ui.card(layoutCard, 24f)
         col.addView(layoutCard, Ui.lp(Ui.px(820), Ui.px(96)).apply { leftMargin = Ui.px(10); rightMargin = Ui.px(10) })
@@ -133,7 +134,7 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        layoutCard.text = "توزيع التطبيقات:  " + Layouts.label(Prefs.layout(this))
+        layoutCard.text = "تخصيص الواجهة:  " + Themes.label(Prefs.theme(this))
     }
 
     private fun showChosen() {

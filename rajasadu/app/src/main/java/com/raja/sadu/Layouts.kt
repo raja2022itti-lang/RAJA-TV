@@ -23,43 +23,52 @@ object Layouts {
     class Option(val no: Int, val name: String, val desc: String)
 
     val options = listOf(
-        Option(0, "الحالي", "صف تطبيقاتي كما كان، مع زر كل التطبيقات"),
-        Option(1, "صف التطبيقات", "صف أفقي واحد ببطاقات كبيرة وسط الشاشة"),
-        Option(2, "الشبكة", "بطاقات موزعة على صفين للتنقل بالأسهم"),
-        Option(3, "المعاينة", "قائمة يمين الشاشة ومعاينة التطبيق المحدد على اليسار"),
-        Option(4, "التطبيق المميز", "بطاقة كبيرة لـ RAJA TV وأربع بطاقات بجانبها"),
-        Option(5, "الشريط السفلي", "شريط تطبيقات أسفل الشاشة يترك مساحة للخلفية"),
-        Option(6, "المفضلة", "صف للمفضلة وتحته صف لجميع التطبيقات"),
-        Option(7, "المنصة", "التطبيق المحدد في الوسط والبطاقات الجانبية أصغر ومائلة"),
-        Option(8, "الفسيفساء", "بطاقات بأحجام مختلفة مع بطاقة طولية بارزة"),
-        Option(9, "القائمة الجانبية", "قائمة رأسية بالأسماء والأيقونات على اليمين"),
-        Option(10, "الأقسام", "أعمدة تجمع التطبيقات حسب الفئة"),
-        Option(11, "الدوائر", "صف أفقي بأيقونات دائرية واسم تحت كل أيقونة"),
+        Option(0, "السدو", "صف تطبيقاتي كما كان، مع زر كل التطبيقات"),
+        Option(1, "الطائف", "صف تطبيقات أفقي ومباريات اليوم تحته"),
+        Option(2, "الدرعية", "شبكة ٣×٢ على اليسار وبطاقات المباريات تحتها"),
+        Option(3, "أبها", "صفّان من البطاقات المائلة ومباريات اليوم"),
+        Option(4, "الرياض", "تطبيقاتك المفضلة في صف وشريط مباريات اليوم"),
+        Option(5, "المدينة المنورة", "شبكة ٤×٢ وتحتها أبرز المباريات"),
+        Option(6, "الأحساء", "صف التطبيقات الموصى بها وصف الرياضة"),
+        Option(7, "العلا", "صف تطبيقات كبير وبطاقة مباريات اليوم"),
+        Option(8, "حائل", "شبكة ٤×٢ ببطاقات عريضة"),
+        Option(9, "نجران", "عمود تطبيقات رأسي ومباريات قادمة"),
+        Option(10, "تبوك", "ترحيب وصف تطبيقات بأسهم ومباريات اليوم"),
+        Option(11, "الباحة", "قوس تطبيقات منحني والمختار في الوسط"),
+        Option(12, "الطائف | بتلات الورد", "التطبيق المختار في قلب وردة وحوله البتلات"),
+        Option(13, "أبها | المدرّجات", "ثلاث مدرّجات من التطبيقات كل وحدة أعمق من اللي قبلها"),
+        Option(14, "العلا | ممر الصخور", "ممر بالمنظور: المختار كبير في الوسط والباقي يبتعد"),
+        Option(15, "جزر فرسان", "جزر تجمع التطبيقات حسب نوعها"),
+        Option(16, "السبت الممتاز", "قمة اليوم كبيرة وجدول المباريات بجانبها وتحتها التطبيقات"),
+        Option(17, "الأحد الممتاز", "مباراة القمة في الوسط وشريط زمني للمباريات وعمود تطبيقات"),
+        Option(18, "ليالي دوري الأبطال", "المواجهة في الوسط وشريط مباريات الليلة"),
     )
 
-    fun thumb(no: Int): Int = when (no) {
-        1 -> R.drawable.layout_01; 2 -> R.drawable.layout_02; 3 -> R.drawable.layout_03; 4 -> R.drawable.layout_04
-        5 -> R.drawable.layout_05; 6 -> R.drawable.layout_06; 7 -> R.drawable.layout_07; 8 -> R.drawable.layout_08
-        9 -> R.drawable.layout_09; 10 -> R.drawable.layout_10; 11 -> R.drawable.layout_11
-        else -> R.drawable.layout_00
-    }
+    fun thumb(no: Int): Int = Themes.thumb(no)
 
-    fun label(no: Int): String = Ui.ar(no.toString().padStart(2, '0')) + " · " + options[no].name
+    fun label(no: Int): String = Ui.ar(no.toString().padStart(2, '0')) + " · " + (options.firstOrNull { it.no == no }?.name ?: "")
 
     /** Builds the apps area for a layout. The returned view carries contentDescription "layout:NN". */
-    fun build(a: MainActivity, no: Int, apps: List<App>): View {
+    fun build(a: MainActivity, no: Int, apps: List<App>, today: List<Match>): View {
         val v: View = when (no) {
-            1 -> row(a, apps, 10, 300, 280, title = null)
-            2 -> grid(a, apps)
-            3 -> preview(a, apps)
-            4 -> featured(a, apps)
-            5 -> bottomBar(a, apps)
-            6 -> favourites(a, apps)
-            7 -> stage(a, apps)
-            8 -> mosaic(a, apps)
-            9 -> sideList(a, apps)
-            10 -> sections(a, apps)
-            11 -> circles(a, apps)
+            1 -> City.strip(a, row(a, apps, 10, 300, 170, title = null), today)
+            2 -> City.strip(a, City.grid(a, apps, 3, 2, 330, 150), today)
+            3 -> City.strip(a, City.grid(a, apps, 4, 2, 360, 120, skew = true), today)
+            4 -> City.strip(a, row(a, apps, 8, 280, 150, title = "تطبيقاتك المفضلة"), today)
+            5 -> City.strip(a, City.grid(a, apps, 4, 2, 380, 120), today)
+            6 -> City.strip(a, City.twoRows(a, apps), today)
+            7 -> City.strip(a, row(a, apps, 8, 340, 170, title = null), today)
+            8 -> City.grid(a, apps, 4, 2, 420, 170)
+            9 -> City.strip(a, sideList(a, apps), today)
+            10 -> City.strip(a, City.welcomeRow(a, apps), today)
+            11 -> City.strip(a, StageRow(a, apps.ifEmpty { return empty(a, "ما فيه تطبيقات مثبتة") }, arc = true), today)
+            12 -> City.strip(a, City.petals(a, apps), today)
+            13 -> City.strip(a, City.terraces(a, apps), today)
+            14 -> City.strip(a, StageRow(a, apps.ifEmpty { return empty(a, "ما فيه تطبيقات مثبتة") }, corridor = true), today)
+            15 -> City.strip(a, City.islands(a, apps), today)
+            16 -> Sports.saturday(a, apps, today)
+            17 -> Sports.sunday(a, apps, today)
+            18 -> Sports.ucl(a, apps, a.uclMatches)
             else -> row(a, apps, 8, 380, 170, title = "تطبيقاتي")
         }
         // A plain holder carries the layout's name, so a layout can use its own descriptions freely.
@@ -73,20 +82,20 @@ object Layouts {
 
     // ---------- building blocks ----------
 
-    private fun vbox(c: Context) = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
-    private fun hbox(c: Context) = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
+    fun vbox(c: Context) = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+    fun hbox(c: Context) = LinearLayout(c).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
 
-    private fun hscroll(c: Context, child: View): View = HRow(c, child).apply {
+    fun hscroll(c: Context, child: View): View = HRow(c, child).apply {
         setPadding(Ui.px(14), Ui.px(14), Ui.px(14), Ui.px(14))
     }
 
-    private fun lp(w: Int, h: Int, start: Int = 0, top: Int = 0) =
+    fun lp(w: Int, h: Int, start: Int = 0, top: Int = 0) =
         LinearLayout.LayoutParams(w, h).apply { marginStart = start; topMargin = top }
 
     fun featuredApp(apps: List<App>): App? = apps.firstOrNull { it.pkg == "com.raja.tv" } ?: apps.firstOrNull()
 
     /** A remote-friendly app card: banner when the app has one, else its icon and name. */
-    fun tile(a: MainActivity, app: App, big: Boolean = false, withName: Boolean = false): View {
+    fun tile(a: MainActivity, app: App, big: Boolean = false, withName: Boolean = false, small: Boolean = false): View {
         val box = FrameLayout(a).apply {
             tag = "app:" + app.pkg
             contentDescription = app.label
@@ -97,10 +106,10 @@ object Layouts {
             inner.addView(ImageView(a).apply { setImageDrawable(app.banner); scaleType = ImageView.ScaleType.FIT_CENTER },
                 LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         } else {
-            val s = if (big) 150 else 72
+            val s = if (big) 150 else if (small) 56 else 72
             inner.addView(ImageView(a).apply { setImageDrawable(app.icon) }, LinearLayout.LayoutParams(Ui.px(s), Ui.px(s)))
         }
-        if (app.banner == null || withName) {
+        if ((app.banner == null && !small) || withName) {
             inner.addView(Ui.text(a, if (big) 44f else 30f, Ui.TEXT, bold = true).apply {
                 text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
                 setPadding(0, Ui.px(10), 0, 0)
@@ -110,7 +119,7 @@ object Layouts {
             inner.addView(Ui.text(a, 30f, Ui.TEXT_SOFT).apply { text = "قنوات مباشرة ومحتوى مختار"; gravity = Gravity.CENTER })
         }
         box.addView(inner, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
-        box.setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
+        box.setOnClickListener { a.press(app) }
         favKey(a, box, app)
         return box
     }
@@ -146,13 +155,13 @@ object Layouts {
         return box
     }
 
-    private fun empty(a: MainActivity, text: String): View = Ui.text(a, 32f, Ui.TEXT_SOFT).apply {
+    fun empty(a: MainActivity, text: String): View = Ui.text(a, 32f, Ui.TEXT_SOFT).apply {
         this.text = text; setPadding(Ui.px(10), Ui.px(30), Ui.px(10), Ui.px(30))
     }
 
     // ---------- 00 / 01: one row ----------
 
-    private fun row(a: MainActivity, apps: List<App>, max: Int, w: Int, h: Int, title: String?): View {
+    fun row(a: MainActivity, apps: List<App>, max: Int, w: Int, h: Int, title: String?): View {
         val col = vbox(a)
         if (title != null) col.addView(Ui.section(a, title))
         val r = hbox(a)
@@ -217,7 +226,7 @@ object Layouts {
             })
             val base = item.onFocusChangeListener
             item.setOnFocusChangeListener { v, has -> base?.onFocusChange(v, has); if (has) show(app) }
-            item.setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
+            item.setOnClickListener { a.press(app) }
             favKey(a, item, app)
             list.addView(item, lp(Ui.px(440), Ui.px(76), 0, if (i == 0) 0 else Ui.px(12)))
         }
@@ -296,7 +305,7 @@ object Layouts {
     }
 
     /** The chosen app in the middle; neighbours smaller and turned. Left/right move, OK opens. */
-    class StageRow(private val a: MainActivity, private val apps: List<App>) : FrameLayout(a) {
+    class StageRow(private val a: MainActivity, private val apps: List<App>, private val arc: Boolean = false, private val corridor: Boolean = false) : FrameLayout(a) {
         private var idx = apps.indexOfFirst { it.pkg == "com.raja.tv" }.coerceAtLeast(0)
         private val cards = ArrayList<View>()
         private val name = Ui.text(a, 44f, Ui.TEXT, bold = true)
@@ -322,17 +331,18 @@ object Layouts {
 
         private fun place(animate: Boolean) {
             val step0 = cw / 2f + Ui.px(30) + cw * 0.72f / 2f
-            val step = cw * 0.72f + Ui.px(24)
+            val step = cw * (if (corridor) 0.5f else 0.72f) + Ui.px(if (corridor) 8 else 24)
             for ((i, c) in cards.withIndex()) {
                 val d = i - idx
                 val ad = abs(d)
                 val tx = if (d == 0) 0f else -(if (d > 0) 1f else -1f) * (step0 + (ad - 1) * step)
-                val sc = if (d == 0) 1f else 0.72f
-                val rot = if (d == 0) 0f else (if (d > 0) 16f else -16f)
-                c.visibility = if (ad > 3) View.INVISIBLE else View.VISIBLE
+                val sc = if (d == 0) 1f else if (corridor) maxOf(0.42f, 0.78f - ad * 0.1f) else 0.72f
+                val rot = if (d == 0) 0f else (if (d > 0) 1f else -1f) * (if (corridor) 34f else if (arc) 10f else 16f)
+                c.translationY = if (arc) ad * ad * Ui.px(14).toFloat() else 0f
+                c.visibility = if (ad > (if (corridor) 4 else 3)) View.INVISIBLE else View.VISIBLE
                 c.cameraDistance = 8000f * Ui.s
-                c.background = if (d == 0 && isFocused) Ui.box(Color.argb(0xF2, 0x12, 0x30, 0x22), 24f, Ui.GOLD, 6f)
-                else Ui.box(Ui.CARD, 24f, Ui.CARD_LINE, 1.5f)
+                c.background = if (d == 0 && isFocused) Ui.box(Ui.CARD, Ui.theme.radius, Ui.GOLD, 6f)
+                else Ui.box(Ui.CARD, Ui.theme.radius, Ui.CARD_LINE, 1.5f)
                 c.elevation = if (d == 0) 10f else 0f
                 if (animate) c.animate().translationX(tx).scaleX(sc).scaleY(sc).rotationY(rot).alpha(if (ad > 2) 0.5f else 1f).setDuration(240).start()
                 else { c.translationX = tx; c.scaleX = sc; c.scaleY = sc; c.rotationY = rot; c.alpha = if (ad > 2) 0.5f else 1f }
@@ -351,7 +361,7 @@ object Layouts {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { if (idx < apps.size - 1) { idx++; place(true) }; return true }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> { if (idx > 0) { idx--; place(true) }; return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                    if (event.repeatCount == 0) MainActivity.openApp(a, apps[idx].pkg, apps[idx].label)
+                    if (event.repeatCount == 0) a.press(apps[idx])
                     return true
                 }
             }
@@ -384,7 +394,7 @@ object Layouts {
 
     // ---------- 09: side list ----------
 
-    private fun sideList(a: MainActivity, apps: List<App>): View {
+    fun sideList(a: MainActivity, apps: List<App>): View {
         val wrap = hbox(a).apply { setPadding(Ui.px(14), Ui.px(24), Ui.px(14), Ui.px(14)) }
         val list = vbox(a).apply { setPadding(Ui.px(12), Ui.px(12), Ui.px(12), Ui.px(12)) }
         for ((i, app) in apps.withIndex()) {
@@ -393,7 +403,7 @@ object Layouts {
                 tag = "app:" + app.pkg
                 contentDescription = app.label
                 setPadding(Ui.px(20), 0, Ui.px(20), 0)
-                setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
+                setOnClickListener { a.press(app) }
                 favKey(a, this, app)
             }
             Ui.card(item, 16f)
@@ -410,7 +420,7 @@ object Layouts {
         return wrap
     }
 
-    private fun welcome(a: MainActivity): View = vbox(a).apply {
+    fun welcome(a: MainActivity): View = vbox(a).apply {
         gravity = Gravity.CENTER
         addView(Ui.text(a, 48f, Ui.TEXT, bold = true).apply { text = "مرحبًا بك في"; gravity = Gravity.CENTER })
         addView(Ui.text(a, 84f, Ui.TEXT).apply { text = "RAJA OS"; typeface = Ui.latin(a); gravity = Gravity.CENTER })
@@ -425,6 +435,8 @@ object Layouts {
 
     fun category(c: Context, pkg: String): Int {
         val p = pkg.lowercase()
+        if (Regex("kids|cartoon|spacetoon|jeem|baraem|toon").containsMatchIn(p)) return 5
+        if (Regex("bein|ssc|sport|dazn|kooora|yallakora|alkass").containsMatchIn(p)) return 4
         if (Regex("spotify|music|anghami|deezer|soundcloud|audio|podcast|radio|tidal").containsMatchIn(p)) return 1
         if (Regex("netflix|shahid|disney|amazon|prime|osn|starz|hbo|\\.max|atve|crunchyroll|plex|vod|tod|watchit|weyyak|viu").containsMatchIn(p)) return 2
         if (Regex("raja\\.tv|youtube|iptv|live|stc|jawwy|twitch|ssc|bein|\\.tv$|\\.tv\\.|tv\\.").containsMatchIn(p)) return 0
@@ -439,7 +451,7 @@ object Layouts {
     private fun sections(a: MainActivity, apps: List<App>): View {
         val r = hbox(a).apply { setPadding(0, Ui.px(24), 0, Ui.px(14)) }
         val groups = Array(4) { ArrayList<App>() }
-        for (app in apps) groups[category(a, app.pkg)].add(app)
+        for (app in apps) groups[category(a, app.pkg).coerceAtMost(3)].add(app)
         var first = true
         for (g in 0 until 4) {
             if (groups[g].isEmpty()) continue
@@ -459,7 +471,7 @@ object Layouts {
                     tag = "app:" + app.pkg
                     contentDescription = app.label
                     setPadding(Ui.px(16), 0, Ui.px(16), 0)
-                    setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
+                    setOnClickListener { a.press(app) }
                     favKey(a, this, app)
                 }
                 Ui.card(item, 14f)
@@ -506,7 +518,7 @@ object Layouts {
             contentDescription = app.label
             isFocusable = true
             isFocusableInTouchMode = true
-            setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
+            setOnClickListener { a.press(app) }
             favKey(a, this, app)
         }
         val disc = FrameLayout(a).apply { background = ring(false) }
