@@ -81,7 +81,8 @@ class MainActivity : Activity() {
         setContentView(root)
         root.viewTreeObserver.addOnGlobalFocusChangeListener { _, now ->
             val t = now?.tag
-            if (t is String && t.contains(':')) lastTag = t
+            // Remember where the user was in the apps, inputs or matches (not the settings button).
+            if (t is String && t.contains(':') && t != "nav:settings") lastTag = t
         }
         registerReceiver(pkgRx, IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -432,10 +433,10 @@ class MainActivity : Activity() {
     private fun restoreFocus() {
         val t = lastTag
         val v = if (t != null) root.findViewWithTag<View>(t) else null
-        if (v != null && v.isShown) { v.requestFocus(); return }
+        if (v != null) { v.requestFocus(); return }
         // The first app card (never a scroll container).
         val first = appsArea.getFocusables(View.FOCUS_FORWARD).firstOrNull { (it.tag as? String)?.contains(':') == true }
-        if (root.findFocus() == null || t == null) first?.requestFocus()
+        first?.requestFocus()
     }
 
     override fun onResume() {

@@ -58,7 +58,7 @@ log "favourites (layout 06)"
 adb shell am force-stop $PKG
 start --ei layout 6 --ez noprompt true
 dump; [ "$(grep -c 'ما فيه مفضلة بعد' /tmp/u.xml)" -ge 1 ] && ok "empty favourites message shown" || log "  · favourites were not empty"
-key DPAD_DOWN; fa=$(focused)
+fa=$(focused)
 adb shell input keyevent --longpress DPAD_CENTER; sleep 3
 dump; n=$(has "$(echo "$fa" | tr -d '"')")
 [ "$n" -ge 2 ] && ok "long OK added $fa to favourites (shown $n times)" || bad "long OK did not add $fa (shown $n times)"
