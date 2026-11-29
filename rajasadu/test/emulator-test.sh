@@ -7,7 +7,8 @@ OUT=shots; mkdir -p "$OUT"; LOG="$OUT/report.txt"; : > "$LOG"
 PKG=com.raja.sadu
 log() { echo "$*" | tee -a "$LOG"; }
 key() { adb shell input keyevent "$@"; sleep 1; }
-start() { adb shell am start -W -n $PKG/.MainActivity "$@" > /dev/null 2>&1; sleep 4; }
+start() { adb shell am start -W -n $PKG/.MainActivity "$@" > /dev/null 2>&1; sleep 4
+  for w in 1 2 3 4 5; do dump; grep -q 'content-desc="layout:' /tmp/u.xml && break; sleep 2; done; }
 dump() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; }
 focused() { dump; tr '>' '\n' < /tmp/u.xml | grep 'focused="true"' | grep -o 'content-desc="[^"]*"' | head -1 | sed 's/content-desc=//'; }
 has() { grep -c "content-desc=\"$1\"" /tmp/u.xml; }
@@ -18,10 +19,8 @@ bad() { fail=$((fail+1)); log "  ✗ $*"; }
 
 adb install -r -g app-debug.apk > /dev/null && log "installed" || log "install FAILED"
 adb shell settings put system screen_off_timeout 1800000
-# A TV screen: 1920x1080 landscape at TV density.
-adb shell wm size 1080x1920; adb shell wm density 320
-adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
-adb shell wm size; adb shell wm density
+adb shell wm density 320
+log "screen: $(adb shell wm size | tr -d '\r' | tail -1), $(adb shell wm density | tr -d '\r' | tail -1)"
 adb shell pm list packages -3 | sed 's/package://' > "$OUT/third-party-apps.txt"
 log "launcher apps on the emulator: $(adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null | grep -c 'packageName=')"
 
@@ -87,8 +86,8 @@ adb exec-out screencap -p > "$OUT/home_after_pick_07.png"
 adb shell am force-stop $PKG
 start --ez noprompt true
 dump; [ "$(has layout:07)" -ge 1 ] && ok "layout 07 kept after the app was closed and opened again" || bad "layout not kept after restart"
-adb reboot; adb wait-for-device; adb shell wm size 1080x1920; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done; sleep 10
-adb shell wm size 1080x1920; adb shell wm density 320; adb shell settings put system user_rotation 1
+adb reboot; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done; sleep 10
+adb shell wm density 320
 start --ez noprompt true
 dump; [ "$(has layout:07)" -ge 1 ] && ok "layout 07 kept after rebooting the emulator" || bad "layout not kept after reboot"
 adb exec-out screencap -p > "$OUT/after_reboot.png"

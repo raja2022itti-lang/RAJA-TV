@@ -62,8 +62,13 @@ object Layouts {
             11 -> circles(a, apps)
             else -> row(a, apps, 8, 380, 170, title = "تطبيقاتي")
         }
-        v.contentDescription = "layout:" + no.toString().padStart(2, '0')
-        return v
+        // A plain holder carries the layout's name, so a layout can use its own descriptions freely.
+        return FrameLayout(a).apply {
+            contentDescription = "layout:" + no.toString().padStart(2, '0')
+            clipChildren = false
+            clipToPadding = false
+            addView(v, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        }
     }
 
     // ---------- building blocks ----------
@@ -73,6 +78,7 @@ object Layouts {
 
     private fun hscroll(c: Context, child: View) = HorizontalScrollView(c).apply {
         isHorizontalScrollBarEnabled = false; clipChildren = false; clipToPadding = false
+        isFocusable = false
         setPadding(Ui.px(14), Ui.px(14), Ui.px(14), Ui.px(14))
         addView(child)
     }
@@ -382,7 +388,7 @@ object Layouts {
             list.addView(item, lp(Ui.px(470), Ui.px(70), 0, if (i == 0) 0 else Ui.px(10)))
         }
         if (apps.isEmpty()) list.addView(empty(a, "ما فيه تطبيقات مثبتة"))
-        val scroll = ScrollView(a).apply { isVerticalScrollBarEnabled = false; clipChildren = false; addView(list) }
+        val scroll = ScrollView(a).apply { isVerticalScrollBarEnabled = false; clipChildren = false; isFocusable = false; addView(list) }
         wrap.addView(scroll, lp(Ui.px(500), Ui.px(600)))
         wrap.addView(welcome(a), LinearLayout.LayoutParams(0, Ui.px(600), 1f))
         return wrap

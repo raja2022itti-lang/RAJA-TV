@@ -12,6 +12,9 @@ concurrency:
   group: rajasadu-test
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -57,15 +60,19 @@ jobs:
           disk-size: 3000M
           cores: 4
           ram-size: 3072M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -skin 1920x1080 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: bash rajasadu/test/emulator-test.sh
       - name: Summary
         if: always()
         run: |
           [ -f shots/report.txt ] && grep -E "RESULT|✗" shots/report.txt | while IFS= read -r l; do echo "::notice::$l"; done || echo "::warning::no report"
-      - uses: actions/upload-artifact@v4
+      - name: Keep the screenshots (branch raja-os-test-shots)
         if: always()
-        with:
-          name: raja-os-sadu-test
-          path: shots/
+        run: |
+          [ -d shots ] || exit 0
+          cd shots
+          git init -q -b raja-os-test-shots
+          git config user.name "RAJA test"; git config user.email "test@raja.local"
+          git add -A && git commit -qm "Emulator test ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" raja-os-test-shots

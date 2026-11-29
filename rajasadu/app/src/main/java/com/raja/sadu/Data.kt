@@ -65,7 +65,7 @@ object Prefs {
     }
 
     fun layout(c: Context): Int = p(c).getInt("layout", 0).coerceIn(0, 11)
-    fun setLayout(c: Context, no: Int) = p(c).edit().putInt("layout", no).apply()
+    fun setLayout(c: Context, no: Int) { p(c).edit().putInt("layout", no).commit() }
 
     fun favourites(c: Context): List<String> =
         p(c).getString("favs", "").orEmpty().split(',').filter { it.isNotBlank() }
@@ -73,7 +73,7 @@ object Prefs {
     fun toggleFavourite(c: Context, pkg: String): Boolean {
         val list = favourites(c).toMutableList()
         val added = if (list.remove(pkg)) false else { list.add(pkg); true }
-        p(c).edit().putString("favs", list.joinToString(",")).apply()
+        p(c).edit().putString("favs", list.joinToString(",")).commit()
         return added
     }
 

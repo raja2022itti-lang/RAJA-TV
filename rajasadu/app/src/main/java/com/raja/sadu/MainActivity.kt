@@ -433,7 +433,8 @@ class MainActivity : Activity() {
         val t = lastTag
         val v = if (t != null) root.findViewWithTag<View>(t) else null
         if (v != null && v.isShown) { v.requestFocus(); return }
-        val first = appsArea.getFocusables(View.FOCUS_FORWARD).firstOrNull()
+        // The first app card (never a scroll container).
+        val first = appsArea.getFocusables(View.FOCUS_FORWARD).firstOrNull { (it.tag as? String)?.contains(':') == true }
         if (root.findFocus() == null || t == null) first?.requestFocus()
     }
 
