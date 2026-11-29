@@ -141,6 +141,26 @@ object Ui {
         }
     }
 
+    /**
+     * Right-to-left rows: Android starts a HorizontalScrollView at its left end, which in Arabic is the END of the
+     * row. Once laid out, scroll it to the right end so the first item shows (and keep doing so if it grows).
+     */
+    fun startAtRight(h: android.widget.HorizontalScrollView) {
+        var lastW = -1
+        h.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val sv = v as android.widget.HorizontalScrollView
+            val c = sv.getChildAt(0) ?: return@addOnLayoutChangeListener
+            if (c.width != lastW) {
+                lastW = c.width
+                val max = c.width + sv.paddingLeft + sv.paddingRight - sv.width
+                if (max > 0) sv.post {
+                    sv.scrollTo(max, 0)
+                    sv.findFocus()?.let { f -> sv.requestChildFocus(c, f) }
+                }
+            }
+        }
+    }
+
     fun lp(w: Int, h: Int): LinearLayout.LayoutParams = LinearLayout.LayoutParams(w, h)
     val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
     val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

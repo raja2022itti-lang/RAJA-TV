@@ -71,7 +71,7 @@ class SettingsActivity : Activity() {
         col.addView(head)
 
         chosenRow = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) }
-        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipChildren = false; addView(chosenRow) })
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipChildren = false; addView(chosenRow); isFocusable = false; Ui.startAtRight(this) })
 
         search = EditText(this).apply {
             hint = "ابحث باسم النادي… مثل الهلال أو Real Madrid"
@@ -99,7 +99,7 @@ class SettingsActivity : Activity() {
         // City for prayer times and weather.
         col.addView(Ui.section(this, "المدينة (لأوقات الصلاة والطقس)"))
         cityRow = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) }
-        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipChildren = false; addView(cityRow) })
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipChildren = false; addView(cityRow); isFocusable = false; Ui.startAtRight(this) })
         showCities()
 
         // Update / re-install (also unlocks the Home-button setting after a Downloader install).

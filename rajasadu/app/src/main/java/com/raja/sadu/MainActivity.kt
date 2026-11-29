@@ -204,7 +204,9 @@ class MainActivity : Activity() {
         isHorizontalScrollBarEnabled = false
         clipChildren = false
         clipToPadding = false
+        isFocusable = false
         addView(child)
+        Ui.startAtRight(this)
     }
 
     private fun gapLp(w: Int, h: Int, first: Boolean): LinearLayout.LayoutParams =
