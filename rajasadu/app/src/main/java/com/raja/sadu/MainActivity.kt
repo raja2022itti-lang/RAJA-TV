@@ -704,6 +704,7 @@ class MainActivity : Activity() {
     // ---------- lifecycle ----------
 
     fun restoreFocus() {
+        if (calPanel.visibility == View.VISIBLE) { calSize.requestFocus(); return }
         sceneView?.let { v ->
             val t = lastTag
             ((if (t != null) v.findViewWithTag<View>(t) else null) ?: v.findViewWithTag<View>("app:" + (apps.firstOrNull()?.pkg ?: "")))?.requestFocus()

@@ -87,8 +87,18 @@ class SceneView(
                 put(logoPatch(m.awayLogo), spots.awayLogo)
                 spots.homeName?.let { put(namePatch(m.home), it) }
                 spots.awayName?.let { put(namePatch(m.away), it) }
-                put(namePatch(MatchUi.timeText(m).replace("اليوم – ", ""), big = true), spots.time)
-            } else put(namePatch("لا توجد مباراة قادمة"), spots.time)
+                put(namePatch(when {
+                    m.live -> "مباشر " + m.score
+                    m.done -> "انتهت " + m.score
+                    m.tbd -> "لم يُحدّد"
+                    else -> Dates.riyadhDay(m.ko).let { d -> if (d == "اليوم") "" else d.substringBefore(" ") + " " } + Dates.hhmm(m.ko)
+                }, big = true), spots.time)
+            } else {
+                // No match on that day: the printed example is covered, not shown as if it were real.
+                put(logoPatch(""), spots.homeLogo); put(logoPatch(""), spots.awayLogo)
+                spots.homeName?.let { put(namePatch(""), it) }; spots.awayName?.let { put(namePatch(""), it) }
+                put(namePatch("لا توجد مباراة قادمة"), spots.time)
+            }
         }
         // Today's matches over the picture's own bar.
         put(bar(), s.bar)
@@ -215,7 +225,7 @@ class SceneView(
                 text = m.home + " × " + m.away; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = Ui.px(330); setPadding(Ui.px(10), 0, Ui.px(10), 0)
             })
             item.addView(MatchUi.logo(a, m.awayLogo, 46))
-            item.addView(Ui.text(a, 28f, s.accent, bold = true).apply { text = "  " + (if (m.live || m.done) m.score else Dates.riyadhTime(m.ko)) })
+            item.addView(Ui.text(a, 28f, s.accent, bold = true).apply { text = "  " + (if (m.live || m.done) m.score else Dates.hhmm(m.ko)) })
             row.addView(item, LinearLayout.LayoutParams(Ui.WRAP, Ui.MATCH).apply { if (i > 0) marginStart = Ui.px(12) })
         }
         b.addView(HRow(a, row), LinearLayout.LayoutParams(0, Ui.MATCH, 1f).apply { marginStart = Ui.px(20) })

@@ -357,6 +357,12 @@ object Dates {
         return Ui.ar(hh.toString() + ":" + c.get(Calendar.MINUTE).toString().padStart(2, '0')) + if (h < 12) " ص" else " م"
     }
 
+    /** «21:00», Saudi time, as in the designs. */
+    fun hhmm(ms: Long): String {
+        val c = Calendar.getInstance(TimeZone.getTimeZone("Asia/Riyadh")).apply { timeInMillis = ms }
+        return c.get(Calendar.HOUR_OF_DAY).toString().padStart(2, '0') + ":" + c.get(Calendar.MINUTE).toString().padStart(2, '0')
+    }
+
     /** «اليوم» / «غدًا» / the weekday, by Saudi time. */
     fun riyadhDay(ms: Long): String {
         val tz = TimeZone.getTimeZone("Asia/Riyadh")
