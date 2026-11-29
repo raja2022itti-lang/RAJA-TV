@@ -49,7 +49,7 @@ jobs:
           api-level: 30
           arch: x86_64
           target: google_apis
-          profile: tv_1080p
+          emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: bash rajasadu/test/emulator-test.sh

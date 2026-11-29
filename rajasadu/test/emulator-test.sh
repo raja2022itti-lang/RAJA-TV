@@ -18,6 +18,10 @@ bad() { fail=$((fail+1)); log "  ✗ $*"; }
 
 adb install -r -g app-debug.apk > /dev/null && log "installed" || log "install FAILED"
 adb shell settings put system screen_off_timeout 1800000
+# A TV screen: 1920x1080 landscape at TV density.
+adb shell wm size 1080x1920; adb shell wm density 320
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1
+adb shell wm size; adb shell wm density
 adb shell pm list packages -3 | sed 's/package://' > "$OUT/third-party-apps.txt"
 log "launcher apps on the emulator: $(adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null | grep -c 'packageName=')"
 
@@ -83,7 +87,8 @@ adb exec-out screencap -p > "$OUT/home_after_pick_07.png"
 adb shell am force-stop $PKG
 start --ez noprompt true
 dump; [ "$(has layout:07)" -ge 1 ] && ok "layout 07 kept after the app was closed and opened again" || bad "layout not kept after restart"
-adb reboot; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done; sleep 10
+adb reboot; adb wait-for-device; adb shell wm size 1080x1920; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done; sleep 10
+adb shell wm size 1080x1920; adb shell wm density 320; adb shell settings put system user_rotation 1
 start --ez noprompt true
 dump; [ "$(has layout:07)" -ge 1 ] && ok "layout 07 kept after rebooting the emulator" || bad "layout not kept after reboot"
 adb exec-out screencap -p > "$OUT/after_reboot.png"
