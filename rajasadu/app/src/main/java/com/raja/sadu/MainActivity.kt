@@ -128,6 +128,7 @@ class MainActivity : Activity() {
         if (th in 0..18) Prefs.setTheme(this, th)
         if (i.hasExtra("scene")) Prefs.setScene(this, i.getStringExtra("scene").orEmpty())
         if (i.getBooleanExtra("calib", false)) uiHandler.postDelayed({ openCalibration() }, 1500)
+        if (i.getBooleanExtra("gallery", false)) uiHandler.postDelayed({ startActivity(Intent(this, GalleryActivity::class.java)) }, 1500)
         if (i.getBooleanExtra("edit", false)) { editMode = true; picked = null; if (allApps.isNotEmpty()) showApps() }
     }
 

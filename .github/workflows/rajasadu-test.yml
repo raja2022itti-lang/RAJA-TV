@@ -51,6 +51,8 @@ jobs:
         run: |
           gradle assembleDebug --no-daemon -q
           cp app/build/outputs/apk/debug/app-debug.apk ../app-debug.apk
+      - name: Stand-in apps (RAJA TV, Netflix, Shahid, Kick, Downloader)
+        run: bash rajasadu/test/stubs.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30

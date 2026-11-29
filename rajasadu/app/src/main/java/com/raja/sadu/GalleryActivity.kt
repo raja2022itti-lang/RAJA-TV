@@ -26,7 +26,8 @@ class GalleryActivity : Activity() {
         val wrap = LinearLayout(this).apply { setPadding(Ui.px(70), Ui.px(40), Ui.px(70), Ui.px(30)) }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.px(12), Ui.px(12), Ui.px(12), Ui.px(40)) }
         list.addView(Ui.text(this, 48f, Ui.TEXT, bold = true).apply { text = "معرض الواجهات" })
-        val keys = listOf("") + Scenes.list.map { it.key }
+        val keys = Scenes.list.map { it.key }
+        list.addView(Ui.text(this, 28f, Ui.TEXT_SOFT).apply { text = Ui.ar(keys.size.toString()) + " واجهة" })
         var focusRow: View? = null
         for (k in keys) {
             val sc = Scenes.of(k)
@@ -68,6 +69,7 @@ class GalleryActivity : Activity() {
         setContentView(root)
         mark()
         (focusRow ?: list.getChildAt(1))?.requestFocus()
+        list.contentDescription = "gallery:" + keys.size
     }
 
     private fun preview(k: String) {
@@ -82,7 +84,7 @@ class GalleryActivity : Activity() {
     private fun activate(k: String) {
         Prefs.setScene(this, k)
         mark()
-        Toast.makeText(this, if (k.isEmpty()) "رجعت للواجهات العادية" else "تم تفعيل الواجهة", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "تم تفعيل الواجهة", Toast.LENGTH_SHORT).show()
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         finish()
     }

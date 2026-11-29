@@ -8,7 +8,7 @@ object Names {
         "amazon.amazonvideo" to "برايم فيديو", "primevideo" to "برايم فيديو", "disney" to "ديزني بلس", "spotify" to "سبوتيفاي",
         "anghami" to "أنغامي", "starzplay" to "ستارز بلاي", "osn" to "أو إس إن", "tod" to "تود", "bein" to "بي إن سبورت",
         "ssc" to "إس إس سي", "watchit" to "واتش إت", "tiktok" to "تيك توك", "twitch" to "تويتش", "plex" to "بلكس",
-        "kodi" to "كودي", "videolan" to "في إل سي", "mxtech" to "إم إكس بلاير", "downloader" to "داونلودر",
+        "kodi" to "كودي", "videolan" to "في إل سي", "mxtech" to "إم إكس بلاير", "downloader" to "داونلودر", "kick" to "كيك",
         "com.raja.tv" to "راجا تي في", "android.chrome" to "كروم", "android.vending" to "متجر بلاي",
         "tvlauncher" to "جوجل تي في", "android.videos" to "أفلام بلاي", "apps.photos" to "الصور", "android.gm" to "جيميل",
         "apps.maps" to "الخرائط", "apps.docs" to "درايف", "android.calendar" to "التقويم", "deskclock" to "الساعة",
@@ -26,7 +26,7 @@ object Names {
         "play movies & tv" to "أفلام بلاي", "google tv" to "جوجل تي في", "music" to "الموسيقى", "gallery" to "المعرض",
         "browser" to "المتصفح", "file manager" to "مدير الملفات", "media center" to "مشغل الوسائط", "live tv" to "البث المباشر",
         "youtube music" to "يوتيوب ميوزك", "youtube kids" to "يوتيوب كيدز", "spotify" to "سبوتيفاي", "disney+" to "ديزني بلس",
-        "search" to "البحث", "voice search" to "البحث الصوتي", "system tracing" to "تتبّع النظام", "google" to "جوجل", "assistant" to "المساعد", "app store" to "متجر التطبيقات",
+        "kick" to "كيك", "downloader" to "داونلودر", "search" to "البحث", "voice search" to "البحث الصوتي", "system tracing" to "تتبّع النظام", "google" to "جوجل", "assistant" to "المساعد", "app store" to "متجر التطبيقات",
     )
 
     fun ar(pkg: String, label: String): String {

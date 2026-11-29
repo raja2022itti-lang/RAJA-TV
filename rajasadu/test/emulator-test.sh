@@ -1,63 +1,71 @@
 #!/usr/bin/env bash
-# Automatic check of RAJA OS Sadu on an Android emulator (1920x1080): Sadu and the 14 clean gallery
-# designs are opened, the remote's arrows are pressed, and OK opens an app. Screenshots and report.txt go to shots/.
+# Automatic check of RAJA OS on an Android emulator (1920x1080): update from an old design, the 23 designs,
+# the app symbols (RAJA TV, YouTube, Netflix, Shahid, Kick, Downloader), OK opens the right app, sliding past
+# the last place. Screenshots and report.txt go to shots/.
 set -u
 OUT=shots; mkdir -p "$OUT"; LOG="$OUT/report.txt"; : > "$LOG"
 PKG=com.raja.sadu
 log() { echo "$*" | tee -a "$LOG"; }
 key() { adb shell input keyevent "$@"; sleep 1; }
 start() { adb shell am start -W -n $PKG/.MainActivity "$@" > /dev/null 2>&1; sleep 4
-  for w in 1 2 3 4 5; do dump; grep -q 'content-desc="layout:\|content-desc="scene:' /tmp/u.xml && break; sleep 2; done; }
+  for w in 1 2 3 4 5; do dump; grep -q 'content-desc="scene:' /tmp/u.xml && break; sleep 2; done; }
 dump() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; }
 focused() { dump; tr '>' '\n' < /tmp/u.xml | grep 'focused="true"' | grep -o 'content-desc="[^"]*"' | head -1 | sed 's/content-desc=//'; }
 has() { grep -c "content-desc=\"$1\"" /tmp/u.xml; }
-top() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o '[a-z0-9_.]*/[A-Za-z0-9_.$]*' | head -1; }
+top() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | grep -o '[a-zA-Z0-9_.]*/[A-Za-z0-9_.$]*' | head -1; }
+prefs() { adb shell run-as $PKG cat shared_prefs/raja.xml 2>/dev/null; }
 pass=0; fail=0
 ok() { pass=$((pass+1)); log "  ✓ $*"; }
 bad() { fail=$((fail+1)); log "  ✗ $*"; }
 
-adb install -r -g app-debug.apk > /dev/null && log "installed" || log "install FAILED"
+adb install -r -g app-debug.apk > /dev/null && log "installed RAJA OS" || log "install FAILED"
+for a in stubs/*.apk; do adb install -r "$a" > /dev/null && log "installed stand-in $(basename $a .apk)"; done
 adb shell settings put system screen_off_timeout 1800000
 adb shell wm density 320
-log "screen: $(adb shell wm size | tr -d '\r' | tail -1), $(adb shell wm density | tr -d '\r' | tail -1)"
-adb shell pm list packages -3 | sed 's/package://' > "$OUT/third-party-apps.txt"
-log "launcher apps on the emulator: $(adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null | grep -c 'packageName=')"
+log "screen: $(adb shell wm size | tr -d '\r' | tail -1)"
 
-log "Sadu home"
-start --es scene "" --ez noprompt true
-dump; [ "$(has layout:00)" -ge 1 ] && ok "Sadu shown" || bad "Sadu not shown"
-adb exec-out screencap -p > "$OUT/sadu.png"
+log "update over an old design (سوق عكاظ chosen before)"
+start --es scene okaz --ez noprompt true
+before=$(prefs | grep -o 'name="order">[^<]*' )
+adb shell am force-stop $PKG; start --ez noprompt true
+dump; [ "$(has scene:scarf)" -ge 1 ] && ok "old design moved to مدرج بلباو" || bad "not moved to مدرج بلباو"
+prefs | grep -q 'name="scene">scarf<' && ok "saved choice is now scarf" || bad "saved choice not scarf"
+after=$(prefs | grep -o 'name="order">[^<]*')
+[ "$before" = "$after" ] && ok "app order kept" || bad "app order changed"
 
-log "gallery designs (clean)"
-for SC in shubra shafa okaz masmak balad hegra dheeayn farasan street seats cafe tram gate hall; do
-  adb shell am force-stop $PKG
-  start --es scene $SC --ez noprompt true
-  dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown" || bad "$SC not shown"
-  f0=$(focused); [ -n "$f0" ] && ok "$SC: focus on $f0" || bad "$SC: nothing focused"
+log "design list"
+start --ez noprompt true --ez gallery true; sleep 3; dump
+[ "$(has gallery:23)" -ge 1 ] && ok "the list holds 23 designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
+adb exec-out screencap -p > "$OUT/gallery.png"; key BACK
+
+log "symbols and OK on «مدرج بلباو»"
+adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true; sleep 2
+adb exec-out screencap -p > "$OUT/scarf.png"
+for n in 0 1 2 3; do
+  adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true
+  for m in $(seq 1 $n); do key DPAD_RIGHT; done
+  f=$(focused); t=$(tr '>' '\n' < /tmp/u.xml | grep 'focused="true"' | grep -o 'app:[a-zA-Z0-9_.]*' | head -1 | cut -d: -f2)
+  key DPAD_CENTER; sleep 3; tp=$(top)
+  case "$tp" in $t/*) ok "OK on $f opened $t";; *) bad "OK on $f ($t) opened $tp";; esac
+done
+
+log "«جريدة الأبطال»"
+adb shell am force-stop $PKG; start --es scene newspaper --ez noprompt true; sleep 2
+adb exec-out screencap -p > "$OUT/newspaper.png"
+
+log "all 23 designs"
+for SC in scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18; do
+  adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
+  dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown, focus $(focused)" || bad "$SC not shown"
   adb exec-out screencap -p > "$OUT/scene_$SC.png"
 done
 
-log "screen fitting panel"
-adb shell am force-stop $PKG
-start --es scene masmak --ez noprompt true --ez calib true
-sleep 3; f=$(focused); log "  · focus: $f"; adb exec-out screencap -p > "$OUT/calib.png"
-key BACK
-
-log "four places in a row, then the fifth and sixth (سوق عكاظ) — recorded"
-adb shell am force-stop $PKG
-start --es scene okaz --ez noprompt true
-adb shell screenrecord --time-limit 40 --bit-rate 4000000 /sdcard/demo.mp4 &
-REC=$!
-sleep 2
-s1=$(focused); key DPAD_RIGHT; s2=$(focused); key DPAD_RIGHT; s3=$(focused); key DPAD_RIGHT; s4=$(focused)
-sleep 1; key DPAD_RIGHT; s5=$(focused); sleep 1; key DPAD_RIGHT; s6=$(focused)
-log "  · 1:$s1 2:$s2 3:$s3 4:$s4 5:$s5 6:$s6"
-[ -n "$s5" ] && [ "$s5" != "$s4" ] && [ "$s6" != "$s5" ] && ok "moving past the fourth slides the row (5th then 6th chosen)" || bad "row did not slide"
-dump; [ "$(has "$(echo $s1 | tr -d '"')")" -eq 0 ] && ok "first app left the screen after two steps" || log "  · first app still shown"
-adb exec-out screencap -p > "$OUT/okaz_sixth.png"
-sleep 1; key DPAD_CENTER; sleep 4
-t=$(top); case "$t" in $PKG/*) bad "OK on $s6 stayed in RAJA OS ($t)";; *) ok "OK on $s6 opened $t";; esac
-sleep 3; wait $REC 2>/dev/null; adb pull /sdcard/demo.mp4 "$OUT/demo_okaz.mp4" > /dev/null 2>&1 && ok "recording saved" || bad "no recording"
+log "sliding past the last place (مدرج بلباو)"
+adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true
+s1=$(focused); key DPAD_RIGHT; s2=$(focused); key DPAD_RIGHT; s3=$(focused); key DPAD_RIGHT; s4=$(focused); key DPAD_RIGHT; s5=$(focused)
+log "  · $s1 $s2 $s3 $s4 $s5"
+[ -n "$s5" ] && [ "$s5" != "$s4" ] && ok "row slides to the next app" || bad "row did not slide"
+adb exec-out screencap -p > "$OUT/scarf_slid.png"
 
 log "RESULT: $pass passed, $fail failed"
 exit 0

@@ -85,7 +85,13 @@ object Prefs {
     fun setOrder(c: Context, list: List<String>) { p(c).edit().putString("order", list.joinToString(",")).commit() }
 
     /** The gallery design shown as the home screen ("" = the usual looks). */
-    fun scene(c: Context): String = p(c).getString("scene", "").orEmpty()
+    /** The chosen design. A design that no longer exists (or none) moves to «مدرج بلباو»; order and settings stay. */
+    fun scene(c: Context): String {
+        val k = p(c).getString("scene", "").orEmpty()
+        if (Scenes.of(k) != null) return k
+        p(c).edit().putString("scene", Scenes.DEFAULT).apply()
+        return Scenes.DEFAULT
+    }
     fun setScene(c: Context, key: String) { p(c).edit().putString("scene", key).commit() }
 
     /** Screen fitting for this TV: size (0.80–1.00) and shifts in reference pixels; applies to every look. */
