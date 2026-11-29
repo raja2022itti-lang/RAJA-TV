@@ -1,0 +1,22 @@
+# Downloads the landmark photos for RAJA OS Sadu (Wikimedia Commons, free licences) and commits them as WebP.
+name: RAJA OS Sadu photos
+on:
+  push:
+    branches: [raja-os]
+    paths: ["rajasadu/tools/fetch_photos.py", ".github/workflows/rajasadu-photos.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install pillow
+      - run: python3 rajasadu/tools/fetch_photos.py
+      - name: Commit
+        run: |
+          git config user.name "RAJA photos"; git config user.email "photos@raja.local"
+          git add rajasadu/app/src/main/res/drawable-nodpi/photo_*.webp rajasadu/app/src/main/assets/photo_credits.txt
+          git commit -m "Landmark photos (Wikimedia Commons)" || exit 0
+          git push
