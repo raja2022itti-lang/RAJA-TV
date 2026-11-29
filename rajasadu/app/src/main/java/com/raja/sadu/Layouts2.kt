@@ -146,7 +146,7 @@ object City {
         private val petals = Array(4) { FrameLayout(a) }
         private val petalImg = Array(4) { ImageView(a) }
         private val name = Ui.text(a, 40f, Ui.TEXT, bold = true)
-        private val colors = intArrayOf(0xE6B0306A.toInt(), 0xE6304AA8.toInt(), 0xE6D0508A.toInt(), 0xE62C3A8C.toInt())
+        private val petalColors = intArrayOf(0xE6B0306A.toInt(), 0xE6304AA8.toInt(), 0xE6D0508A.toInt(), 0xE62C3A8C.toInt())
 
         init {
             isFocusable = true
@@ -161,7 +161,7 @@ object City {
             for (k in 0 until 4) {
                 val p = petals[k]
                 p.background = GradientDrawable().apply {
-                    setColor(colors[k])
+                    setColor(petalColors[k])
                     val big = 160f * Ui.s; val sm = 40f * Ui.s
                     cornerRadii = when (k) {
                         0 -> floatArrayOf(sm, sm, big, big, big, big, sm, sm)
