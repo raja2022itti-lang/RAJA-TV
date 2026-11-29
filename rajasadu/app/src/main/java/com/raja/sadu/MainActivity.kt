@@ -493,19 +493,6 @@ class MainActivity : Activity() {
         restoreFocus()
     }
 
-    /**
-     * Only real system tools count as «تطبيقات النظام». Apps the TV maker preloads (YouTube, Netflix, Shahid…) or
-     * that update from the Play Store are the user's own apps and never hidden.
-     */
-    private fun isSystemTool(pkg: String, flags: Int): Boolean {
-        if (flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0) return false
-        if (flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0) return false
-        val p = pkg.lowercase()
-        val media = listOf("youtube", "netflix", "amazon", "primevideo", "shahid", "disney", "spotify", "osn", "starzplay",
-            "tod", "beinsports", "watchit", "anghami", "twitch", "tiktok", "plex", "vlc", "kodi", "mxtech", "raja")
-        return media.none { p.contains(it) }
-    }
-
     fun openAllApps() = startActivity(Intent(this, AllAppsActivity::class.java))
 
     fun toggleFavourite(app: App) {
@@ -835,3 +822,17 @@ class MainActivity : Activity() {
         }
     }
 }
+
+/**
+ * Only real system tools count as «تطبيقات النظام». Apps the TV maker preloads (YouTube, Netflix, Shahid…) or
+ * that update from the Play Store are the user's own apps and never hidden.
+ */
+internal fun isSystemTool(pkg: String, flags: Int): Boolean {
+    if (flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0) return false
+    if (flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0) return false
+    val p = pkg.lowercase()
+    val media = listOf("youtube", "netflix", "amazon", "primevideo", "shahid", "disney", "spotify", "osn", "starzplay",
+        "tod", "beinsports", "watchit", "anghami", "twitch", "tiktok", "plex", "vlc", "kodi", "mxtech", "raja")
+    return media.none { p.contains(it) }
+}
+
