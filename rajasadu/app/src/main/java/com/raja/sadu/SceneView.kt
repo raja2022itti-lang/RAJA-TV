@@ -131,6 +131,16 @@ class SceneView(
         }
     }
 
+    private fun shortcut(k: String) {
+        when (k) {
+            "all" -> a.openAllApps()
+            "live" -> a.openRajaTv()
+            "settings" -> a.startActivity(Intent(a, SettingsActivity::class.java))
+            "gallery" -> a.startActivity(Intent(a, GalleryActivity::class.java))
+            "calib" -> a.openCalibration()
+        }
+    }
+
     fun tick() {
         clockText.text = Dates.clock(a, western = true)
         dateText.text = Dates.gregorian()
@@ -150,6 +160,12 @@ class SceneView(
     /** Shows apps[offset…] in the places. Only the visible places hold views, so long lists stay light. */
     private fun bind() {
         var n = 0
+        val spare = listOf(
+            Triple("all", "كل التطبيقات", R.drawable.ic_grid), Triple("live", "البث", R.drawable.ic_hdmi),
+            Triple("settings", "الإعدادات", R.drawable.ic_settings), Triple("gallery", "معرض الواجهات", R.drawable.ic_search),
+            Triple("calib", "ضبط الصورة", R.drawable.ic_settings),
+        ).filterNot { (it.first == "all" && s.allSlot >= 0) || (it.first == "settings" && s.settingsSlot >= 0) }
+        var spareUsed = 0
         slotViews.forEachIndexed { i, f ->
             if (i == s.allSlot || i == s.settingsSlot) return@forEachIndexed
             val app = apps.getOrNull(offset + n)
@@ -157,8 +173,21 @@ class SceneView(
             if (f.childCount > 0) f.removeAllViews()
             styleSlot(f)
             if (app == null) {
-                f.tag = null; f.contentDescription = null; f.isFocusable = false
-                f.setOnClickListener(null)
+                // No app for this place: a useful shortcut instead of an empty box.
+                val sc = spare.getOrNull(spareUsed++)
+                if (sc == null) {
+                    f.tag = null; f.contentDescription = null; f.isFocusable = false
+                    f.setOnClickListener(null); f.setOnKeyListener(null)
+                    return@forEachIndexed
+                }
+                f.tag = "short:" + sc.first; f.contentDescription = sc.second
+                f.addView(LinearLayout(a).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                    addView(Ui.icon(a, sc.third, 48))
+                    addView(Ui.text(a, 28f, Ui.TEXT, bold = true).apply { text = sc.second; maxLines = 1; gravity = Gravity.CENTER })
+                }, LayoutParams(Ui.MATCH, Ui.MATCH))
+                f.setOnClickListener { shortcut(sc.first) }
+                f.setOnKeyListener(null)
                 return@forEachIndexed
             }
             f.tag = "app:" + app.pkg; f.contentDescription = app.label
