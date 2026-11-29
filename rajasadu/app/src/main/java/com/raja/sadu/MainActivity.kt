@@ -687,11 +687,6 @@ class MainActivity : Activity() {
             return true
         }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            val f = currentFocus
-            if (f is City.PetalView && !editMode) {
-                if (event.action == KeyEvent.ACTION_UP) (f.focusSearch(View.FOCUS_DOWN) ?: root.findViewWithTag<View>("nav:settings"))?.requestFocus()
-                return true
-            }
             if (editMode && event.action == KeyEvent.ACTION_UP) {
                 if (picked != null) picked = null else editMode = false
                 showApps()

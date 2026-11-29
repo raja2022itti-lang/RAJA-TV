@@ -71,10 +71,10 @@ object Prefs {
     }
 
     /** شكل الواجهة (0 = السدو, 1–18). */
-    fun theme(c: Context): Int = p(c).getInt("theme", 0).coerceIn(0, 18)
+    fun theme(c: Context): Int = 0
     fun setTheme(c: Context, id: Int) { p(c).edit().putInt("theme", id).commit() }
     /** توزيع التطبيقات chosen by the user; -1 = the look's own layout. */
-    fun layoutChoice(c: Context): Int = p(c).getInt("layout2", -1).coerceIn(-1, 18)
+    fun layoutChoice(c: Context): Int = 0
     fun setLayoutChoice(c: Context, no: Int) { p(c).edit().putInt("layout2", no).commit() }
     /** The layout actually shown. */
     fun layout(c: Context): Int = layoutChoice(c).let { if (it >= 0) it else theme(c) }

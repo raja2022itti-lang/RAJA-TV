@@ -25,7 +25,7 @@ class SceneView(
 ) : FrameLayout(a) {
 
     private val W = 1920f * Ui.s
-    private val k = W / 1672f
+    private val k = W / 1920f
     private val oy = 0f
     private var offset = 0
     private val slotViews = ArrayList<FrameLayout>()
@@ -44,24 +44,31 @@ class SceneView(
         clipChildren = false
         contentDescription = "scene:" + s.key
         addView(ImageView(a).apply { setImageResource(s.image(a)); scaleType = ImageView.ScaleType.FIT_XY },
-            LayoutParams(W.toInt(), (941 * k).toInt()))
-        // Clock and date over the picture's own clock.
+            LayoutParams(W.toInt(), (1080 * k).toInt()))
+        // Top shade so the header reads on any picture.
+        addView(View(a).apply { background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(0xA0, 0, 0, 0), 0)) },
+            LayoutParams(W.toInt(), px(150)))
+        // Clock and date (top left).
         val clock = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = Ui.box(Color.argb(0xE0, 0x0C, 0x0E, 0x14), 18f, Color.argb(0x55, 255, 255, 255), 1f)
+            background = Ui.box(Color.argb(0xB0, 0x0C, 0x0E, 0x14), 22f, Color.argb(0x55, 255, 255, 255), 1f)
             addView(clockText); addView(dateText)
         }
-        put(clock, s.clock)
-        // Sections: transparent over the printed labels, with a clear frame when chosen.
-        for ((rect, act) in s.tabs) {
-            val t = View(a).apply {
+        put(clock, R4(30, 22, 330, 122))
+        // Sections (top right), real buttons.
+        val tabs = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL or Gravity.END; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        listOf("home" to "الرئيسية", "apps" to "كل التطبيقات", "live" to "البث", "sports" to "الرياضة", "settings" to "الإعدادات", "calib" to "ضبط الصورة").forEach { (act, label) ->
+            tabs.addView(Ui.text(a, 28f, Color.WHITE, bold = true).apply {
+                text = label; gravity = Gravity.CENTER; tag = if (act == "calib") "nav:calib" else "tab:$act"; contentDescription = "tab:$act"
+                setPadding(Ui.px(26), 0, Ui.px(26), 0)
                 isFocusable = true; isFocusableInTouchMode = true; isClickable = true
-                tag = "tab:$act"; contentDescription = "tab:$act"
-                setOnFocusChangeListener { v, has -> v.background = if (has) Ui.box(Color.argb(0x33, 255, 255, 255), 40f, s.accent, 4f) else null }
+                background = Ui.box(Color.argb(0x90, 0x0C, 0x0E, 0x14), 30f)
+                setOnFocusChangeListener { v, has -> v.background = Ui.box(Color.argb(if (has) 0xE0 else 0x90, 0x0C, 0x0E, 0x14), 30f, if (has) s.accent else 0, if (has) 3f else 0f) }
                 setOnClickListener { tab(act) }
-            }
-            put(t, rect)
+            }, LinearLayout.LayoutParams(Ui.WRAP, Ui.MATCH).apply { marginStart = Ui.px(12) })
         }
+        put(tabs, R4(380, 40, 1890, 100))
         // App places.
         s.slots.forEachIndexed { i, r ->
             val f = FrameLayout(a)
@@ -95,9 +102,6 @@ class SceneView(
             if (m != null) {
                 put(logoPatch(m.homeLogo), spots.homeLogo)
                 put(logoPatch(m.awayLogo), spots.awayLogo)
-                spots.homeExtra.forEach { put(logoPatch(m.homeLogo), it) }
-                spots.awayExtra.forEach { put(logoPatch(m.awayLogo), it) }
-                spots.plain.forEach { put(View(a).apply { background = Ui.box(Color.argb(0xF0, 0x16, 0x14, 0x18), 10f) }, it) }
                 spots.title?.let { put(namePatch(m.comp), it) }
                 spots.homeName?.let { put(namePatch(m.home), it) }
                 spots.awayName?.let { put(namePatch(m.away), it) }
@@ -108,24 +112,11 @@ class SceneView(
                     else -> Dates.riyadhDay(m.ko).let { d -> if (d == "اليوم") "" else d.substringBefore(" ") + " " } + Dates.hhmm(m.ko)
                 }, big = true), spots.time)
             } else {
-                // No match on that day: the printed example is covered, not shown as if it were real.
-                put(logoPatch(""), spots.homeLogo); put(logoPatch(""), spots.awayLogo)
-                (spots.homeExtra + spots.awayExtra + spots.plain).forEach { put(logoPatch(""), it) }
-                spots.title?.let { put(namePatch(""), it) }
-                spots.homeName?.let { put(namePatch(""), it) }; spots.awayName?.let { put(namePatch(""), it) }
-                put(namePatch("لا توجد مباراة قادمة"), spots.time)
+                put(namePatch("لا توجد مباراة قادمة", big = true), spots.time)
             }
         }
-        // Today's matches over the picture's own bar.
-        put(bar(), s.bar)
-        // Screen fitting, in the bottom corner.
-        put(Ui.text(a, 26f, Ui.TEXT, bold = true).apply {
-            text = "ضبط الصورة"; gravity = Gravity.CENTER; tag = "nav:calib"; contentDescription = "ضبط الصورة حسب مقاس الشاشة"
-            background = Ui.box(Color.argb(0xC0, 0, 0, 0), 20f)
-            isFocusable = true; isFocusableInTouchMode = true; isClickable = true
-            setOnFocusChangeListener { v, has -> v.background = Ui.box(Color.argb(0xC0, 0, 0, 0), 20f, if (has) s.accent else 0, if (has) 3f else 0f) }
-            setOnClickListener { a.openCalibration() }
-        }, R4(1460, 912, 1666, 940))
+        // Today's matches, bottom bar.
+        put(bar(), R4(300, 958, 1620, 1040))
         tick()
     }
 
@@ -136,6 +127,7 @@ class SceneView(
             "live" -> a.openRajaTv()
             "sports" -> a.startActivity(Intent(a, AllAppsActivity::class.java).putExtra("cat", 4).putExtra("title", "الرياضة"))
             "settings" -> a.startActivity(Intent(a, SettingsActivity::class.java))
+            "calib" -> a.openCalibration()
         }
     }
 
@@ -202,16 +194,15 @@ class SceneView(
     }
 
     private fun logoPatch(url: String): View = FrameLayout(a).apply {
-        background = Ui.box(Color.argb(0xE6, 0x0E, 0x10, 0x18), 30f)
-        addView(MatchUi.logo(a, url, 10).apply { scaleType = ImageView.ScaleType.FIT_CENTER },
-            LayoutParams(Ui.MATCH, Ui.MATCH).apply { setMargins(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) })
+        addView(MatchUi.logo(a, url, 10).apply { scaleType = ImageView.ScaleType.FIT_CENTER; elevation = 8f },
+            LayoutParams(Ui.MATCH, Ui.MATCH).apply { setMargins(Ui.px(6), Ui.px(6), Ui.px(6), Ui.px(6)) })
     }
 
     private fun namePatch(t: String, big: Boolean = false): TextView = Ui.text(a, if (big) 44f else 32f, Color.WHITE, bold = true).apply {
         text = t; gravity = Gravity.CENTER; maxLines = 1
         // Shrinks to fit its place instead of cutting the time («السبت 15:30»).
         if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(10, (if (big) 44 else 32), 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        background = Ui.box(Color.argb(0xE6, 0x0E, 0x10, 0x18), 30f, if (big) s.accent else 0, if (big) 2f else 0f)
+        background = Ui.box(Color.argb(0xB4, 0x0E, 0x10, 0x18), 30f, if (big) s.accent else 0, if (big) 2f else 0f)
     }
 
     private fun bar(): View {
