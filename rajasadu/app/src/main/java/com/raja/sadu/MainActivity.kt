@@ -122,7 +122,7 @@ class MainActivity : Activity() {
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         head.addView(ImageView(this).apply { setImageResource(R.drawable.logo_badge) }, Ui.lp(Ui.px(62), Ui.px(62)))
         head.addView(Ui.text(this, 44f, Ui.GOLD).apply {
-            text = "RAJA OS"; typeface = Ui.latin(this@MainActivity); setPadding(Ui.px(18), 0, 0, 0)
+            text = "RAJA OS"; typeface = Ui.latin(this@MainActivity); setPaddingRelative(Ui.px(18), 0, 0, 0)
         })
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val gear = Ui.icon(this, R.drawable.ic_settings, 46).apply {
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
                 addView(Ui.icon(this@MainActivity, if (gamer) R.drawable.ic_gamepad else R.drawable.ic_hdmi, 58))
                 addView(Ui.text(this@MainActivity, 36f, Ui.TEXT, bold = true).apply {
                     text = name; typeface = Ui.latin(this@MainActivity); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-                    setPadding(Ui.px(28), 0, 0, 0)
+                    setPaddingRelative(Ui.px(28), 0, 0, 0)
                 })
                 setOnClickListener { openInput(inp) }
             }
@@ -343,7 +343,7 @@ class MainActivity : Activity() {
         Logos.into(logo, club.logo)
         top.addView(logo, Ui.lp(Ui.px(58), Ui.px(58)))
         top.addView(Ui.text(this, 34f, Ui.TEXT, bold = true).apply {
-            text = club.name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(Ui.px(16), 0, 0, 0)
+            text = club.name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPaddingRelative(Ui.px(16), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
         card.addView(top)
         if (f == null) {

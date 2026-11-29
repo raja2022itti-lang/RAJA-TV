@@ -100,7 +100,7 @@ object Layouts {
             inner.addView(ImageView(a).apply { setImageDrawable(app.banner); scaleType = ImageView.ScaleType.FIT_CENTER },
                 LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         } else {
-            val s = if (big) 150 else 84
+            val s = if (big) 150 else 72
             inner.addView(ImageView(a).apply { setImageDrawable(app.icon) }, LinearLayout.LayoutParams(Ui.px(s), Ui.px(s)))
         }
         if (app.banner == null || withName) {
@@ -198,7 +198,7 @@ object Layouts {
             Ui.card(item, 18f)
             item.addView(ImageView(a).apply { setImageDrawable(app.icon) }, lp(Ui.px(52), Ui.px(52)))
             item.addView(Ui.text(a, 32f, Ui.TEXT, bold = true).apply {
-                text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(Ui.px(18), 0, 0, 0)
+                text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPaddingRelative(Ui.px(18), 0, 0, 0)
             })
             val base = item.onFocusChangeListener
             item.setOnFocusChangeListener { v, has -> base?.onFocusChange(v, has); if (has) show(app) }
@@ -242,8 +242,8 @@ object Layouts {
         col.addView(View(a), lp(1, Ui.px(260))) // leaves the Sadu background showing
         val r = hbox(a)
         val shown = apps.take(10)
-        shown.forEachIndexed { i, app -> r.addView(tile(a, app), lp(Ui.px(250), Ui.px(140), if (i == 0) 0 else Ui.px(20))) }
-        r.addView(allTile(a, "الكل"), lp(Ui.px(160), Ui.px(140), if (shown.isEmpty()) 0 else Ui.px(20)))
+        shown.forEachIndexed { i, app -> r.addView(tile(a, app), lp(Ui.px(250), Ui.px(160), if (i == 0) 0 else Ui.px(20))) }
+        r.addView(allTile(a, "الكل"), lp(Ui.px(160), Ui.px(160), if (shown.isEmpty()) 0 else Ui.px(20)))
         val bar = FrameLayout(a).apply { background = Ui.box(Color.argb(0xB0, 0x05, 0x14, 0x0D), 34f) }
         bar.addView(hscroll(a, r))
         col.addView(bar, lp(Ui.MATCH, Ui.WRAP))
@@ -267,8 +267,8 @@ object Layouts {
         col.addView(Ui.section(a, "كل التطبيقات"))
         val r2 = hbox(a)
         val shown = apps.take(12)
-        shown.forEachIndexed { i, app -> r2.addView(tile(a, app), lp(Ui.px(260), Ui.px(130), if (i == 0) 0 else Ui.px(20))) }
-        r2.addView(allTile(a, "المزيد"), lp(Ui.px(180), Ui.px(130), if (shown.isEmpty()) 0 else Ui.px(20)))
+        shown.forEachIndexed { i, app -> r2.addView(tile(a, app), lp(Ui.px(260), Ui.px(160), if (i == 0) 0 else Ui.px(20))) }
+        r2.addView(allTile(a, "المزيد"), lp(Ui.px(180), Ui.px(160), if (shown.isEmpty()) 0 else Ui.px(20)))
         col.addView(hscroll(a, r2))
         return col
     }
@@ -383,7 +383,7 @@ object Layouts {
             Ui.card(item, 16f)
             item.addView(ImageView(a).apply { setImageDrawable(app.icon) }, lp(Ui.px(48), Ui.px(48)))
             item.addView(Ui.text(a, 32f, Ui.TEXT, bold = true).apply {
-                text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(Ui.px(18), 0, 0, 0)
+                text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPaddingRelative(Ui.px(18), 0, 0, 0)
             })
             list.addView(item, lp(Ui.px(470), Ui.px(70), 0, if (i == 0) 0 else Ui.px(10)))
         }
@@ -433,7 +433,7 @@ object Layouts {
             }
             val head = hbox(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(Ui.px(6), 0, Ui.px(6), Ui.px(14)) }
             head.addView(Ui.icon(a, CAT_ICONS[g], 36, Ui.GOLD))
-            head.addView(Ui.text(a, 30f, Ui.TEXT, bold = true).apply { text = CAT_NAMES[g]; setPadding(Ui.px(12), 0, 0, 0) })
+            head.addView(Ui.text(a, 30f, Ui.TEXT, bold = true).apply { text = CAT_NAMES[g]; setPaddingRelative(Ui.px(12), 0, 0, 0) })
             col.addView(head)
             val list = groups[g]
             val shown = list.take(if (list.size > 6) 5 else 6)
@@ -449,13 +449,13 @@ object Layouts {
                 Ui.card(item, 14f)
                 item.addView(ImageView(a).apply { setImageDrawable(app.icon) }, lp(Ui.px(46), Ui.px(46)))
                 item.addView(Ui.text(a, 30f, Ui.TEXT, bold = true).apply {
-                    text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(Ui.px(14), 0, 0, 0)
+                    text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPaddingRelative(Ui.px(14), 0, 0, 0)
                 })
-                col.addView(item, lp(Ui.px(370), Ui.px(66), 0, if (i == 0) 0 else Ui.px(10)))
+                col.addView(item, lp(Ui.px(410), Ui.px(66), 0, if (i == 0) 0 else Ui.px(10)))
             }
             if (list.size > shown.size) col.addView(allTile(a, "المزيد (" + Ui.ar(list.size - shown.size) + ")").apply {
                 (this as LinearLayout).orientation = LinearLayout.HORIZONTAL
-            }, lp(Ui.px(370), Ui.px(66), 0, Ui.px(10)))
+            }, lp(Ui.px(410), Ui.px(66), 0, Ui.px(10)))
             r.addView(col, lp(Ui.WRAP, Ui.WRAP, if (first) 0 else Ui.px(22)))
             first = false
         }

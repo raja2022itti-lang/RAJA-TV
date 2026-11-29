@@ -50,7 +50,7 @@ class LayoutPickerActivity : Activity() {
                 clipToOutline = true
                 background = Ui.box(Color.BLACK, 16f)
             }, Ui.lp(Ui.px(352), Ui.px(198)))
-            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.px(30), 0, Ui.px(20), 0) }
+            val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPaddingRelative(Ui.px(30), 0, Ui.px(20), 0) }
             texts.addView(Ui.text(this, 42f, Ui.TEXT, bold = true).apply { text = Layouts.label(o.no) })
             texts.addView(Ui.text(this, 32f, Ui.TEXT_SOFT).apply { text = o.desc; setPadding(0, Ui.px(10), 0, 0) })
             row.addView(texts, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
