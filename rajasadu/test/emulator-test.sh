@@ -67,7 +67,7 @@ adb exec-out screencap -p > "$OUT/favourites_added.png"
 log "look picker with the remote (الإعدادات ← تخصيص الواجهة ← شكل الواجهة)"
 adb shell am force-stop $PKG
 start --ei theme 0 --ei layout -1 --ez noprompt true
-for i in 1 2 3 4 5 6; do f=$(focused); [ "$f" = '"الإعدادات"' ] && break; key DPAD_UP; done
+for i in 1 2 3 4 5 6 7 8; do f=$(focused); [ "$f" = '"الإعدادات"' ] && break; if [ "$f" = '"بحث"' ]; then key DPAD_LEFT; else key DPAD_UP; fi; done
 [ "$(focused)" = '"الإعدادات"' ] && ok "reached the settings button" || bad "could not reach settings ($(focused))"
 key DPAD_CENTER; sleep 2
 for i in 1 2 3 4 5 6 7 8; do f=$(focused); [ "$f" = '"تخصيص الواجهة"' ] && break; key DPAD_DOWN; done
@@ -104,7 +104,7 @@ first=$(focused)
 adb exec-out screencap -p > "$OUT/after_move.png"
 
 log "hide system apps"
-c0=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | grep -vc ':')
+c0=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | grep -c 'app\|"[A-Z]')
 adb shell am force-stop $PKG; start --ez noprompt true --ez hide true
 dump; c1=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | grep -vc ':')
 [ "$c1" -lt "$c0" ] && ok "fewer cards with system apps hidden ($c0 -> $c1)" || bad "hiding changed nothing ($c0 -> $c1)"

@@ -579,7 +579,9 @@ class MainActivity : Activity() {
         val v = if (t != null) root.findViewWithTag<View>(t) else null
         if (v != null) { v.requestFocus(); return }
         // The first app card (never a scroll container).
-        val first = appsArea.getFocusables(View.FOCUS_FORWARD).firstOrNull { (it.tag as? String)?.contains(':') == true }
+        val all = appsArea.getFocusables(View.FOCUS_FORWARD)
+        val first = all.firstOrNull { (it.tag as? String)?.let { t -> t.startsWith("hero:") || t.startsWith("app:") || t.startsWith("nav:petals") || t.startsWith("nav:stage") } == true }
+            ?: all.firstOrNull { (it.tag as? String)?.contains(':') == true }
         first?.requestFocus()
     }
 
