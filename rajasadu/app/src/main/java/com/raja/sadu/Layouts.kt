@@ -128,17 +128,19 @@ object Layouts {
 
     /** Holding OK on an app adds it to (or removes it from) the favourites; a short press still opens it. */
     fun favKey(a: MainActivity, v: View, app: App) {
-        v.setOnKeyListener { view, code, e ->
-            val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
-            when {
-                !ok -> false
-                e.action == KeyEvent.ACTION_DOWN && e.repeatCount >= 1 && !held.contains(view) -> {
-                    held.add(view); view.isPressed = false; a.toggleFavourite(app); true
-                }
-                e.action == KeyEvent.ACTION_DOWN && held.contains(view) -> true
-                e.action == KeyEvent.ACTION_UP && held.remove(view) -> { view.isPressed = false; true }
-                else -> false
+        v.setOnKeyListener { view, code, e -> favHandle(a, view, code, e, app) }
+    }
+
+    fun favHandle(a: MainActivity, view: View, code: Int, e: KeyEvent, app: App): Boolean {
+        val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+        return when {
+            !ok -> false
+            e.action == KeyEvent.ACTION_DOWN && e.repeatCount >= 1 && !held.contains(view) -> {
+                held.add(view); view.isPressed = false; a.toggleFavourite(app); true
             }
+            e.action == KeyEvent.ACTION_DOWN && held.contains(view) -> true
+            e.action == KeyEvent.ACTION_UP && held.remove(view) -> { view.isPressed = false; true }
+            else -> false
         }
     }
 

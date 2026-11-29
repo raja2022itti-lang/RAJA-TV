@@ -28,6 +28,8 @@ class CustomizeActivity : Activity() {
         }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.px(120), Ui.px(50), Ui.px(120), Ui.px(60)) }
         col.addView(Ui.text(this, 60f, Ui.TEXT, bold = true).apply { text = "تخصيص الواجهة" })
+        item(col, "gallery") { startActivity(Intent(this, GalleryActivity::class.java)) }.text = "معرض الواجهات  ·  واجهات المدن والمباريات"
+        item(col, "calib").text = "ضبط الصورة حسب مقاس الشاشة"
         themeRow = item(col, "theme") { startActivity(Intent(this, PickerActivity::class.java).putExtra("mode", "theme")) }
         layoutRow = item(col, "layout") { startActivity(Intent(this, PickerActivity::class.java).putExtra("mode", "layout")) }
         item(col, "edit").text = "تعديل الأماكن  ·  حرّك تطبيقاتك بالريموت"
@@ -53,6 +55,11 @@ class CustomizeActivity : Activity() {
                 when (key) {
                     "edit" -> {
                         startActivity(Intent(this@CustomizeActivity, MainActivity::class.java).putExtra("edit", true)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                        finish()
+                    }
+                    "calib" -> {
+                        startActivity(Intent(this@CustomizeActivity, MainActivity::class.java).putExtra("calib", true)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                         finish()
                     }

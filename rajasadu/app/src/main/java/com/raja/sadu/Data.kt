@@ -84,6 +84,16 @@ object Prefs {
     fun order(c: Context): List<String> = p(c).getString("order", "").orEmpty().split(',').filter { it.isNotBlank() }
     fun setOrder(c: Context, list: List<String>) { p(c).edit().putString("order", list.joinToString(",")).commit() }
 
+    /** The gallery design shown as the home screen ("" = the usual looks). */
+    fun scene(c: Context): String = p(c).getString("scene", "").orEmpty()
+    fun setScene(c: Context, key: String) { p(c).edit().putString("scene", key).commit() }
+
+    /** Screen fitting for this TV: size (0.80–1.00) and shifts in reference pixels; applies to every look. */
+    fun calScale(c: Context): Float = p(c).getFloat("calS", 1f)
+    fun calX(c: Context): Int = p(c).getInt("calX", 0)
+    fun calY(c: Context): Int = p(c).getInt("calY", 0)
+    fun setCal(c: Context, s: Float, x: Int, y: Int) { p(c).edit().putFloat("calS", s).putInt("calX", x).putInt("calY", y).commit() }
+
     fun hideSystem(c: Context): Boolean = p(c).getBoolean("hideSystem", false)
     fun setHideSystem(c: Context, on: Boolean) { p(c).edit().putBoolean("hideSystem", on).commit() }
 
@@ -252,6 +262,29 @@ object Schedule {
                 st == "in", st == "post", score, m.optString("d").contains("TBD", ignoreCase = true)))
         }
         return out.sortedWith(compareBy<Match>({ rank(it.code) }, { it.ko }))
+    }
+
+    private val EURO = setOf("eng.1", "esp.1", "ita.1", "ger.1", "fra.1", "por.1", "ned.1")
+
+    /**
+     * Matches for a gallery design: Saturday or Sunday of the European leagues, Champions League on Tuesday and
+     * Wednesday (the next such day, Saudi time), or today's matches for the city designs.
+     */
+    fun forScene(c: Context, kind: Int): List<Match> {
+        if (kind == 0) return today(c)
+        val (codes, days) = when (kind) {
+            1 -> EURO to setOf(Calendar.SATURDAY)
+            2 -> EURO to setOf(Calendar.SUNDAY)
+            else -> setOf("uefa.champions") to setOf(Calendar.TUESDAY, Calendar.WEDNESDAY)
+        }
+        val tz = TimeZone.getTimeZone("Asia/Riyadh")
+        for (off in 0..7) {
+            val day = Calendar.getInstance(tz).apply { add(Calendar.DAY_OF_MONTH, off) }
+            if (day.get(Calendar.DAY_OF_WEEK) !in days) continue
+            val list = today(c, offset = off).filter { it.code in codes }
+            if (list.any { !it.done }) return list
+        }
+        return emptyList()
     }
 
     /** Arabic search key: no "ال", hamza forms and taa marbuta folded, lower case for Latin names. */

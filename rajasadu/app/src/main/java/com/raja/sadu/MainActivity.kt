@@ -50,6 +50,14 @@ class MainActivity : Activity() {
     private var editMode = false
     private var picked: App? = null
     private lateinit var themeChip: TextView
+    private lateinit var stage: FrameLayout
+    private lateinit var sceneHost: FrameLayout
+    private var sceneView: SceneView? = null
+    private var shownScene: String? = null
+    private var sceneMatches: List<Match> = emptyList()
+    private lateinit var calPanel: LinearLayout
+    private lateinit var markers: View
+    private var calS = 1f; private var calX = 0; private var calY = 0
     private lateinit var gDate: TextView
     private lateinit var navBar: View
     private lateinit var greetRow: View
@@ -118,6 +126,8 @@ class MainActivity : Activity() {
         if (i.hasExtra("hide")) Prefs.setHideSystem(this, i.getBooleanExtra("hide", false))
         val th = i.getIntExtra("theme", -1)
         if (th in 0..18) Prefs.setTheme(this, th)
+        if (i.hasExtra("scene")) Prefs.setScene(this, i.getStringExtra("scene").orEmpty())
+        if (i.getBooleanExtra("calib", false)) uiHandler.postDelayed({ openCalibration() }, 1500)
         if (i.getBooleanExtra("edit", false)) { editMode = true; picked = null; if (allApps.isNotEmpty()) showApps() }
     }
 
@@ -134,7 +144,14 @@ class MainActivity : Activity() {
             setPadding(Ui.px(100), Ui.px(46), Ui.px(100), Ui.px(70))
         }
         scroll.addView(col)
-        root.addView(scroll, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        // Everything on screen sits in «stage», which the screen fitting scales and shifts as one.
+        stage = FrameLayout(this)
+        stage.addView(scroll, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        sceneHost = FrameLayout(this).apply { visibility = View.GONE; setBackgroundColor(Color.BLACK) }
+        stage.addView(sceneHost, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        markers = CornerMarks(this).apply { visibility = View.GONE }
+        stage.addView(markers, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        root.addView(stage, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
 
         // Header: logo and name on the right; settings, network and clock on the left.
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -230,6 +247,8 @@ class MainActivity : Activity() {
 
         buildSaver()
         root.addView(saver, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        buildCalibration()
+        applyCalibration(Prefs.calScale(this), Prefs.calX(this), Prefs.calY(this))
     }
 
     private fun row(): LinearLayout = LinearLayout(this).apply {
@@ -247,6 +266,7 @@ class MainActivity : Activity() {
     // ---------- clock, greeting, date ----------
 
     private fun tick() {
+        sceneView?.tick()
         clock.text = Dates.clock(this, western = shownTheme > 0)
         gDate.text = Dates.gregorian()
         greeting.text = Dates.greeting()
@@ -324,6 +344,26 @@ class MainActivity : Activity() {
     }
 
     private fun showApps() {
+        val sc = Scenes.of(Prefs.scene(this))
+        shownScene = sc?.key ?: ""
+        if (sc != null) {
+            apps = arranged(false)
+            shownLayout = Prefs.layout(this); shownTheme = Prefs.theme(this); shownHide = Prefs.hideSystem(this)
+            scroll.visibility = View.GONE
+            sceneHost.visibility = View.VISIBLE
+            sceneHost.removeAllViews()
+            val v = SceneView(this, sc, apps, sceneMatches)
+            sceneView = v
+            sceneHost.addView(v, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+            val t = lastTag
+            val again = if (t != null) v.findViewWithTag<View>(t) else null
+            (again ?: v.findViewWithTag<View>("app:" + (apps.firstOrNull()?.pkg ?: "")))?.requestFocus()
+            return
+        }
+        sceneView = null
+        sceneHost.removeAllViews()
+        sceneHost.visibility = View.GONE
+        scroll.visibility = View.VISIBLE
         applyTheme()
         shownHide = Prefs.hideSystem(this)
         apps = arranged(false)
@@ -369,6 +409,88 @@ class MainActivity : Activity() {
         if (packageManager.getLaunchIntentForPackage("com.raja.tv") == null && packageManager.getLeanbackLaunchIntentForPackage("com.raja.tv") == null) {
             Toast.makeText(this, "ثبّت RAJA TV لمشاهدة المباريات", Toast.LENGTH_SHORT).show()
         } else openApp(this, "com.raja.tv", "RAJA TV")
+    }
+
+    // ---------- screen fitting (ضبط الصورة حسب مقاس الشاشة) ----------
+
+    private fun applyCalibration(sc: Float, x: Int, y: Int) {
+        calS = sc; calX = x; calY = y
+        stage.scaleX = sc; stage.scaleY = sc
+        stage.translationX = Ui.px(x).toFloat(); stage.translationY = Ui.px(y).toFloat()
+    }
+
+    private fun calRow(name: String, key: String, change: (Int) -> Unit): TextView = Ui.text(this, 34f, Color.WHITE, bold = true).apply {
+        contentDescription = "calib:$key"; gravity = Gravity.CENTER
+        setPadding(Ui.px(30), Ui.px(14), Ui.px(30), Ui.px(14))
+        isFocusable = true; isFocusableInTouchMode = true
+        setOnFocusChangeListener { v, has -> v.background = if (has) Ui.box(Color.argb(0x55, 255, 255, 255), 20f, Ui.GOLD, 3f) else null }
+        setOnKeyListener { _, code, e ->
+            if (e.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> { change(-1); updateCal(); true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { change(1); updateCal(); true }
+                else -> false
+            }
+        }
+        tag = name
+    }
+
+    private lateinit var calSize: TextView
+    private lateinit var calH: TextView
+    private lateinit var calV: TextView
+
+    private fun buildCalibration() {
+        calPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            background = Ui.box(Color.argb(0xEE, 0x08, 0x0A, 0x10), 30f, Color.argb(0x80, 255, 255, 255), 2f)
+            setPadding(Ui.px(40), Ui.px(30), Ui.px(40), Ui.px(30))
+            visibility = View.GONE
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        calPanel.addView(Ui.text(this, 40f, Color.WHITE, bold = true).apply { text = "ضبط الصورة حسب مقاس الشاشة" })
+        calPanel.addView(Ui.text(this, 28f, Ui.TEXT_SOFT).apply { text = "يمين ويسار للتغيير · لازم تشوف العلامات الأربع كاملة"; setPadding(0, Ui.px(8), 0, Ui.px(14)) })
+        calSize = calRow("size", "size") { d -> calS = (calS + d * 0.01f).coerceIn(0.80f, 1.0f) }
+        calH = calRow("h", "h") { d -> calX = (calX + d * 4).coerceIn(-120, 120) }
+        calV = calRow("v", "v") { d -> calY = (calY + d * 4).coerceIn(-120, 120) }
+        calPanel.addView(calSize); calPanel.addView(calH); calPanel.addView(calV)
+        val btns = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, Ui.px(18), 0, 0) }
+        fun btn(t: String, key: String, act: () -> Unit) = Ui.text(this, 30f, Color.WHITE, bold = true).apply {
+            text = t; contentDescription = "calib:$key"; gravity = Gravity.CENTER
+            setPadding(Ui.px(26), Ui.px(12), Ui.px(26), Ui.px(12))
+            isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+            background = Ui.box(Color.argb(0x40, 255, 255, 255), 30f)
+            setOnFocusChangeListener { v, has -> v.background = Ui.box(Color.argb(if (has) 0x80 else 0x40, 255, 255, 255), 30f, if (has) Ui.GOLD else 0, if (has) 3f else 0f) }
+            setOnClickListener { act() }
+        }
+        btns.addView(btn("ملاءمة تلقائية", "auto") { calS = 0.95f; calX = 0; calY = 0; updateCal() })
+        btns.addView(btn("حفظ", "save") { closeCalibration(save = true) }, Ui.lp(Ui.WRAP, Ui.WRAP).apply { marginStart = Ui.px(16) })
+        btns.addView(btn("استعادة الافتراضي", "reset") { calS = 1f; calX = 0; calY = 0; updateCal() }, Ui.lp(Ui.WRAP, Ui.WRAP).apply { marginStart = Ui.px(16) })
+        calPanel.addView(btns)
+        root.addView(calPanel, FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.CENTER))
+    }
+
+    private fun updateCal() {
+        applyCalibration(calS, calX, calY)
+        calSize.text = "الحجم:  ‹ " + Ui.ar(Math.round(calS * 100)) + "٪ ›"
+        calH.text = "الإزاحة الأفقية:  ‹ " + Ui.ar(calX) + " ›"
+        calV.text = "الإزاحة الرأسية:  ‹ " + Ui.ar(calY) + " ›"
+    }
+
+    fun openCalibration() {
+        calPanel.visibility = View.VISIBLE
+        markers.visibility = View.VISIBLE
+        updateCal()
+        calSize.requestFocus()
+    }
+
+    private fun closeCalibration(save: Boolean) {
+        if (save) {
+            Prefs.setCal(this, calS, calX, calY)
+            Toast.makeText(this, "انحفظ مقاس الشاشة لكل الواجهات", Toast.LENGTH_SHORT).show()
+        } else applyCalibration(Prefs.calScale(this), Prefs.calX(this), Prefs.calY(this))
+        calPanel.visibility = View.GONE
+        markers.visibility = View.GONE
+        restoreFocus()
     }
 
     fun openAllApps() = startActivity(Intent(this, AllAppsActivity::class.java))
@@ -440,10 +562,13 @@ class MainActivity : Activity() {
             val t = Schedule.today(this)
             val u = Schedule.today(this, "uefa.champions", 7).ifEmpty { t }
             val tm = Schedule.today(this, offset = 1)
+            val sk = Scenes.of(Prefs.scene(this))
+            val sm = if (sk != null) Schedule.forScene(this, sk.kind) else emptyList()
             uiHandler.post {
                 if (clubs.isNotEmpty()) showFixtures(f, true)
-                val changed = t.map { it.id + it.score } != today.map { it.id + it.score } || u.map { it.id } != uclMatches.map { it.id }
-                today = t; uclMatches = u; tomorrowMatches = tm
+                val changed = t.map { it.id + it.score } != today.map { it.id + it.score } || u.map { it.id } != uclMatches.map { it.id } ||
+                    sm.map { it.id + it.score } != sceneMatches.map { it.id + it.score }
+                today = t; uclMatches = u; tomorrowMatches = tm; sceneMatches = sm
                 if (changed && allApps.isNotEmpty() && !editMode) showApps()
             }
         }
@@ -553,6 +678,10 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         resetIdle()
+        if (calPanel.visibility == View.VISIBLE && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP) closeCalibration(save = false)
+            return true
+        }
         if (saver.visibility == View.VISIBLE) {
             if (event.action == KeyEvent.ACTION_UP) saver.visibility = View.GONE
             return true
@@ -575,6 +704,11 @@ class MainActivity : Activity() {
     // ---------- lifecycle ----------
 
     fun restoreFocus() {
+        sceneView?.let { v ->
+            val t = lastTag
+            ((if (t != null) v.findViewWithTag<View>(t) else null) ?: v.findViewWithTag<View>("app:" + (apps.firstOrNull()?.pkg ?: "")))?.requestFocus()
+            return
+        }
         val t = lastTag
         val v = if (t != null) root.findViewWithTag<View>(t) else null
         if (v != null) { v.requestFocus(); return }
@@ -595,7 +729,7 @@ class MainActivity : Activity() {
         uiHandler.removeCallbacks(fixturesRun)
         tickRun.run()
         fixturesRun.run()
-        if (shownLayout != -1 && (Prefs.layout(this) != shownLayout || Prefs.theme(this) != shownTheme || Prefs.hideSystem(this) != shownHide)) showApps()
+        if (shownLayout != -1 && (Prefs.scene(this) != shownScene || Prefs.layout(this) != shownLayout || Prefs.theme(this) != shownTheme || Prefs.hideSystem(this) != shownHide)) showApps()
         else if (shownTheme != -1) Ui.theme = Themes.of(shownTheme)
         restoreFocus()
         resetIdle()

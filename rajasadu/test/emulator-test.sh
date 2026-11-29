@@ -8,7 +8,7 @@ PKG=com.raja.sadu
 log() { echo "$*" | tee -a "$LOG"; }
 key() { adb shell input keyevent "$@"; sleep 1; }
 start() { adb shell am start -W -n $PKG/.MainActivity "$@" > /dev/null 2>&1; sleep 4
-  for w in 1 2 3 4 5; do dump; grep -q 'content-desc="layout:' /tmp/u.xml && break; sleep 2; done; }
+  for w in 1 2 3 4 5; do dump; grep -q 'content-desc="layout:\|content-desc="scene:' /tmp/u.xml && break; sleep 2; done; }
 dump() { adb shell uiautomator dump /sdcard/u.xml > /dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; }
 focused() { dump; tr '>' '\n' < /tmp/u.xml | grep 'focused="true"' | grep -o 'content-desc="[^"]*"' | head -1 | sed 's/content-desc=//'; }
 has() { grep -c "content-desc=\"$1\"" /tmp/u.xml; }
@@ -115,6 +115,17 @@ dump; c2=$(grep -o 'content-desc="[^"]*"' /tmp/u.xml | grep -vc ':')
 [ "$c2" -eq "$c0" ] && ok "apps came back when the switch was turned off ($c2)" || bad "apps did not come back ($c2 vs $c0)"
 f=$(focused); [ "$f" = "$b1" ] && ok "moved order still in place after showing system apps again" || log "  · first card now $f"
 
+log "screen fitting (ضبط الصورة حسب مقاس الشاشة)"
+adb shell am force-stop $PKG; start --ez noprompt true --ez calib true; sleep 2
+f=$(focused); [ "$f" = '"calib:size"' ] && ok "fitting panel opens on the size row" || bad "fitting focus: $f"
+for i in 1 2 3 4 5; do key DPAD_LEFT; done
+adb exec-out screencap -p > "$OUT/calibration_95.png"
+for i in 1 2 3 4 5 6; do f=$(focused); [ "$f" = '"calib:save"' ] && break; key DPAD_DOWN; f=$(focused); [ "$f" = '"calib:save"' ] && break; key DPAD_LEFT; done
+f=$(focused); [ "$f" = '"calib:save"' ] && ok "reached حفظ" || bad "could not reach حفظ ($f)"
+key DPAD_CENTER; sleep 1
+cs=$(adb shell run-as $PKG cat shared_prefs/raja.xml | grep -o 'calS" value="[0-9.]*' | grep -o '[0-9.]*$')
+[ "$cs" = "0.95" ] && ok "size 95% saved" || bad "saved size: $cs"
+
 log "after rebooting the emulator"
 adb reboot; adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done; sleep 10
 adb shell wm density 320
@@ -122,6 +133,34 @@ start --ez noprompt true
 dump; [ "$(has layout:01)" -ge 1 ] && ok "layout kept after reboot" || bad "layout lost after reboot"
 f=$(focused); [ "$f" = "$b1" ] && ok "app order kept after reboot" || bad "order after reboot: $f"
 adb exec-out screencap -p > "$OUT/after_reboot.png"
+
+cs=$(adb shell run-as $PKG cat shared_prefs/raja.xml | grep -o 'calS" value="[0-9.]*' | grep -o '[0-9.]*$')
+[ "$cs" = "0.95" ] && ok "screen size kept after reboot ($cs)" || bad "screen size after reboot: $cs"
+
+log "gallery designs (معرض الواجهات)"
+for SC in masmak jeddah ula baha farasan street seats cafe tram uclgate uclhall; do
+  adb shell am force-stop $PKG
+  start --es scene $SC --ez noprompt true
+  dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown" || bad "$SC not shown"
+  f0=$(focused); [ -n "$f0" ] && ok "$SC: focus on $f0" || bad "$SC: nothing focused"
+  adb exec-out screencap -p > "$OUT/scene_$SC.png"
+done
+
+log "four places in a row, then the fifth and sixth (ترام المباراة) — recorded"
+adb shell am force-stop $PKG
+start --es scene tram --ez noprompt true
+adb shell screenrecord --time-limit 40 --bit-rate 4000000 /sdcard/demo.mp4 &
+REC=$!
+sleep 2
+s1=$(focused); key DPAD_RIGHT; s2=$(focused); key DPAD_RIGHT; s3=$(focused); key DPAD_RIGHT; s4=$(focused)
+sleep 1; key DPAD_RIGHT; s5=$(focused); sleep 1; key DPAD_RIGHT; s6=$(focused)
+log "  · 1:$s1 2:$s2 3:$s3 4:$s4 5:$s5 6:$s6"
+[ -n "$s5" ] && [ "$s5" != "$s4" ] && [ "$s6" != "$s5" ] && ok "moving past the fourth slides the row (5th then 6th chosen)" || bad "row did not slide"
+dump; [ "$(has "$(echo $s1 | tr -d '"')")" -eq 0 ] && ok "first app left the screen after two steps" || log "  · first app still shown"
+adb exec-out screencap -p > "$OUT/tram_sixth.png"
+sleep 1; key DPAD_CENTER; sleep 4
+t=$(top); case "$t" in $PKG/*) bad "OK on $s6 stayed in RAJA OS ($t)";; *) ok "OK on $s6 opened $t";; esac
+sleep 3; wait $REC 2>/dev/null; adb pull /sdcard/demo.mp4 "$OUT/demo_tram.mp4" > /dev/null 2>&1 && ok "recording saved" || bad "no recording"
 
 log "RESULT: $pass passed, $fail failed"
 exit 0
