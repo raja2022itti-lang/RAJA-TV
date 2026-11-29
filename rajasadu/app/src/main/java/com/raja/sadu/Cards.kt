@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 /** See-through app cards that suit each design: glass, rose, mountain stone or a match ticket. */
 object Cards {
     fun style(key: String): String = when (key) {
+        "okaz" -> "woven"
         "shubra", "shafa" -> "rose"
         "dheeayn", "hegra" -> "mountain"
         "street", "seats", "cafe", "tram", "gate", "hall" -> "ticket"

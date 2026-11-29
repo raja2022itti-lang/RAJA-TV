@@ -29,6 +29,9 @@ class SceneView(
     private val oy = 0f
     private var offset = 0
     private val slotViews = ArrayList<FrameLayout>()
+    private val lampViews = ArrayList<List<View>>()
+    private val woven get() = Cards.style(s.key) == "woven"
+    private val CREAM = Color.rgb(0xF4, 0xE6, 0xC4)
     private val clockText = Ui.text(a, 40f, Color.WHITE, bold = true)
     private val dateText = Ui.text(a, 24f, Ui.TEXT_SOFT)
     private val appSlots: Int = s.slots.size - (if (s.allSlot >= 0) 1 else 0) - (if (s.settingsSlot >= 0) 1 else 0)
@@ -69,6 +72,17 @@ class SceneView(
             }, LinearLayout.LayoutParams(Ui.WRAP, Ui.MATCH).apply { marginStart = Ui.px(12) })
         }
         put(tabs, R4(380, 40, 1890, 100))
+        // Lanterns over the places (Okaz): the chosen stall's lantern lights its cloth.
+        s.lamps.forEachIndexed { i, lr ->
+            val cone = View(a).apply { alpha = 0f; background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(0x60, 0xFF, 0xC8, 0x60), Color.argb(0x18, 0xFF, 0xC0, 0x50), 0)) }
+            s.slots.getOrNull(i)?.let { sr -> put(cone, R4(sr.l, lr.t + lr.h / 2, sr.r, sr.b)) }
+            val glow = View(a).apply { alpha = 0f; background = android.graphics.drawable.GradientDrawable().apply {
+                gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT; gradientRadius = px(lr.w) / 2f
+                colors = intArrayOf(Color.argb(0xF0, 0xFF, 0xE2, 0x9A), Color.argb(0x70, 0xFF, 0xB0, 0x40), 0) } }
+            put(glow, lr)
+            lampViews.add(listOf(cone, glow))
+        }
         // App places.
         s.slots.forEachIndexed { i, r ->
             val f = FrameLayout(a)
@@ -131,6 +145,12 @@ class SceneView(
         }
     }
 
+    /** An app's name stitched under its symbol, readable from the sofa. */
+    private fun wovenLabel(t: String): TextView = Ui.text(a, 40f, CREAM, bold = true).apply {
+        text = t; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+        setShadowLayer(6f, 0f, 3f, Color.argb(0xC0, 0x20, 0x06, 0x04))
+    }
+
     private fun shortcut(k: String) {
         when (k) {
             "all" -> a.openAllApps()
@@ -146,9 +166,17 @@ class SceneView(
         dateText.text = Dates.gregorian()
     }
 
-    private fun styleSlot(f: FrameLayout) {
+    private fun styleSlot(f: FrameLayout, idx: Int = slotViews.indexOf(f)) {
         val rad = s.radius * k / Ui.s
         f.isFocusable = true; f.isFocusableInTouchMode = true; f.isClickable = true
+        if (woven) {
+            f.background = null
+            f.setOnFocusChangeListener { v, has ->
+                lampViews.getOrNull(idx)?.forEach { it.animate().alpha(if (has) 1f else 0f).setDuration(220).start() }
+                v.animate().scaleX(if (has) 1.04f else 1f).scaleY(if (has) 1.04f else 1f).setDuration(160).start()
+            }
+            return
+        }
         val st = Cards.style(s.key)
         f.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
         f.background = Cards.bg(st, s.accent, rad * Ui.s, false)
@@ -185,8 +213,14 @@ class SceneView(
                 f.tag = "short:" + sc.first; f.contentDescription = sc.second
                 f.addView(LinearLayout(a).apply {
                     orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                    addView(Ui.icon(a, sc.third, 48))
-                    addView(Ui.text(a, 28f, Ui.TEXT, bold = true).apply { text = sc.second; maxLines = 1; gravity = Gravity.CENTER })
+                    if (woven) {
+                        val sz = (minOf(f.layoutParams.width, f.layoutParams.height) * 0.45f).toInt()
+                        addView(ImageView(a).apply { setImageBitmap(Woven.stitch(a, "short:" + sc.first, a.getDrawable(sc.third), sz)) }, LinearLayout.LayoutParams(sz, sz))
+                        addView(wovenLabel(sc.second))
+                    } else {
+                        addView(Ui.icon(a, sc.third, 48))
+                        addView(Ui.text(a, 28f, Ui.TEXT, bold = true).apply { text = sc.second; maxLines = 1; gravity = Gravity.CENTER })
+                    }
                 }, LayoutParams(Ui.MATCH, Ui.MATCH))
                 f.setOnClickListener { shortcut(sc.first) }
                 f.setOnKeyListener(null)
@@ -194,7 +228,15 @@ class SceneView(
             }
             f.tag = "app:" + app.pkg; f.contentDescription = app.label
             val inner = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(Ui.px(10), Ui.px(6), Ui.px(10), Ui.px(6)) }
-            run {
+            if (woven) {
+                val w = f.layoutParams.width; val h = f.layoutParams.height
+                val res = Woven.symbol(a, app.pkg, app.label)
+                inner.addView(ImageView(a).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    if (res != 0) setImageResource(res) else setImageBitmap(Woven.stitch(a, app.pkg, app.icon, (minOf(w, h) * 0.55f).toInt()))
+                }, LinearLayout.LayoutParams((w * 0.82f).toInt(), (h * 0.62f).toInt()))
+                inner.addView(wovenLabel(app.label), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).apply { topMargin = Ui.px(10) })
+            } else run {
                 val sz = (minOf(f.layoutParams.width, f.layoutParams.height) * 0.45f).toInt()
                 inner.addView(ImageView(a).apply { setImageDrawable(app.icon) }, LinearLayout.LayoutParams(sz, sz))
                 inner.addView(Ui.text(a, 28f, Ui.TEXT, bold = true).apply { text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER },

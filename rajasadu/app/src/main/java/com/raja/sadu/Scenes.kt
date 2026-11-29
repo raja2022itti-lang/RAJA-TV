@@ -28,6 +28,7 @@ class Scene(
     val allSlot: Int = -1,        // a place that always opens «كل التطبيقات»
     val settingsSlot: Int = -1,   // a place that always opens the TV's settings
     val cardColor: Int = 0xE6101214.toInt(),
+    val lamps: List<R4> = emptyList(),   // a lantern over each place that lights up when chosen
 ) {
     fun image(c: android.content.Context): Int = c.resources.getIdentifier("scene_$key", "drawable", c.packageName)
     fun thumb(c: android.content.Context): Int = c.resources.getIdentifier("scene_${key}_t", "drawable", c.packageName)
@@ -44,9 +45,9 @@ object Scenes {
         Scene("shafa", "الطائف | ورد الشفا", 0, c(0xFFFF5FA8),
             listOf(r(258, 403, 688, 578), r(763, 445, 1125, 587), r(1183, 467, 1483, 595), r(355, 628, 825, 795), r(908, 637, 1283, 787), r(1342, 640, 1662, 773)),
             "grid", 26, allSlot = 4, settingsSlot = 5),
-        Scene("okaz", "الطائف | سوق عكاظ", 0, c(0xFFF2C14A),
-            listOf(r(175, 437, 550, 620), r(658, 500, 947, 620), r(1167, 500, 1443, 620), r(1542, 500, 1858, 620)),
-            "row", 26),
+        Scene("okaz", "الطائف | سوق عكاظ بنقوش السدو", 0, c(0xFFFFC870),
+            listOf(r(115, 404, 431, 758), r(576, 404, 886, 758), r(1031, 404, 1352, 758), r(1495, 404, 1840, 758)),
+            "row", 0, lamps = listOf(r(146, 276, 386, 516), r(611, 265, 851, 505), r(1080, 276, 1320, 516), r(1554, 276, 1794, 516))),
         Scene("masmak", "الرياض | قصر المصمك", 0, c(0xFFF2B640),
             listOf(r(1525, 203, 1875, 387), r(1167, 203, 1508, 387), r(1525, 408, 1875, 595), r(1167, 408, 1508, 595), r(1167, 617, 1508, 797), r(1525, 617, 1875, 797)),
             "grid", 26, allSlot = 5),
