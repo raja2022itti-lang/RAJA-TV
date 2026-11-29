@@ -78,8 +78,185 @@ object MatchUi {
     }
 }
 
+/** «مباريات اليوم» as one dark pill bar with the label on the right (used by the later city layouts). */
+fun matchBar(a: MainActivity, list: List<Match>, title: String = "مباريات اليوم"): View? {
+    if (list.isEmpty()) return null
+    val bar = hbox(a).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        background = Ui.box(Color.argb(0xB8, 0, 0, 0), 40f, Ui.CARD_LINE, 1.5f)
+        setPadding(Ui.px(30), Ui.px(10), Ui.px(20), Ui.px(10))
+    }
+    bar.addView(Ui.text(a, 32f, Ui.TEXT, bold = true).apply { text = "⚽ $title" })
+    val r = hbox(a)
+    list.take(6).forEachIndexed { i, m ->
+        val item = hbox(a).apply {
+            gravity = Gravity.CENTER_VERTICAL; tag = "m:" + m.id; contentDescription = m.home + " ضد " + m.away
+            setPadding(Ui.px(18), Ui.px(4), Ui.px(18), Ui.px(4))
+            setOnClickListener { a.openRajaTv() }
+        }
+        Ui.card(item)
+        item.addView(MatchUi.logo(a, m.homeLogo, 44))
+        val mid = vbox(a).apply { gravity = Gravity.CENTER; setPadding(Ui.px(12), 0, Ui.px(12), 0) }
+        mid.addView(Ui.text(a, 30f, Ui.TEXT, bold = true).apply { text = m.home + "  -  " + m.away; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = Ui.px(380) })
+        mid.addView(Ui.text(a, 30f, Ui.GOLD, bold = true).apply { text = if (m.live || m.done) m.score else Dates.riyadhTime(m.ko) })
+        item.addView(mid)
+        item.addView(MatchUi.logo(a, m.awayLogo, 44))
+        r.addView(item, lp(Ui.WRAP, Ui.px(96), if (i == 0) 0 else Ui.px(16)))
+    }
+    bar.addView(hscroll(a, r), LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { marginStart = Ui.px(20) })
+    return bar
+}
+
 /** The city layouts that are new or differ from the first 11. */
 object City {
+
+    fun bar(a: MainActivity, block: View, today: List<Match>): View {
+        val col = vbox(a)
+        col.addView(block)
+        matchBar(a, today)?.let { col.addView(it, lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(18))) }
+        return col
+    }
+
+    /** A content banner: the featured app's picture, its name and «شاهد الآن». OK opens the app. */
+    fun hero(a: MainActivity, app: App?, w: Int, h: Int, sub: String = ""): View {
+        val card = FrameLayout(a).apply { tag = "hero:" + (app?.pkg ?: ""); contentDescription = app?.label ?: "" }
+        Ui.card(card)
+        if (app == null) return card
+        val row = hbox(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(Ui.px(36), Ui.px(24), Ui.px(24), Ui.px(24)) }
+        val texts = vbox(a)
+        texts.addView(Ui.text(a, 56f, Ui.TEXT, bold = true).apply { text = app.label; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        texts.addView(Ui.text(a, 30f, Ui.TEXT_SOFT).apply { text = sub.ifEmpty { "افتح " + app.label + " وكمّل مشاهدتك" }; maxLines = 2 })
+        texts.addView(Ui.text(a, 30f, Ui.TEXT, bold = true).apply {
+            text = "▶  شاهد الآن"; background = Ui.box(Color.argb(0x88, 0, 0, 0), 30f, Ui.GOLD, 2f)
+            setPadding(Ui.px(26), Ui.px(8), Ui.px(26), Ui.px(8))
+        }, lp(Ui.WRAP, Ui.WRAP, 0, Ui.px(18)))
+        row.addView(texts, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        row.addView(ImageView(a).apply { setImageDrawable(app.banner ?: app.icon); scaleType = ImageView.ScaleType.FIT_CENTER },
+            lp(Ui.px((w * 0.42f).toInt()), Ui.px(h - 60)))
+        card.addView(row, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        card.setOnClickListener { a.press(app) }
+        card.layoutParams = lp(Ui.px(w), Ui.px(h))
+        return card
+    }
+
+    private fun side(a: MainActivity, right: View, w: Int): View = hbox(a).apply {
+        addView(right, lp(Ui.px(w), Ui.WRAP))
+        addView(View(a), LinearLayout.LayoutParams(0, 1, 1f))
+    }
+
+    // 01 Taif: banner on the right, one row of apps, today's match cards.
+    fun taif(a: MainActivity, apps: List<App>, today: List<Match>): View {
+        val col = vbox(a)
+        col.addView(side(a, hero(a, Layouts.featuredApp(apps), 980, 330), 980), lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(16)))
+        col.addView(Layouts.row(a, apps, 8, 270, 120, null).apply { setPadding(0, 0, 0, 0) })
+        MatchUi.todayRow(a, today)?.let { col.addView(it) }
+        return col
+    }
+
+    // 02 Diriyah: the landmark through the arch on the left (drawn by the look), a 3×2 grid on the right.
+    fun diriyah(a: MainActivity, apps: List<App>, today: List<Match>): View {
+        val col = vbox(a)
+        col.addView(side(a, grid(a, apps, 3, 2, 300, 140), 1000), lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(30)))
+        MatchUi.todayRow(a, today)?.let { col.addView(it) }
+        return col
+    }
+
+    // 03 Abha: a wide banner on the right, slanted cards on two rows.
+    fun abha(a: MainActivity, apps: List<App>, today: List<Match>): View {
+        val col = vbox(a)
+        val rest = apps.drop(1)
+        col.addView(side(a, hero(a, Layouts.featuredApp(apps), 1000, 300), 1000), lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(14)))
+        col.addView(grid(a, rest.ifEmpty { apps }, 4, 2, 380, 104, skew = true))
+        MatchUi.todayRow(a, today)?.let { col.addView(it) }
+        return col
+    }
+
+    // 04 Riyadh: side rail on the right, a banner with three posters, favourite apps, a match bar.
+    fun riyadh(a: MainActivity, apps: List<App>, today: List<Match>): View {
+        val wrap = hbox(a)
+        val rail = vbox(a).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = Ui.box(Color.argb(0xB0, 0, 0, 0), 40f, Ui.CARD_LINE, 1.5f)
+            setPadding(Ui.px(8), Ui.px(14), Ui.px(8), Ui.px(14))
+        }
+        val items = listOf(Triple(R.drawable.ic_search, "بحث", { a.openAllApps() }),
+            Triple(R.drawable.ic_grid, "التطبيقات", { a.openAllApps() }),
+            Triple(R.drawable.ic_hdmi, "مباشر", { a.openRajaTv() }),
+            Triple(R.drawable.ic_settings, "الإعدادات", { a.startActivity(android.content.Intent(a, SettingsActivity::class.java)) }))
+        for ((icon, name, act) in items) {
+            val b = vbox(a).apply {
+                gravity = Gravity.CENTER; contentDescription = "rail:$name"; tag = "rail:$name"
+                setPadding(Ui.px(8), Ui.px(10), Ui.px(8), Ui.px(10))
+                setOnClickListener { act() }
+            }
+            Ui.card(b)
+            b.addView(Ui.icon(a, icon, 40))
+            b.addView(Ui.text(a, 26f, Ui.TEXT).apply { text = name; gravity = Gravity.CENTER })
+            rail.addView(b, lp(Ui.px(120), Ui.px(100), 0, Ui.px(8)))
+        }
+        wrap.addView(rail)
+        val col = vbox(a)
+        val top = hbox(a)
+        val star = Layouts.featuredApp(apps)
+        top.addView(hero(a, star, 640, 300))
+        apps.filter { it.pkg != star?.pkg }.take(3).forEach { app ->
+            top.addView(tile(a, app, withName = true), lp(Ui.px(230), Ui.px(300), Ui.px(20)))
+        }
+        col.addView(top, lp(Ui.WRAP, Ui.WRAP, 0, Ui.px(10)))
+        col.addView(Layouts.row(a, apps, 7, 240, 110, "تطبيقاتك المفضلة"))
+        matchBar(a, today)?.let { col.addView(it, lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(10))) }
+        wrap.addView(col, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply { marginStart = Ui.px(24) })
+        return wrap
+    }
+
+    // 05 Madinah: a grid in the middle, tomorrow's top matches.
+    fun madinah(a: MainActivity, apps: List<App>, tomorrow: List<Match>): View {
+        val col = vbox(a).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        col.addView(grid(a, apps, 4, 2, 380, 110), lp(Ui.WRAP, Ui.WRAP, 0, Ui.px(120)))
+        matchBar(a, tomorrow, "أبرز مباريات الغد")?.let { col.addView(it, lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(16))) }
+        return col
+    }
+
+    // 06 Al-Ahsa: recommended apps, then the sports row starting with today's matches.
+    fun ahsa(a: MainActivity, apps: List<App>, today: List<Match>): View {
+        val col = vbox(a)
+        col.addView(View(a), lp(1, Ui.px(120)))
+        col.addView(Layouts.row(a, apps, 8, 280, 120, "التطبيقات الموصى بها"))
+        col.addView(Ui.section(a, "الرياضة"))
+        val r = hbox(a)
+        val m = vbox(a).apply {
+            gravity = Gravity.CENTER; tag = "nav:today"; contentDescription = "مباريات اليوم"
+            setOnClickListener { a.openRajaTv() }
+        }
+        Ui.card(m)
+        m.addView(Ui.text(a, 32f, Ui.TEXT, bold = true).apply { text = "⚽ مباريات اليوم" })
+        m.addView(Ui.text(a, 28f, Ui.GOLD, bold = true).apply { text = Ui.ar(today.size) + " مباراة" })
+        r.addView(m, lp(Ui.px(330), Ui.px(110)))
+        apps.filter { Layouts.category(a, it.pkg) == 4 }.forEach { app -> r.addView(tile(a, app), lp(Ui.px(280), Ui.px(110), Ui.px(22))) }
+        col.addView(hscroll(a, r))
+        return col
+    }
+
+    // 10 Tabuk: welcome, a row of apps, matches, and the sections bar at the bottom.
+    fun tabuk(a: MainActivity, apps: List<App>, today: List<Match>): View {
+        val col = vbox(a)
+        col.addView(welcomeRow(a, apps))
+        matchBar(a, today)?.let { col.addView(it, lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(8))) }
+        col.addView(a.makeNavBar(true), lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(22)))
+        return col
+    }
+
+    // 11 Al-Baha: the look's name on the right, apps on an arc.
+    fun baha(a: MainActivity, apps: List<App>, today: List<Match>): View {
+        val col = vbox(a)
+        col.addView(vbox(a).apply {
+            addView(Ui.text(a, 64f, Ui.TEXT, bold = true).apply { text = Ui.theme.city })
+            addView(Ui.text(a, 32f, Ui.TEXT_SOFT).apply { text = Ui.theme.sub })
+        })
+        col.addView(if (apps.isEmpty()) empty(a, "ما فيه تطبيقات مثبتة") else Layouts.StageRow(a, apps, arc = true))
+        matchBar(a, today)?.let { col.addView(it, lp(Ui.MATCH, Ui.WRAP, 0, Ui.px(8))) }
+        return col
+    }
 
     fun strip(a: MainActivity, block: View, today: List<Match>): View {
         val col = vbox(a)
@@ -200,7 +377,7 @@ object City {
                 setColor(Color.argb(0xF2, 0x12, 0x08, 0x10))
                 setStroke((if (isFocused) 8f else 3f).let { (it * Ui.s).toInt().coerceAtLeast(1) }, Ui.GOLD)
             }
-            name.text = c.label
+            name.text = c.label + "\n" + "الأسهم تختار البتلة · رجوع للخروج من الوردة"
             contentDescription = c.label
             if (anim) {
                 center.scaleX = 0.9f; center.scaleY = 0.9f
@@ -215,8 +392,11 @@ object City {
 
         override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
             when (keyCode) {
-                KeyEvent.KEYCODE_DPAD_LEFT -> { idx = (idx + 1) % apps.size; show(true); return true }
+                // Each arrow brings the petal on that side into the heart of the rose.
                 KeyEvent.KEYCODE_DPAD_RIGHT -> { idx = (idx - 1 + apps.size) % apps.size; show(true); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> { idx = (idx + 1) % apps.size; show(true); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> { idx = (idx + 2) % apps.size; show(true); return true }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { idx = (idx + 3) % apps.size; show(true); return true }
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                     if (event.repeatCount == 0) a.press(apps[idx]); return true
                 }

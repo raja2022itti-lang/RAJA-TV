@@ -45,9 +45,14 @@ class MainActivity : Activity() {
     private var today: List<Match> = emptyList()
     var uclMatches: List<Match> = emptyList()
         private set
+    var tomorrowMatches: List<Match> = emptyList()
+        private set
     private var editMode = false
     private var picked: App? = null
     private lateinit var themeChip: TextView
+    private lateinit var gDate: TextView
+    private lateinit var navBar: View
+    private lateinit var greetRow: View
     private var shownLayout = -1
     private lateinit var inputsTitle: View
     private lateinit var inputsScroll: View
@@ -64,7 +69,7 @@ class MainActivity : Activity() {
     private lateinit var saverPrayer: TextView
     private lateinit var saverHadith: TextView
 
-    private var lastTag: String? = null
+    var lastTag: String? = null
     private var askedHomeKey = false
     private var resumed = false
 
@@ -157,12 +162,30 @@ class MainActivity : Activity() {
         head.addView(wifi)
         head.addView(View(this).apply { setBackgroundColor(Color.argb(0x88, 255, 255, 255)) },
             Ui.lp(Ui.px(3), Ui.px(44)).apply { marginStart = Ui.px(26); marginEnd = Ui.px(26) })
+        val search = Ui.icon(this, R.drawable.ic_search, 44).apply {
+            tag = "nav:search"; contentDescription = "بحث"
+            setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10))
+            layoutParams = Ui.lp(Ui.px(70), Ui.px(70)).apply { marginEnd = Ui.px(10) }
+            isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+            setOnFocusChangeListener { v, has -> v.background = if (has) Ui.box(Color.argb(0x55, 0, 0, 0), 35f, Ui.GOLD, 4f) else null }
+            setOnClickListener { openAllApps() }
+        }
+        head.addView(search, head.indexOfChild(gear))
+        val clockBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.LEFT }
         clock = Ui.text(this, 50f, Ui.TEXT, bold = true)
-        head.addView(clock)
+        gDate = Ui.text(this, 26f, Ui.TEXT_SOFT)
+        clockBox.addView(clock)
+        clockBox.addView(gDate)
+        head.addView(clockBox)
         col.addView(head)
+
+        // The sections bar of the city looks (الرئيسية، التطبيقات، مباشر، الرياضة، الأفلام، المسلسلات).
+        navBar = makeNavBar(false)
+        col.addView(navBar, Ui.lp(Ui.MATCH, Ui.WRAP).apply { topMargin = Ui.px(14) })
 
         // Greeting on the right; on the left the Hijri date, the next prayer and the hadith of the day.
         val second = LinearLayout(this).apply { gravity = Gravity.TOP; setPadding(0, Ui.px(22), 0, 0) }
+        greetRow = second
         greeting = Ui.text(this, 70f, Ui.TEXT, bold = true)
         second.addView(greeting)
         second.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
@@ -224,7 +247,8 @@ class MainActivity : Activity() {
     // ---------- clock, greeting, date ----------
 
     private fun tick() {
-        clock.text = Dates.clock(this)
+        clock.text = Dates.clock(this, western = shownTheme > 0)
+        gDate.text = Dates.gregorian()
         greeting.text = Dates.greeting()
         date.text = Dates.hijri()
         val h = Hadith.today()
@@ -258,12 +282,45 @@ class MainActivity : Activity() {
         return if (!includeHidden && Prefs.hideSystem(this)) base.filter { !it.system } else base
     }
 
+    /** The sections bar: each item does something real (apps by kind, RAJA TV for live). */
+    fun makeNavBar(bottom: Boolean): View {
+        val bar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            if (bottom) { background = Ui.box(Color.argb(0x99, 0, 0, 0), 40f, Ui.CARD_LINE, 1.5f); setPadding(Ui.px(14), Ui.px(8), Ui.px(14), Ui.px(8)) }
+        }
+        val items = listOf("الرئيسية" to -1, "التطبيقات" to 99, "مباشر" to 0, "الرياضة" to 4, "الأفلام" to 2, "المسلسلات" to 2)
+        items.forEachIndexed { i, (name, cat) ->
+            val t = Ui.text(this, 32f, if (i == 0) Color.BLACK else Ui.TEXT, bold = true).apply {
+                text = name; contentDescription = "tab:$name"; tag = "tab:$i"
+                gravity = Gravity.CENTER
+                setPadding(Ui.px(30), Ui.px(10), Ui.px(30), Ui.px(10))
+                isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+                if (i == 0) { background = Ui.box(Ui.GOLD, 40f); setShadowLayer(0f, 0f, 0f, 0) }
+                setOnFocusChangeListener { v, has ->
+                    v.background = if (i == 0) Ui.box(Ui.GOLD, 40f, if (has) Color.WHITE else Ui.GOLD, if (has) 4f else 0f)
+                    else if (has) Ui.box(Color.argb(0x66, 0, 0, 0), 40f, Ui.GOLD, 4f) else null
+                }
+                setOnClickListener {
+                    when (cat) {
+                        -1 -> { lastTag = null; restoreFocus() }
+                        0 -> openRajaTv()
+                        99 -> openAllApps()
+                        else -> startActivity(Intent(this@MainActivity, AllAppsActivity::class.java).putExtra("cat", cat).putExtra("title", name))
+                    }
+                }
+            }
+            bar.addView(t, Ui.lp(Ui.WRAP, Ui.WRAP).apply { if (i > 0) marginStart = Ui.px(16) })
+        }
+        return bar
+    }
+
     private fun applyTheme() {
         shownTheme = Prefs.theme(this)
         Ui.theme = Themes.of(shownTheme)
         root.background = Themes.background(this, Ui.theme)
         themeChip.text = Themes.label(shownTheme)
         themeChip.background = Ui.box(Color.argb(0x88, 0, 0, 0), 40f, Ui.GOLD, 2f)
+        greetRow.visibility = if (shownTheme == 0) View.VISIBLE else View.GONE
     }
 
     private fun showApps() {
@@ -271,6 +328,9 @@ class MainActivity : Activity() {
         shownHide = Prefs.hideSystem(this)
         apps = arranged(false)
         shownLayout = Prefs.layout(this)
+        // The top sections bar belongs to these layouts (Tabuk has it at the bottom, Riyadh a side rail).
+        navBar.visibility = if (shownLayout in setOf(1, 2, 3, 7, 8, 13, 14, 15)) View.VISIBLE else View.GONE
+        (navBar as LinearLayout).getChildAt(0)?.background = Ui.box(Ui.GOLD, 40f)
         appsArea.removeAllViews()
         val holder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
         if (editMode) holder.addView(Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
@@ -379,10 +439,11 @@ class MainActivity : Activity() {
             val f = if (clubs.isEmpty()) emptyList() else Schedule.fixtures(this, clubs)
             val t = Schedule.today(this)
             val u = Schedule.today(this, "uefa.champions", 7).ifEmpty { t }
+            val tm = Schedule.today(this, offset = 1)
             uiHandler.post {
                 if (clubs.isNotEmpty()) showFixtures(f, true)
                 val changed = t.map { it.id + it.score } != today.map { it.id + it.score } || u.map { it.id } != uclMatches.map { it.id }
-                today = t; uclMatches = u
+                today = t; uclMatches = u; tomorrowMatches = tm
                 if (changed && allApps.isNotEmpty() && !editMode) showApps()
             }
         }
@@ -497,6 +558,11 @@ class MainActivity : Activity() {
             return true
         }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            val f = currentFocus
+            if (f is City.PetalView && !editMode) {
+                if (event.action == KeyEvent.ACTION_UP) (f.focusSearch(View.FOCUS_DOWN) ?: root.findViewWithTag<View>("nav:settings"))?.requestFocus()
+                return true
+            }
             if (editMode && event.action == KeyEvent.ACTION_UP) {
                 if (picked != null) picked = null else editMode = false
                 showApps()
@@ -508,7 +574,7 @@ class MainActivity : Activity() {
 
     // ---------- lifecycle ----------
 
-    private fun restoreFocus() {
+    fun restoreFocus() {
         val t = lastTag
         val v = if (t != null) root.findViewWithTag<View>(t) else null
         if (v != null) { v.requestFocus(); return }

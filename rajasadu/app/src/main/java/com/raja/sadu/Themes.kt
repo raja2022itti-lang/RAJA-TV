@@ -102,6 +102,17 @@ object Themes {
                 dst.set(r)
                 canvas.drawBitmap(b, src, dst, p)
                 canvas.drawRect(r, veil)
+                if (photoMode && t.id == 2) {
+                    // Diriyah: the landmark shows through a mud arch on the left; the rest is earth-toned.
+                    val w = r.width().toFloat(); val h = r.height().toFloat()
+                    val arch = android.graphics.Path().apply {
+                        val l = w * 0.03f; val rr = w * 0.44f; val top = h * 0.2f; val bot = h * 0.93f
+                        moveTo(l, bot); lineTo(l, top + (rr - l) / 2); arcTo(RectF(l, top, rr, top + (rr - l)), 180f, 180f); lineTo(rr, bot); close()
+                    }
+                    val mask = android.graphics.Path().apply { addRect(RectF(r), android.graphics.Path.Direction.CW); addPath(arch); fillType = android.graphics.Path.FillType.EVEN_ODD }
+                    canvas.drawPath(mask, Paint().apply { color = Color.argb(0xE8, 0x5A, 0x32, 0x18) })
+                    canvas.drawPath(arch, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = w * 0.012f; color = Color.argb(0xFF, 0x9A, 0x62, 0x34) })
+                }
                 if (photoMode) {
                     val h = r.height().toFloat()
                     top.shader = android.graphics.LinearGradient(0f, 0f, 0f, h * 0.36f, Color.argb(0xC0, 0, 0, 0), Color.TRANSPARENT, android.graphics.Shader.TileMode.CLAMP)

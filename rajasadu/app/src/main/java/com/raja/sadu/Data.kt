@@ -226,14 +226,14 @@ object Schedule {
      * Matches of today (Saudi time), the most important competitions first. With [days] > 0, the next days
      * are included too (used for the Champions League nights).
      */
-    fun today(c: Context, onlyCode: String? = null, days: Int = 0): List<Match> {
+    fun today(c: Context, onlyCode: String? = null, days: Int = 0, offset: Int = 0): List<Match> {
         val d = load(c) ?: return emptyList()
         val ms = d.optJSONArray("m") ?: return emptyList()
         val leagues = d.optJSONObject("leagues")
         val tz = TimeZone.getTimeZone("Asia/Riyadh")
         val start = Calendar.getInstance(tz).apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        }.timeInMillis + offset * 86400_000L
         val end = start + (days + 1) * 86400_000L
         val out = ArrayList<Match>()
         for (k in 0 until ms.length()) {
@@ -304,11 +304,17 @@ object Dates {
     }
 
     /** «٨:٤٥» (12-hour) or «٢٠:٤٥», following the TV's setting. */
-    fun clock(ctx: Context, c: Calendar = Calendar.getInstance()): String {
+    fun clock(ctx: Context, c: Calendar = Calendar.getInstance(), western: Boolean = false): String {
         val h = c.get(Calendar.HOUR_OF_DAY)
         val hh = if (android.text.format.DateFormat.is24HourFormat(ctx)) h else (if (h % 12 == 0) 12 else h % 12)
-        return Ui.ar(hh.toString() + ":" + c.get(Calendar.MINUTE).toString().padStart(2, '0'))
+        val t = hh.toString().padStart(if (western) 2 else 1, '0') + ":" + c.get(Calendar.MINUTE).toString().padStart(2, '0')
+        return if (western) t else Ui.ar(t)
     }
+
+    private val MONTHS = arrayOf("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+    /** «الأربعاء، 15 يناير» as in the designs. */
+    fun gregorian(c: Calendar = Calendar.getInstance()): String =
+        day(c) + "، " + c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)]
 
     /** Saudi time, e.g. «٩:٠٠ م». */
     fun riyadhTime(ms: Long): String {

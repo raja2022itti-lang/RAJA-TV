@@ -28,13 +28,15 @@ class AllAppsActivity : Activity() {
             clipChildren = false
             clipToPadding = false
         }
-        col.addView(Ui.section(this, "كل التطبيقات"))
+        val cat = intent.getIntExtra("cat", -1)
+        col.addView(Ui.section(this, intent.getStringExtra("title") ?: "كل التطبيقات"))
         scroll.addView(col)
         root.addView(scroll, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         setContentView(root)
 
         io.execute {
             val apps = MainActivity.installedApps(this).let { l -> if (Prefs.hideSystem(this)) l.filter { !it.system } else l }
+                .let { l -> if (cat < 0) l else l.filter { Layouts.category(this, it.pkg) == cat }.ifEmpty { l } }
             uiHandler.post {
                 var row: LinearLayout? = null
                 apps.forEachIndexed { i, a ->
