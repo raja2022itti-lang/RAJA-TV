@@ -95,6 +95,8 @@ class SceneView(
             if (m != null) {
                 put(logoPatch(m.homeLogo), spots.homeLogo)
                 put(logoPatch(m.awayLogo), spots.awayLogo)
+                spots.homeExtra.forEach { put(logoPatch(m.homeLogo), it) }
+                spots.awayExtra.forEach { put(logoPatch(m.awayLogo), it) }
                 spots.homeName?.let { put(namePatch(m.home), it) }
                 spots.awayName?.let { put(namePatch(m.away), it) }
                 put(namePatch(when {
@@ -106,6 +108,7 @@ class SceneView(
             } else {
                 // No match on that day: the printed example is covered, not shown as if it were real.
                 put(logoPatch(""), spots.homeLogo); put(logoPatch(""), spots.awayLogo)
+                (spots.homeExtra + spots.awayExtra).forEach { put(logoPatch(""), it) }
                 spots.homeName?.let { put(namePatch(""), it) }; spots.awayName?.let { put(namePatch(""), it) }
                 put(namePatch("لا توجد مباراة قادمة"), spots.time)
             }
@@ -202,7 +205,9 @@ class SceneView(
     }
 
     private fun namePatch(t: String, big: Boolean = false): TextView = Ui.text(a, if (big) 44f else 32f, Color.WHITE, bold = true).apply {
-        text = t; gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        text = t; gravity = Gravity.CENTER; maxLines = 1
+        // Shrinks to fit its place instead of cutting the time («السبت 15:30»).
+        if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(10, (if (big) 44 else 32), 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         background = Ui.box(Color.argb(0xE6, 0x0E, 0x10, 0x18), 30f, if (big) s.accent else 0, if (big) 2f else 0f)
     }
 

@@ -7,7 +7,10 @@ class R4(val l: Int, val t: Int, val r: Int, val b: Int) {
 }
 
 /** Where the match of a football scene is drawn on the picture. */
-class MatchSpots(val homeLogo: R4, val awayLogo: R4, val homeName: R4?, val awayName: R4?, val time: R4)
+class MatchSpots(
+    val homeLogo: R4, val awayLogo: R4, val homeName: R4?, val awayName: R4?, val time: R4,
+    val homeExtra: List<R4> = emptyList(), val awayExtra: List<R4> = emptyList(),   // other printed crests of the example teams
+)
 
 /**
  * A design from the gallery: the picture itself is the home screen; the apps, clock, sections and matches are
@@ -78,7 +81,7 @@ object Scenes {
             listOf(r(40, 480, 345, 602), r(398, 558, 612, 652), r(1098, 574, 1340, 662), r(1352, 452, 1626, 606)),
             "row", 10, r(1490, 12, 1600, 72), r(58, 808, 1606, 906),
             listOf(r(1140, 18, 1302, 66) to "home", r(1012, 18, 1108, 66) to "live", r(872, 18, 972, 66) to "sports", r(752, 18, 832, 66) to "apps"),
-            MatchSpots(r(510, 240, 650, 440), r(1010, 262, 1200, 448), null, null, r(752, 352, 938, 470))),
+            MatchSpots(r(432, 226, 666, 490), r(966, 226, 1244, 490), null, null, r(696, 344, 954, 472), listOf(r(328, 230, 460, 484)), listOf(r(1234, 230, 1346, 484)))),
         Scene("seats", "السبت الممتاز | مقاعد المدرج", 1, c(0xFF5CF25C),
             listOf(r(118, 648, 490, 790), r(540, 655, 876, 790), r(925, 660, 1216, 790), r(1260, 655, 1532, 790)),
             "row", 24, r(1520, 14, 1634, 80), r(30, 843, 1646, 912),
