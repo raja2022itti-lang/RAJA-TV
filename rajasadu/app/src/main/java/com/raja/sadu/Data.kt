@@ -64,6 +64,19 @@ object Prefs {
         p(c).edit().putString("clubs", a.toString()).apply()
     }
 
+    fun layout(c: Context): Int = p(c).getInt("layout", 0).coerceIn(0, 11)
+    fun setLayout(c: Context, no: Int) = p(c).edit().putInt("layout", no).apply()
+
+    fun favourites(c: Context): List<String> =
+        p(c).getString("favs", "").orEmpty().split(',').filter { it.isNotBlank() }
+    /** Adds or removes an app; true when it is now a favourite. */
+    fun toggleFavourite(c: Context, pkg: String): Boolean {
+        val list = favourites(c).toMutableList()
+        val added = if (list.remove(pkg)) false else { list.add(pkg); true }
+        p(c).edit().putString("favs", list.joinToString(",")).apply()
+        return added
+    }
+
     fun city(c: Context): Int = p(c).getInt("city", 0).coerceIn(0, Cities.list.size - 1)
     fun setCity(c: Context, i: Int) = p(c).edit().putInt("city", i).apply()
 }

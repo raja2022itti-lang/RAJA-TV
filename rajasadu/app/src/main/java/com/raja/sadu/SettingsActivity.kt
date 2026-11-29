@@ -23,6 +23,7 @@ import android.widget.Toast
 class SettingsActivity : Activity() {
 
     private lateinit var counter: TextView
+    private lateinit var layoutCard: TextView
     private lateinit var chosenRow: LinearLayout
     private lateinit var results: LinearLayout
     private lateinit var search: EditText
@@ -49,6 +50,17 @@ class SettingsActivity : Activity() {
         setContentView(root)
 
         col.addView(Ui.text(this, 64f, Ui.TEXT, bold = true).apply { text = "الإعدادات" })
+
+        // Appearance → app layout.
+        col.addView(Ui.section(this, "المظهر"))
+        layoutCard = Ui.text(this, 34f, Ui.TEXT, bold = true).apply {
+            contentDescription = "توزيع التطبيقات"
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(Ui.px(36), 0, Ui.px(36), 0)
+            setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, LayoutPickerActivity::class.java)) }
+        }
+        Ui.card(layoutCard, 24f)
+        col.addView(layoutCard, Ui.lp(Ui.px(820), Ui.px(96)).apply { leftMargin = Ui.px(10); rightMargin = Ui.px(10) })
 
         // Favourite clubs.
         val head = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -117,6 +129,11 @@ class SettingsActivity : Activity() {
                 } else showResults()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        layoutCard.text = "توزيع التطبيقات:  " + Layouts.label(Prefs.layout(this))
     }
 
     private fun showChosen() {

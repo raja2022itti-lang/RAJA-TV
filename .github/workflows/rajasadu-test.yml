@@ -1,0 +1,64 @@
+# Runs RAJA OS Sadu on an Android emulator (1920x1080) and checks every layout with remote keys.
+# Screenshots and report.txt are kept as the "raja-os-sadu-test" artifact. Nothing is published.
+name: Test RAJA OS Sadu
+
+on:
+  push:
+    branches: [raja-os]
+    paths: ["rajasadu/**", ".github/workflows/rajasadu-test.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: rajasadu-test
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-34 build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Arabic font
+        run: |
+          for w in Bold Medium; do
+            l=$(echo "$w" | tr 'A-Z' 'a-z')
+            curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-$w.ttf" -o "rajasadu/app/src/main/assets/tajawal_$l.ttf" || true
+          done
+      - name: Build debug APK
+        working-directory: rajasadu
+        run: |
+          gradle assembleDebug --no-daemon -q
+          cp app/build/outputs/apk/debug/app-debug.apk ../app-debug.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          profile: tv_1080p
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash rajasadu/test/emulator-test.sh
+      - name: Summary
+        if: always()
+        run: |
+          [ -f shots/report.txt ] && grep -E "RESULT|✗" shots/report.txt | while IFS= read -r l; do echo "::notice::$l"; done || echo "::warning::no report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raja-os-sadu-test
+          path: shots/

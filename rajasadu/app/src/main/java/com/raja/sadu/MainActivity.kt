@@ -37,7 +37,9 @@ class MainActivity : Activity() {
     private lateinit var wifi: ImageView
     private lateinit var greeting: TextView
     private lateinit var date: TextView
-    private lateinit var appsRow: LinearLayout
+    private lateinit var appsArea: FrameLayout
+    private var apps: List<App> = emptyList()
+    private var shownLayout = -1
     private lateinit var inputsTitle: View
     private lateinit var inputsScroll: View
     private lateinit var inputsRow: LinearLayout
@@ -87,8 +89,17 @@ class MainActivity : Activity() {
             addAction(Intent.ACTION_PACKAGE_CHANGED)
             addDataScheme("package")
         })
+        readTestExtras(intent)
         loadApps()
         loadInputs()
+    }
+
+    /** am start … --ei layout N --ez noprompt true (used by the automatic test on the emulator). */
+    private fun readTestExtras(i: Intent?) {
+        if (i == null) return
+        val l = i.getIntExtra("layout", -1)
+        if (l in 0..11) Prefs.setLayout(this, l)
+        if (i.getBooleanExtra("noprompt", false)) askedHomeKey = true
     }
 
     // ---------- layout ----------
@@ -115,6 +126,7 @@ class MainActivity : Activity() {
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         val gear = Ui.icon(this, R.drawable.ic_settings, 46).apply {
             tag = "nav:settings"
+            contentDescription = "الإعدادات"
             setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10))
             layoutParams = Ui.lp(Ui.px(70), Ui.px(70))
             isFocusable = true
@@ -160,9 +172,8 @@ class MainActivity : Activity() {
         second.addView(side)
         col.addView(second)
 
-        col.addView(Ui.section(this, "تطبيقاتي"))
-        appsRow = row()
-        col.addView(hscroll(appsRow))
+        appsArea = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
+        col.addView(appsArea, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
 
         inputsTitle = Ui.section(this, "المداخل")
         inputsRow = row()
@@ -226,43 +237,20 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showApps(apps: List<App>) {
-        appsRow.removeAllViews()
-        val shown = apps.take(8)
-        shown.forEachIndexed { i, a -> appsRow.addView(appCard(a), gapLp(Ui.px(380), Ui.px(170), i == 0)) }
-        val all = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            tag = "nav:all"
-            addView(Ui.icon(this@MainActivity, R.drawable.ic_grid, 58))
-            addView(Ui.text(this@MainActivity, 30f, Ui.TEXT, bold = true).apply { text = "كل التطبيقات"; setPadding(0, Ui.px(12), 0, 0) })
-            setOnClickListener { startActivity(Intent(this@MainActivity, AllAppsActivity::class.java)) }
-        }
-        Ui.card(all)
-        appsRow.addView(all, gapLp(Ui.px(280), Ui.px(170), shown.isEmpty()))
+    private fun showApps(list: List<App>) {
+        apps = list
+        shownLayout = Prefs.layout(this)
+        appsArea.removeAllViews()
+        appsArea.addView(Layouts.build(this, shownLayout, list), FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         restoreFocus()
     }
 
-    private fun appCard(a: App): View {
-        val box = FrameLayout(this).apply { tag = "app:" + a.pkg }
-        Ui.card(box)
-        if (a.banner != null) {
-            box.addView(ImageView(this).apply {
-                setImageDrawable(a.banner)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                setPadding(Ui.px(22), Ui.px(16), Ui.px(22), Ui.px(16))
-            }, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
-        } else {
-            val l = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-            l.addView(ImageView(this).apply { setImageDrawable(a.icon) }, Ui.lp(Ui.px(84), Ui.px(84)))
-            l.addView(Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
-                text = a.label; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(Ui.px(18), 0, 0, 0)
-            }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-            l.setPadding(Ui.px(24), 0, Ui.px(24), 0)
-            box.addView(l, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
-        }
-        box.setOnClickListener { openApp(this, a.pkg, a.label) }
-        return box
+    fun openAllApps() = startActivity(Intent(this, AllAppsActivity::class.java))
+
+    fun toggleFavourite(app: App) {
+        val added = Prefs.toggleFavourite(this, app.pkg)
+        Toast.makeText(this, if (added) "أُضيف ${app.label} للمفضلة" else "أُزيل ${app.label} من المفضلة", Toast.LENGTH_SHORT).show()
+        if (shownLayout == 6) showApps(apps)
     }
 
     // ---------- TV inputs ----------
@@ -445,7 +433,7 @@ class MainActivity : Activity() {
         val t = lastTag
         val v = if (t != null) root.findViewWithTag<View>(t) else null
         if (v != null && v.isShown) { v.requestFocus(); return }
-        val first = (0 until appsRow.childCount).map { appsRow.getChildAt(it) }.firstOrNull()
+        val first = appsArea.getFocusables(View.FOCUS_FORWARD).firstOrNull()
         if (root.findFocus() == null || t == null) first?.requestFocus()
     }
 
@@ -459,6 +447,7 @@ class MainActivity : Activity() {
         uiHandler.removeCallbacks(fixturesRun)
         tickRun.run()
         fixturesRun.run()
+        if (Prefs.layout(this) != shownLayout && shownLayout != -1) showApps(apps)
         restoreFocus()
         resetIdle()
         askHomeKey()
@@ -480,6 +469,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        readTestExtras(intent)
         saver.visibility = View.GONE
         scroll.smoothScrollTo(0, 0)
     }
