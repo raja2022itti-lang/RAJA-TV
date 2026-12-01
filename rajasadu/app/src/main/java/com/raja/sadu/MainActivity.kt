@@ -358,7 +358,12 @@ class MainActivity : Activity() {
             scroll.visibility = View.GONE
             sceneHost.visibility = View.VISIBLE
             sceneHost.removeAllViews()
-            val v = SceneView(this, sc, apps, sceneMatches)
+            // A design that fails to build must never take the home screen down (the TV would restart it in a loop).
+            val v = try { SceneView(this, sc, apps, sceneMatches) } catch (e: Exception) {
+                android.util.Log.e("RAJA", "design ${sc.key} failed", e)
+                if (sc.key != Scenes.DEFAULT) { Prefs.setScene(this, Scenes.DEFAULT); showApps(); return }
+                throw e
+            }
             sceneView = v
             sceneHost.addView(v, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
             val t = lastTag

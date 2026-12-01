@@ -26,15 +26,6 @@ log "time zone: $(adb shell date +%Z%z | tr -d '\r')"
 adb shell wm density 320
 log "screen: $(adb shell wm size | tr -d '\r' | tail -1)"
 
-log "crash check"
-for SC in scarf morning newspaper; do
-  adb logcat -c
-  adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es scene $SC --ez noprompt true > /dev/null 2>&1; sleep 6
-  log "== $SC top: $(top)"
-  adb logcat -d -v brief AndroidRuntime:E '*:S' | head -40 >> "$LOG"
-done
-log "RESULT: crash check only"
-exit 0
 log "update over an old design (سوق عكاظ chosen before)"
 start --es scene okaz --ez noprompt true
 before=$(prefs | grep -o 'name="order">[^<]*' )
@@ -65,9 +56,10 @@ adb shell am force-stop $PKG; start --es scene newspaper --ez noprompt true; sle
 adb exec-out screencap -p > "$OUT/newspaper.png"
 
 log "all 48 designs"
-for SC in scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18 taif_rose taif_hada taif_shubra taif_shafa taif_okaz riyadh_mud riyadh_glass riyadh_wadi riyadh_gold riyadh_metro sharq_ahsa sharq_ithra sharq_khobar sharq_qatif sharq_qara makkah_wood makkah_brass makkah_stone makkah_leather makkah_copper madinah_wood madinah_brass madinah_rock madinah_palm madinah_rail; do
+adb logcat -c
+for SC in sukoon scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18 taif_rose taif_hada taif_shubra taif_shafa taif_okaz riyadh_mud riyadh_glass riyadh_wadi riyadh_gold riyadh_metro sharq_ahsa sharq_ithra sharq_khobar sharq_qatif sharq_qara makkah_wood makkah_brass makkah_stone makkah_leather makkah_copper madinah_wood madinah_brass madinah_rock madinah_palm madinah_rail; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
-  dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown, focus $(focused)" || bad "$SC not shown"
+  dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown, focus $(focused)" || { bad "$SC not shown"; adb logcat -d -v brief AndroidRuntime:E '*:S' | grep -m3 "Exception\|at com.raja" >> "$LOG"; }
   adb exec-out screencap -p > "$OUT/scene_$SC.png"
 done
 

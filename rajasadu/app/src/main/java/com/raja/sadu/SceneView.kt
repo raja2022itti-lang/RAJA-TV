@@ -40,6 +40,8 @@ class SceneView(
 
     private fun px(v: Int) = (v * k).toInt()
 
+    private var look: Look? = null
+    private var shownNext = -2
     private var collecting: MutableList<View>? = null
     private val faithViews = ArrayList<View>()
 
@@ -140,8 +142,6 @@ class SceneView(
 
     fun tick() {
         clockText.text = Dates.hhmm(System.currentTimeMillis())
-        if (!s.dates && s.clock.h > 100) put(dateText.apply { gravity = Gravity.CENTER; maxLines = 1; setShadowLayer(4f, 0f, 2f, Color.argb(0x90, 0, 0, 0)) },
-            R4(s.clock.l, s.clock.t + 86, s.clock.r, s.clock.b))
         if (s.dates || s.clock.h > 100) dateText.text = Dates.gregorian()
         if (s.dates) hijriText.text = Dates.hijri()
         fillPrayers()
@@ -266,7 +266,6 @@ class SceneView(
     // ---------- verse, hadith and prayer times (shared by every design, dressed in each design's material) ----------
 
     private class Look(val bg: Drawable?, val ink: Int, val sub: Int, val accent: Int, val onAccent: Int, val font: Typeface)
-    private var look: Look? = null
 
     private fun lumOf(c: Int) = (Color.red(c) * 30 + Color.green(c) * 59 + Color.blue(c) * 11) / 100
     private fun mixC(c: Int, t: Int, f: Float) = Color.rgb((Color.red(c) * (1 - f) + Color.red(t) * f).toInt(),
@@ -359,6 +358,7 @@ class SceneView(
         look = Look(null, Color.rgb(0xFB, 0xF7, 0xEE), mixC(Color.rgb(0xFB, 0xF7, 0xEE), acc, 0.45f), acc,
             if (lumOf(acc) > 140) Color.rgb(0x14, 0x10, 0x0A) else Color.WHITE, Material.font(a, s))
         val r = stripSpot()
+        if (r.h > 300) { column(r, ay, hd); return }
         val atTop = r.t < 540
         // a soft shade of the design's own dark tone, fading into the picture (no boxes)
         put(View(a).apply { background = android.graphics.drawable.GradientDrawable(
@@ -380,6 +380,22 @@ class SceneView(
         fillPrayers()
     }
 
+    /** Narrow side column: verse, hadith and prayers stacked, on a soft shade of the design's own dark tone. */
+    private fun column(r: R4, ay: Faith.Ayah, hd: Hadith.Item) {
+        val lk = look!!
+        val tone = Material.tone(a, s); val dark = mixC(tone, Color.BLACK, 0.7f)
+        put(View(a).apply { background = Ui.box(Color.argb(0x9A, Color.red(dark), Color.green(dark), Color.blue(dark)), 26f) }, r)
+        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(Ui.px(16), Ui.px(14), Ui.px(16), Ui.px(14)) }
+        col.addView(line("﴿" + ay.text + "﴾", 34, lk.ink, 1.4f, Material.amiri(a)).apply { contentDescription = "ayah:" + ay.text })
+        col.addView(line(ay.ref, 22, lk.sub, 0.5f, lk.font))
+        col.addView(line("«" + hd.text + "»", 30, lk.ink, 1.6f, Material.amiri(a)).apply { contentDescription = "hadith:" + hd.text })
+        col.addView(line(hd.source, 22, lk.sub, 0.5f, lk.font))
+        put(col, R4(r.l, r.t, r.r, r.t + (r.h * 0.62f).toInt()))
+        prayerRow.apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; layoutDirection = View.LAYOUT_DIRECTION_RTL }
+        put(prayerRow, R4(r.l + 10, r.t + (r.h * 0.62f).toInt(), r.r - 10, r.b - 10))
+        fillPrayers()
+    }
+
     /** A quiet edge of the design: the bottom (or top) band that no app place touches. */
     private fun stripSpot(): R4 {
         val hgt = 118
@@ -392,8 +408,8 @@ class SceneView(
         // otherwise the widest free band between the top and the places
         val minT = s.slots.minOf { it.f.t }
         if (minT - (s.clock.b + 14) >= 90) return R4(90, s.clock.b + 10, 1830, minOf(minT - 8, s.clock.b + 10 + hgt))
-        val maxB = s.slots.maxOf { it.f.b }
-        return R4(90, maxOf(maxB + 6, 1080 - 30 - hgt), 1830, 1062)
+        val l = s.slots.minOf { it.f.l }; val r = s.slots.maxOf { it.f.r }
+        return if (l - 90 >= 1920 - 90 - r) R4(70, 200, maxOf(300, l - 24), 900) else R4(minOf(1620, r + 24), 200, 1850, 900)
     }
 
     private fun line(t: String, sp: Int, color: Int, w: Float, tf: Typeface): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
@@ -404,7 +420,6 @@ class SceneView(
         layoutParams = LinearLayout.LayoutParams(Ui.MATCH, 0, w)
     }
 
-    private var shownNext = -2
 
     /** The five prayers of the chosen city in one line; the next one carries a fixed mark in the design's accent. */
     private fun fillPrayers() {
@@ -426,7 +441,8 @@ class SceneView(
                 setPadding(Ui.px(14), 0, Ui.px(14), 0)
                 if (next) background = Ui.box(lk.accent, 30f) else if (lumOf(lk.ink) > 140) setShadowLayer(3f, 0f, 2f, Color.argb(0xC0, 0, 0, 0))
             }
-            prayerRow.addView(t, LinearLayout.LayoutParams(Ui.WRAP, if (big) Ui.MATCH else Ui.px(44)).apply { marginStart = Ui.px(10) })
+            if (prayerRow.orientation == LinearLayout.VERTICAL) prayerRow.addView(t, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f).apply { topMargin = Ui.px(3) })
+            else prayerRow.addView(t, LinearLayout.LayoutParams(Ui.WRAP, if (big) Ui.MATCH else Ui.px(44)).apply { marginStart = Ui.px(10) })
         }
     }
 
