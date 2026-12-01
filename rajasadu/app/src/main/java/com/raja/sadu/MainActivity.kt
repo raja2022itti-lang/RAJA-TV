@@ -292,7 +292,7 @@ class MainActivity : Activity() {
     private fun loadApps() {
         io.execute {
             val all = installedApps(this)
-            uiHandler.post { allApps = all; Emblem.clear(); showApps() }
+            uiHandler.post { allApps = all; Emblem.clear(); Material.clear(); showApps() }
         }
     }
 

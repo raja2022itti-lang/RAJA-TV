@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -81,7 +82,7 @@ class SceneView(
             f.setOnFocusChangeListener { v, has -> v.foreground = if (has) frame(22f) else null }
             if (i == s.allSlot) {
                 f.focusable(); f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
-                fill(f, sl, s.symbol(a, "apps", sl), null, "كل التطبيقات", "All Apps")
+                fill(f, sl, "apps", null, "كل التطبيقات", "All Apps")
                 f.setOnClickListener { a.openAllApps() }
                 f.setOnKeyListener { v, code, e -> atEdge(v, code, e) }
                 return@forEachIndexed
@@ -89,7 +90,7 @@ class SceneView(
             val app = apps.getOrNull(n++) ?: return@forEachIndexed
             f.focusable(); f.tag = "app:" + app.pkg; f.contentDescription = app.label
             val sym = Scenes.symbolOf(app.pkg)
-            fill(f, sl, if (sym != null) s.symbol(a, sym, sl) else 0, app, Names.arOnly(app.label),
+            fill(f, sl, sym, app, Names.arOnly(app.label),
                 app.en ?: app.label.takeIf { Names.arOnly(it) == null })
             f.setOnClickListener { a.press(app) }
             f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || Layouts.favHandle(a, v, code, e, app) }
@@ -105,48 +106,33 @@ class SceneView(
         fillPrayers()
     }
 
-    /** The mark (top, or start for wide places) and the two names (Arabic, then English). */
-    private fun fill(f: FrameLayout, sl: Slot, symRes: Int, app: App?, ar: String?, en: String?) {
+    /** The mark (top, or start for wide places) and the two names (Arabic, then English), both made of the design's
+     *  own material: cut, punched, stitched, printed or painted into the place. */
+    private fun fill(f: FrameLayout, sl: Slot, sym: String?, app: App?, ar: String?, en: String?) {
         val fw = px(sl.f.w); val fh = px(sl.f.h)
         val wide = fw > fh * 1.9f
+        val padV = (fh * 0.07f).toInt(); val padH = (fw * 0.07f).toInt()
+        val iw = fw - 2 * padH; val ih = fh - 2 * padV
+        val markSize: Int; val nameW: Int; val nameH: Int
+        if (wide) { markSize = (ih * 0.86f).toInt(); nameW = iw - markSize - Ui.px(16); nameH = (ih * 0.8f).toInt() }
+        else { markSize = minOf((iw * 0.8f).toInt(), (ih * 0.56f).toInt()); nameW = iw; nameH = (ih * 0.40f).toInt() }
+        val shape = Material.markShape(a, sym, app?.icon, markSize) ?: Material.nameShape(a, s, (app?.label ?: "?").trim().take(1), null, markSize, markSize)
+        val mark = ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setImageBitmap(Material.render(a, s, "m:" + (sym ?: app?.pkg ?: "?"), shape, sl.dark)) }
+        val names = ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(Material.render(a, s, "n:" + (ar ?: "") + "|" + (en ?: ""), Material.nameShape(a, s, ar, en, nameW.coerceAtLeast(40), nameH.coerceAtLeast(30)), sl.dark)) }
         val box = LinearLayout(a).apply {
             orientation = if (wide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            val pv = (fh * 0.06f).toInt(); val ph = (fw * 0.05f).toInt()
-            setPadding(ph, pv, ph, pv)
+            gravity = Gravity.CENTER; setPadding(padH, padV, padH, padV)
+            layoutDirection = View.LAYOUT_DIRECTION_LTR
         }
-        val mark = ImageView(a).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-        val markSize = if (wide) (fh * 0.82f).toInt() else minOf((fw * 0.82f).toInt(), (fh * 0.56f).toInt())
-        when {
-            symRes != 0 -> mark.setImageResource(symRes)
-            app != null -> {
-                val bmp = Emblem.draw(a, s, app.pkg, app.icon, markSize)
-                if (bmp != null) mark.setImageBitmap(bmp) else mark.setImageDrawable(app.icon ?: letter(app.label, sl))
-            }
+        if (wide) {
+            box.addView(mark, LinearLayout.LayoutParams(markSize, markSize))
+            box.addView(names, LinearLayout.LayoutParams(nameW, nameH).apply { marginStart = Ui.px(16) })
+        } else {
+            box.addView(mark, LinearLayout.LayoutParams(Ui.MATCH, markSize))
+            box.addView(names, LinearLayout.LayoutParams(Ui.MATCH, nameH).apply { topMargin = (ih * 0.03f).toInt() })
         }
-        if (wide) box.addView(mark, LinearLayout.LayoutParams((fw * 0.34f).toInt(), markSize))
-        else box.addView(mark, LinearLayout.LayoutParams(Ui.MATCH, markSize))
-        val names = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            setPadding(Ui.px(6), Ui.px(2), Ui.px(6), Ui.px(4))
-        }
-        val ink = if (sl.dark) Color.rgb(0xFA, 0xF4, 0xE6) else Color.rgb(0x16, 0x12, 0x10)
-        if (ar != null) names.addView(nameLine(ar, 42, ink, rtl = true, dark = sl.dark))
-        if (en != null) names.addView(nameLine(en, if (ar == null) 42 else 30, ink, rtl = false, dark = sl.dark))
-        val lp = if (wide) LinearLayout.LayoutParams(0, (fh * 0.78f).toInt(), 1f).apply { marginStart = Ui.px(12) }
-        else LinearLayout.LayoutParams(Ui.MATCH, 0, 1f).apply { topMargin = Ui.px(6) }
-        box.addView(names, lp)
         f.addView(box, LayoutParams(Ui.MATCH, Ui.MATCH))
-    }
-
-    /** A name cut into the place's material: light letters with a dark cut below them (or the reverse). */
-    private fun nameLine(t: String, sp: Int, color: Int, rtl: Boolean, dark: Boolean): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
-        if (dark) setShadowLayer(3f, 0f, 3f * Ui.s, Color.argb(0xF0, 0, 0, 0)) else setShadowLayer(2f, 0f, 2f * Ui.s, Color.argb(0xD0, 0xFF, 0xFF, 0xFF))
-        text = t; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
-        textDirection = if (rtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
-        if (!rtl) typeface = Ui.latin(a)
-        if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(14, sp, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        layoutParams = LinearLayout.LayoutParams(Ui.MATCH, 0, if (rtl) 1.15f else 1f)
     }
 
     /** When no picture of the app can be loaded: a readable letter from its name. */
@@ -193,112 +179,138 @@ class SceneView(
         return true
     }
 
-    // ---------- verse, hadith and prayer times (shared by every design) ----------
+    // ---------- verse, hadith and prayer times (shared by every design, dressed in each design's material) ----------
 
-    private var faithDark = false
+    private class Look(val bg: Drawable?, val ink: Int, val sub: Int, val accent: Int, val onAccent: Int, val font: Typeface)
+    private var look: Look? = null
 
-    /** Colours taken from the design: the panel is the scene's own colour under it, the accent its material. */
-    private class Pal(val panel: Int, val ink: Int, val sub: Int, val accent: Int, val onAccent: Int)
-    private var pal: Pal? = null
+    private fun lumOf(c: Int) = (Color.red(c) * 30 + Color.green(c) * 59 + Color.blue(c) * 11) / 100
+    private fun mixC(c: Int, t: Int, f: Float) = Color.rgb((Color.red(c) * (1 - f) + Color.red(t) * f).toInt(),
+        (Color.green(c) * (1 - f) + Color.green(t) * f).toInt(), (Color.blue(c) * (1 - f) + Color.blue(t) * f).toInt())
 
-    private fun palette(r: R4): Pal {
-        val opt = android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }
-        val bmp = android.graphics.BitmapFactory.decodeResource(a.resources, s.image(a), opt)
-        fun avg(b: android.graphics.Bitmap?, rr: R4?): Int {
-            if (b == null) return Color.DKGRAY
-            val x0 = if (rr == null) 0 else (rr.l * b.width / 1920).coerceIn(0, b.width - 1)
-            val y0 = if (rr == null) 0 else (rr.t * b.height / 1080).coerceIn(0, b.height - 1)
-            val x1 = if (rr == null) b.width else (rr.r * b.width / 1920).coerceIn(x0 + 1, b.width)
-            val y1 = if (rr == null) b.height else (rr.b * b.height / 1080).coerceIn(y0 + 1, b.height)
-            var rs = 0L; var gs = 0L; var bs = 0L; var n = 0
-            for (y in y0 until y1) for (x in x0 until x1) { val c = b.getPixel(x, y); rs += Color.red(c); gs += Color.green(c); bs += Color.blue(c); n++ }
-            return if (n == 0) Color.DKGRAY else Color.rgb((rs / n).toInt(), (gs / n).toInt(), (bs / n).toInt())
+    /** The panel is a piece of the design's own material: a carved/metal plate, a stitched cloth, a printed paper box
+     *  or a glass pane; letters are in the design's ink. */
+    private fun lookFor(): Look {
+        val st = Material.style(s.key)
+        val tone = Material.tone(a, s)
+        val texRes = s.texture(a)
+        val tex = if (texRes != 0) android.graphics.BitmapFactory.decodeResource(a.resources, texRes) else null
+        val font = Material.font(a, s)
+        return when (st) {
+            Material.Style.INK -> {
+                val paper = Color.rgb(0xEF, 0xE7, 0xD6); val ink = mixC(tone, Color.BLACK, if (lumOf(tone) > 110) 0.75f else 0.2f)
+                Look(frameBox(paper, ink, double = true, dashed = false, tex = null), ink, mixC(ink, paper, 0.3f), ink, paper, font)
+            }
+            Material.Style.THREAD -> {
+                val cloth = mixC(tone, Color.BLACK, 0.55f); val thread = mixC(tone, Color.WHITE, 0.75f)
+                Look(frameBox(Color.argb(0xEE, Color.red(cloth), Color.green(cloth), Color.blue(cloth)), thread, double = false, dashed = true, tex = null),
+                    thread, mixC(thread, cloth, 0.25f), thread, cloth, font)
+            }
+            Material.Style.PAINT -> {
+                val glass = Color.argb(0xC8, 0x0C, 0x10, 0x1C); val ink = Color.rgb(0xFA, 0xF6, 0xEC)
+                val acc = if (lumOf(tone) < 140) mixC(tone, Color.WHITE, 0.4f) else tone
+                Look(frameBox(glass, acc, double = false, dashed = false, tex = null), ink, mixC(ink, acc, 0.5f), acc,
+                    if (lumOf(acc) > 140) Color.rgb(0x14, 0x10, 0x0A) else Color.WHITE, Ui.arabic(a, true))
+            }
+            else -> {
+                // CARVED or PERFORATED: a plate of the material itself, letters cut into it
+                val light = lumOf(tone) > 135
+                val ink = if (light) mixC(tone, Color.BLACK, 0.72f) else mixC(tone, Color.WHITE, 0.8f)
+                Look(frameBox(tone, mixC(tone, Color.BLACK, 0.45f), double = false, dashed = false, tex = tex), ink, mixC(ink, tone, 0.25f), ink, tone, font)
+            }
         }
-        val base = avg(bmp, r)
-        val tr = s.texture(a)
-        val accent = if (tr != 0) avg(android.graphics.BitmapFactory.decodeResource(a.resources, tr), null) else GOLD
-        fun lum(c: Int) = (Color.red(c) * 30 + Color.green(c) * 59 + Color.blue(c) * 11) / 100
-        fun mix(c: Int, t: Int, f: Float) = Color.rgb((Color.red(c) * (1 - f) + Color.red(t) * f).toInt(), (Color.green(c) * (1 - f) + Color.green(t) * f).toInt(), (Color.blue(c) * (1 - f) + Color.blue(t) * f).toInt())
-        val light = lum(base) > 150
-        val panel = if (light) mix(base, Color.WHITE, 0.55f) else mix(base, Color.BLACK, 0.62f)
-        val ink = if (light) mix(base, Color.BLACK, 0.88f) else mix(base, Color.WHITE, 0.92f)
-        // The accent must stand out from the panel: push it brighter on dark panels, deeper on light ones.
-        var acc = accent
-        if (!light && lum(acc) < 150) acc = mix(acc, Color.WHITE, 0.45f)
-        if (light && lum(acc) > 120) acc = mix(acc, Color.BLACK, 0.45f)
-        val sub = mix(ink, acc, 0.55f)
-        val onAcc = if (lum(acc) > 140) Color.rgb(0x14, 0x10, 0x0A) else Color.WHITE
-        bmp?.recycle()
-        return Pal(Color.argb(0xD8, Color.red(panel), Color.green(panel), Color.blue(panel)), ink, sub, acc, onAcc)
+    }
+
+    private fun frameBox(fill: Int, line: Int, double: Boolean, dashed: Boolean, tex: android.graphics.Bitmap?): Drawable = object : Drawable() {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(c: Canvas) {
+            val r = RectF(bounds); val rad = 20f * Ui.s
+            p.style = Paint.Style.FILL; p.pathEffect = null
+            if (tex != null) { p.shader = android.graphics.BitmapShader(tex, android.graphics.Shader.TileMode.MIRROR, android.graphics.Shader.TileMode.MIRROR); p.alpha = 245 }
+            else { p.shader = null; p.color = fill }
+            c.drawRoundRect(r, rad, rad, p); p.shader = null; p.alpha = 255
+            p.style = Paint.Style.STROKE
+            if (tex != null) {
+                // bevel: dark upper-left, lit lower-right
+                p.strokeWidth = 4f * Ui.s; p.color = Color.argb(0x90, 0, 0, 0); r.inset(2f * Ui.s, 2f * Ui.s); c.drawRoundRect(r, rad, rad, p)
+                p.strokeWidth = 2f * Ui.s; p.color = Color.argb(0x70, 0xFF, 0xF0, 0xD0); r.inset(4f * Ui.s, 4f * Ui.s); c.drawRoundRect(r, rad, rad, p)
+                return
+            }
+            p.color = line
+            if (dashed) { p.strokeWidth = 3f * Ui.s; p.pathEffect = android.graphics.DashPathEffect(floatArrayOf(10f * Ui.s, 7f * Ui.s), 0f); r.inset(9f * Ui.s, 9f * Ui.s) }
+            else { p.strokeWidth = 3f * Ui.s; r.inset(3f * Ui.s, 3f * Ui.s) }
+            c.drawRoundRect(r, rad, rad, p)
+            if (double) { p.strokeWidth = 1.5f * Ui.s; r.inset(7f * Ui.s, 7f * Ui.s); c.drawRoundRect(r, rad, rad, p) }
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
     /** Places the verse, the hadith and today's prayers where the design has room, never over an app place. */
     private fun addFaith() {
         val (ay, hd) = Faith.current(a)
         val spot = s.faith ?: autoSpot()
-        faithDark = spot.darkText
-        val pl = if (s.faith != null) Pal(0, Color.rgb(0x16, 0x16, 0x16), Color.rgb(0x3A, 0x3A, 0x3A), Color.rgb(0x2A, 0x2A, 0x2A), Color.WHITE)
-            else palette(R4(spot.hadith.l, spot.ayah.t, spot.ayah.r, spot.prayers.b))
-        pal = pl
-        val ink = pl.ink; val sub = pl.sub
+        val lk = if (s.faith != null) Look(null, Color.rgb(0x16, 0x16, 0x16), Color.rgb(0x3A, 0x3A, 0x3A), Color.rgb(0x26, 0x26, 0x26), Color.WHITE, Material.kufi(a)) else lookFor()
+        look = lk
         fun block(title: String, body: String, src: String, r: R4, tag: String) {
             val col = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-                contentDescription = tag
-                if (s.faith == null) background = Ui.box(pl.panel, 22f, pl.accent, 2.5f)
-                setPadding(Ui.px(14), Ui.px(6), Ui.px(14), Ui.px(6))
+                contentDescription = tag; background = lk.bg
+                setPadding(Ui.px(22), Ui.px(10), Ui.px(22), Ui.px(10))
             }
-            col.addView(line(title, 26, sub, 0.7f)); col.addView(line(body, 46, ink, 1.6f)); col.addView(line(src, 26, sub, 0.7f))
+            col.addView(line(title, 24, lk.sub, 0.7f, lk.font)); col.addView(line(body, 46, lk.ink, 1.7f, Material.amiri(a)))
+            col.addView(line(src, 24, lk.sub, 0.7f, lk.font))
             put(col, r)
         }
         block("آية قرآنية", "﴿" + ay.text + "﴾", ay.ref, spot.ayah, "ayah:" + ay.text)
         block("حديث نبوي", "«" + hd.text + "»", hd.source, spot.hadith, "hadith:" + hd.text)
         prayerRow.apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL
-            if (s.faith == null) background = Ui.box(pl.panel, 22f, pl.accent, 2.5f)
-            setPadding(Ui.px(16), Ui.px(4), Ui.px(16), Ui.px(4))
+            background = lk.bg
+            setPadding(Ui.px(22), Ui.px(8), Ui.px(22), Ui.px(8))
         }
         put(prayerRow, spot.prayers)
         fillPrayers()
     }
 
-    private fun line(t: String, sp: Int, color: Int, w: Float): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
-        text = t; gravity = Gravity.CENTER; maxLines = 2; textDirection = View.TEXT_DIRECTION_RTL
-        if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(14, sp, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        val lt = (Color.red(color) * 30 + Color.green(color) * 59 + Color.blue(color) * 11) / 100 > 140
-        if (lt) setShadowLayer(3f, 0f, 2f, Color.argb(0xB0, 0, 0, 0)) else setShadowLayer(2f, 0f, 1.5f, Color.argb(0x90, 0xFF, 0xFF, 0xFF))
+    private fun line(t: String, sp: Int, color: Int, w: Float, tf: Typeface): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
+        text = t; gravity = Gravity.CENTER; maxLines = 3; textDirection = View.TEXT_DIRECTION_RTL; typeface = tf
+        if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, sp, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        // letters cut into the plate: a thin lit lip under light-on-dark letters, a soft shade under dark ones
+        if (lumOf(color) > 140) setShadowLayer(2f, 0f, 2f, Color.argb(0xC0, 0, 0, 0)) else setShadowLayer(1.5f, 0f, 1.5f, Color.argb(0x90, 0xFF, 0xFF, 0xFF))
         layoutParams = LinearLayout.LayoutParams(Ui.MATCH, 0, w)
     }
 
     private var shownNext = -2
 
-    /** The five prayers of the chosen city; the next one carries a fixed gold mark. */
+    /** The five prayers of the chosen city; the next one carries a fixed mark in the design's ink. */
     private fun fillPrayers() {
+        val lk = look ?: return
         val d = Faith.prayers(a)
         if (d.next == shownNext && prayerRow.childCount > 0) return
         shownNext = d.next
         prayerRow.removeAllViews()
-        val pl = pal ?: return
-        val ink = pl.ink
-        prayerRow.addView(Ui.text(a, 28f, ink, bold = true).apply {
-            text = "مواقيت الصلاة • " + d.city; gravity = Gravity.CENTER; maxLines = 2
-            if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(14, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        prayerRow.addView(Ui.text(a, 28f, lk.ink, bold = true).apply {
+            text = "مواقيت الصلاة\n" + d.city; gravity = Gravity.CENTER; maxLines = 2; typeface = lk.font
+            if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }, LinearLayout.LayoutParams(0, Ui.MATCH, 1.3f))
         d.names.forEachIndexed { i, n ->
             val next = i == d.next
             val cell = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 contentDescription = (if (next) "next:" else "prayer:") + n + " " + d.times[i]
-                if (next) background = Ui.box(pl.accent, 18f, pl.ink, 2f)
+                if (next) background = Ui.box(lk.accent, 16f, lk.ink, 2f)
                 setPadding(Ui.px(6), Ui.px(2), Ui.px(6), Ui.px(2))
             }
-            val c = if (next) pl.onAccent else ink
-            cell.addView(Ui.text(a, 26f, c, bold = true).apply { text = if (next) "$n ◂ القادمة" else n; gravity = Gravity.CENTER; maxLines = 1
-                if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP) },
+            val c = if (next) lk.onAccent else lk.ink
+            cell.addView(Ui.text(a, 26f, c, bold = true).apply { text = if (next) "$n • القادمة" else n; gravity = Gravity.CENTER; maxLines = 1; typeface = lk.font
+                if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(11, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP) },
                 LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
-            cell.addView(Ui.text(a, 30f, c, bold = true).apply { text = d.times[i]; gravity = Gravity.CENTER; maxLines = 1
-                if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, 30, 1, android.util.TypedValue.COMPLEX_UNIT_SP) },
-                LinearLayout.LayoutParams(Ui.MATCH, 0, 1.1f))
+            cell.addView(Ui.text(a, 32f, c, bold = true).apply { text = d.times[i]; gravity = Gravity.CENTER; maxLines = 1; typeface = lk.font
+                if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(11, 32, 1, android.util.TypedValue.COMPLEX_UNIT_SP) },
+                LinearLayout.LayoutParams(Ui.MATCH, 0, 1.15f))
             prayerRow.addView(cell, LinearLayout.LayoutParams(0, Ui.MATCH, 1f).apply { marginStart = Ui.px(8) })
         }
     }
@@ -309,10 +321,10 @@ class SceneView(
         val r = s.slots.maxOf { it.f.r }; val b = s.slots.maxOf { it.f.b }
         val top = minOf(1080, s.clock.b + 12)
         val cands = listOf(
-            R4(30, top, 1890, t - 16), R4(30, b + 14, 1890, 1066),
-            R4(24, top, l - 16, 1060), R4(r + 16, top, 1896, 1060),
+            R4(64, top, 1856, t - 16), R4(64, b + 14, 1856, 1040),
+            R4(64, top, l - 16, 1040), R4(r + 16, top, 1856, 1040),
         ).filter { it.w >= 420 && it.h >= 150 }
-        val c = cands.maxByOrNull { minOf(it.w, it.h * 3).toLong() * it.h } ?: R4(24, top, 1896, minOf(1060, top + 220))
+        val c = cands.maxByOrNull { minOf(it.w, it.h * 3).toLong() * it.h } ?: R4(64, top, 1856, minOf(1040, top + 220))
         return if (c.w >= c.h * 2.2f) {
             // wide: verse and hadith side by side, prayers below
             val mid = c.t + (c.h * 0.6f).toInt(); val half = c.l + c.w / 2

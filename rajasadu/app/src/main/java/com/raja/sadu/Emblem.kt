@@ -66,6 +66,19 @@ object Emblem {
         return out
     }
 
+    /** The mark's shape from an app icon, as a white alpha bitmap (null when the icon has no clear mark). */
+    fun shapeOf(icon: Drawable?, n: Int): Bitmap? {
+        if (icon == null) return null
+        val src = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        val d = icon.constantState?.newDrawable()?.mutate() ?: icon
+        d.setBounds(0, 0, n, n); d.draw(Canvas(src))
+        val px = IntArray(n * n); src.getPixels(px, 0, n, 0, 0, n, n)
+        val mask = shape(px, n) ?: return null
+        val out = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        out.setPixels(IntArray(n * n) { if (mask[it]) Color.WHITE else 0 }, 0, n, 0, 0, n, n)
+        return out
+    }
+
     /** The pixels that make up the mark: different from the icon's own background colour. */
     private fun shape(px: IntArray, n: Int): BooleanArray? {
         // Background: the most common colour on the icon's edge (or transparency).

@@ -46,6 +46,11 @@ jobs:
             l=$(echo "$w" | tr 'A-Z' 'a-z')
             curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/tajawal/Tajawal-$w.ttf" -o "rajasadu/app/src/main/assets/tajawal_$l.ttf" || true
           done
+      - name: Design fonts (Amiri, Reem Kufi from Google Fonts, OFL licence)
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Bold.ttf" -o rajasadu/app/src/main/assets/amiri_bold.ttf || true
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/reemkufi/ReemKufi%5Bwght%5D.ttf" -o rajasadu/app/src/main/assets/reemkufi.ttf || true
+          ls -la rajasadu/app/src/main/assets/*.ttf
       - name: Build debug APK
         working-directory: rajasadu
         run: |
