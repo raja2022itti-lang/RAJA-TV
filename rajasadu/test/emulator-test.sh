@@ -119,7 +119,7 @@ for i in 1 2 3 4 5 6; do key DPAD_RIGHT; done
 f=$(focused); log "  · then: $f"; key DPAD_CENTER; sleep 4; dump
 bd=$(tr '>' '\n' < /tmp/u.xml | grep 'content-desc="داونلودر"' | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ')
 set -- $bd
-if [ -n "${4:-}" ]; then adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 4; ok "chose داونلودر in the list"; else bad "داونلودر not found in the list"; fi
+if [ -n "${4:-}" ]; then adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 1; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 4; ok "chose داونلودر in the list"; else bad "داونلودر not found in the list"; fi
 key BACK; sleep 2
 for SC in scarf taif_hada taif_shafa; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true; sleep 2

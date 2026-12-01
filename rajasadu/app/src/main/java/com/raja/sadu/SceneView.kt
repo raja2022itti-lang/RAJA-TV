@@ -197,18 +197,55 @@ class SceneView(
 
     private var faithDark = false
 
+    /** Colours taken from the design: the panel is the scene's own colour under it, the accent its material. */
+    private class Pal(val panel: Int, val ink: Int, val sub: Int, val accent: Int, val onAccent: Int)
+    private var pal: Pal? = null
+
+    private fun palette(r: R4): Pal {
+        val opt = android.graphics.BitmapFactory.Options().apply { inSampleSize = 8 }
+        val bmp = android.graphics.BitmapFactory.decodeResource(a.resources, s.image(a), opt)
+        fun avg(b: android.graphics.Bitmap?, rr: R4?): Int {
+            if (b == null) return Color.DKGRAY
+            val x0 = if (rr == null) 0 else (rr.l * b.width / 1920).coerceIn(0, b.width - 1)
+            val y0 = if (rr == null) 0 else (rr.t * b.height / 1080).coerceIn(0, b.height - 1)
+            val x1 = if (rr == null) b.width else (rr.r * b.width / 1920).coerceIn(x0 + 1, b.width)
+            val y1 = if (rr == null) b.height else (rr.b * b.height / 1080).coerceIn(y0 + 1, b.height)
+            var rs = 0L; var gs = 0L; var bs = 0L; var n = 0
+            for (y in y0 until y1) for (x in x0 until x1) { val c = b.getPixel(x, y); rs += Color.red(c); gs += Color.green(c); bs += Color.blue(c); n++ }
+            return if (n == 0) Color.DKGRAY else Color.rgb((rs / n).toInt(), (gs / n).toInt(), (bs / n).toInt())
+        }
+        val base = avg(bmp, r)
+        val tr = s.texture(a)
+        val accent = if (tr != 0) avg(android.graphics.BitmapFactory.decodeResource(a.resources, tr), null) else GOLD
+        fun lum(c: Int) = (Color.red(c) * 30 + Color.green(c) * 59 + Color.blue(c) * 11) / 100
+        fun mix(c: Int, t: Int, f: Float) = Color.rgb((Color.red(c) * (1 - f) + Color.red(t) * f).toInt(), (Color.green(c) * (1 - f) + Color.green(t) * f).toInt(), (Color.blue(c) * (1 - f) + Color.blue(t) * f).toInt())
+        val light = lum(base) > 150
+        val panel = if (light) mix(base, Color.WHITE, 0.55f) else mix(base, Color.BLACK, 0.62f)
+        val ink = if (light) mix(base, Color.BLACK, 0.88f) else mix(base, Color.WHITE, 0.92f)
+        // The accent must stand out from the panel: push it brighter on dark panels, deeper on light ones.
+        var acc = accent
+        if (!light && lum(acc) < 150) acc = mix(acc, Color.WHITE, 0.45f)
+        if (light && lum(acc) > 120) acc = mix(acc, Color.BLACK, 0.45f)
+        val sub = mix(ink, acc, 0.55f)
+        val onAcc = if (lum(acc) > 140) Color.rgb(0x14, 0x10, 0x0A) else Color.WHITE
+        bmp?.recycle()
+        return Pal(Color.argb(0xD8, Color.red(panel), Color.green(panel), Color.blue(panel)), ink, sub, acc, onAcc)
+    }
+
     /** Places the verse, the hadith and today's prayers where the design has room, never over an app place. */
     private fun addFaith() {
         val (ay, hd) = Faith.current(a)
         val spot = s.faith ?: autoSpot()
         faithDark = spot.darkText
-        val ink = if (spot.darkText) Color.rgb(0x16, 0x16, 0x16) else Color.rgb(0xFB, 0xF7, 0xEE)
-        val sub = if (spot.darkText) Color.rgb(0x3A, 0x3A, 0x3A) else Color.rgb(0xF2, 0xD4, 0x8A)
+        val pl = if (s.faith != null) Pal(0, Color.rgb(0x16, 0x16, 0x16), Color.rgb(0x3A, 0x3A, 0x3A), Color.rgb(0x2A, 0x2A, 0x2A), Color.WHITE)
+            else palette(R4(spot.hadith.l, spot.ayah.t, spot.ayah.r, spot.prayers.b))
+        pal = pl
+        val ink = pl.ink; val sub = pl.sub
         fun block(title: String, body: String, src: String, r: R4, tag: String) {
             val col = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 contentDescription = tag
-                if (s.faith == null) background = Ui.box(Color.argb(0x9E, 0x08, 0x0A, 0x10), 22f)
+                if (s.faith == null) background = Ui.box(pl.panel, 22f, pl.accent, 2.5f)
                 setPadding(Ui.px(14), Ui.px(6), Ui.px(14), Ui.px(6))
             }
             col.addView(line(title, 26, sub, 0.7f)); col.addView(line(body, 46, ink, 1.6f)); col.addView(line(src, 26, sub, 0.7f))
@@ -218,7 +255,7 @@ class SceneView(
         block("حديث نبوي", "«" + hd.text + "»", hd.source, spot.hadith, "hadith:" + hd.text)
         prayerRow.apply {
             layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL
-            if (s.faith == null) background = Ui.box(Color.argb(0x9E, 0x08, 0x0A, 0x10), 22f)
+            if (s.faith == null) background = Ui.box(pl.panel, 22f, pl.accent, 2.5f)
             setPadding(Ui.px(16), Ui.px(4), Ui.px(16), Ui.px(4))
         }
         put(prayerRow, spot.prayers)
@@ -228,7 +265,8 @@ class SceneView(
     private fun line(t: String, sp: Int, color: Int, w: Float): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
         text = t; gravity = Gravity.CENTER; maxLines = 2; textDirection = View.TEXT_DIRECTION_RTL
         if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(14, sp, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
-        if (color != Color.rgb(0x16, 0x16, 0x16) && color != Color.rgb(0x3A, 0x3A, 0x3A)) setShadowLayer(4f, 0f, 2f, Color.argb(0xC0, 0, 0, 0))
+        val lt = (Color.red(color) * 30 + Color.green(color) * 59 + Color.blue(color) * 11) / 100 > 140
+        if (lt) setShadowLayer(3f, 0f, 2f, Color.argb(0xB0, 0, 0, 0)) else setShadowLayer(2f, 0f, 1.5f, Color.argb(0x90, 0xFF, 0xFF, 0xFF))
         layoutParams = LinearLayout.LayoutParams(Ui.MATCH, 0, w)
     }
 
@@ -240,7 +278,8 @@ class SceneView(
         if (d.next == shownNext && prayerRow.childCount > 0) return
         shownNext = d.next
         prayerRow.removeAllViews()
-        val ink = if (faithDark) Color.rgb(0x16, 0x16, 0x16) else Color.rgb(0xFB, 0xF7, 0xEE)
+        val pl = pal ?: return
+        val ink = pl.ink
         prayerRow.addView(Ui.text(a, 28f, ink, bold = true).apply {
             text = "مواقيت الصلاة • " + d.city; gravity = Gravity.CENTER; maxLines = 2
             if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(14, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
@@ -250,10 +289,10 @@ class SceneView(
             val cell = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 contentDescription = (if (next) "next:" else "prayer:") + n + " " + d.times[i]
-                if (next) background = Ui.box(Color.argb(0xE6, 0xFF, 0xC9, 0x4A), 18f, Color.rgb(0x5A, 0x3A, 0x00), 2f)
+                if (next) background = Ui.box(pl.accent, 18f, pl.ink, 2f)
                 setPadding(Ui.px(6), Ui.px(2), Ui.px(6), Ui.px(2))
             }
-            val c = if (next) Color.rgb(0x1A, 0x10, 0x00) else ink
+            val c = if (next) pl.onAccent else ink
             cell.addView(Ui.text(a, 26f, c, bold = true).apply { text = if (next) "$n ◂ القادمة" else n; gravity = Gravity.CENTER; maxLines = 1
                 if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP) },
                 LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
