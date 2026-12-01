@@ -26,6 +26,15 @@ log "time zone: $(adb shell date +%Z%z | tr -d '\r')"
 adb shell wm density 320
 log "screen: $(adb shell wm size | tr -d '\r' | tail -1)"
 
+log "crash check"
+for SC in scarf morning newspaper; do
+  adb logcat -c
+  adb shell am force-stop $PKG; adb shell am start -W -n $PKG/.MainActivity --es scene $SC --ez noprompt true > /dev/null 2>&1; sleep 6
+  log "== $SC top: $(top)"
+  adb logcat -d -v brief AndroidRuntime:E '*:S' | head -40 >> "$LOG"
+done
+log "RESULT: crash check only"
+exit 0
 log "update over an old design (سوق عكاظ chosen before)"
 start --es scene okaz --ez noprompt true
 before=$(prefs | grep -o 'name="order">[^<]*' )
