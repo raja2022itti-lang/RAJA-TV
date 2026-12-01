@@ -133,6 +133,8 @@ class SceneView(
         when (act) {
             "home" -> getFocusables(View.FOCUS_FORWARD).firstOrNull { (it.tag as? String)?.startsWith("app:") == true }?.requestFocus()
             "apps" -> a.openAllApps()
+            "notify" -> try { a.startActivity(Intent("com.android.tv.action.OPEN_NOTIFICATIONS_PANEL").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {
+                try { a.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } catch (e2: Exception) { a.startActivity(Intent(a, SettingsActivity::class.java)) } }
             "live" -> a.openRajaTv()
             "settings" -> a.startActivity(Intent(a, SettingsActivity::class.java))
             "wifi" -> try { a.startActivity(Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)) } catch (e: Exception) { a.startActivity(Intent(a, SettingsActivity::class.java)) }

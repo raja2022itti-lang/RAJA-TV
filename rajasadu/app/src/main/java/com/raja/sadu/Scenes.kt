@@ -434,11 +434,11 @@ object Scenes {
 
     /** The design's own drawn menus and icons, as working buttons. */
     val hot: Map<String, List<Hot>> = mapOf(
-        "riyadh_mud" to listOf(Hot("search", R4(1247, 7, 1331, 91)), Hot("apps", R4(1352, 7, 1436, 91)), Hot("settings", R4(1464, 7, 1548, 91)), Hot("wifi", R4(1569, 7, 1661, 91))),
-        "riyadh_glass" to listOf(Hot("search", R4(1246, 7, 1330, 91)), Hot("apps", R4(1351, 7, 1435, 91)), Hot("settings", R4(1463, 7, 1547, 91)), Hot("wifi", R4(1568, 7, 1660, 91))),
-        "riyadh_wadi" to listOf(Hot("search", R4(1241, 7, 1326, 92)), Hot("apps", R4(1347, 7, 1432, 92)), Hot("settings", R4(1460, 7, 1545, 92)), Hot("wifi", R4(1566, 7, 1658, 92))),
-        "riyadh_gold" to listOf(Hot("search", R4(1247, 7, 1332, 92)), Hot("apps", R4(1353, 7, 1438, 92)), Hot("settings", R4(1466, 7, 1551, 92)), Hot("wifi", R4(1572, 7, 1664, 92))),
-        "riyadh_metro" to listOf(Hot("search", R4(1235, 7, 1320, 92)), Hot("apps", R4(1342, 7, 1427, 92)), Hot("settings", R4(1456, 7, 1541, 92)), Hot("wifi", R4(1563, 7, 1655, 92))),
+        "riyadh_mud" to listOf(Hot("search", R4(1247, 7, 1331, 91)), Hot("notify", R4(1352, 7, 1436, 91)), Hot("settings", R4(1464, 7, 1548, 91)), Hot("wifi", R4(1569, 7, 1661, 91))),
+        "riyadh_glass" to listOf(Hot("search", R4(1246, 7, 1330, 91)), Hot("notify", R4(1351, 7, 1435, 91)), Hot("settings", R4(1463, 7, 1547, 91)), Hot("wifi", R4(1568, 7, 1660, 91))),
+        "riyadh_wadi" to listOf(Hot("search", R4(1241, 7, 1326, 92)), Hot("notify", R4(1347, 7, 1432, 92)), Hot("settings", R4(1460, 7, 1545, 92)), Hot("wifi", R4(1566, 7, 1658, 92))),
+        "riyadh_gold" to listOf(Hot("search", R4(1247, 7, 1332, 92)), Hot("notify", R4(1353, 7, 1438, 92)), Hot("settings", R4(1466, 7, 1551, 92)), Hot("wifi", R4(1572, 7, 1664, 92))),
+        "riyadh_metro" to listOf(Hot("search", R4(1235, 7, 1320, 92)), Hot("notify", R4(1342, 7, 1427, 92)), Hot("settings", R4(1456, 7, 1541, 92)), Hot("wifi", R4(1563, 7, 1655, 92))),
         "sharq_ahsa" to listOf(Hot("settings", R4(327, 3, 543, 108)), Hot("live", R4(556, 3, 740, 108)), Hot("apps", R4(753, 3, 1003, 108)), Hot("home", R4(1016, 3, 1279, 108)), Hot("search", R4(1413, 3, 1508, 108)), Hot("settings", R4(1528, 3, 1633, 108))),
         "sharq_ithra" to listOf(Hot("settings", R4(325, 3, 541, 108)), Hot("live", R4(554, 3, 738, 108)), Hot("apps", R4(751, 3, 1001, 108)), Hot("home", R4(1014, 3, 1277, 108)), Hot("search", R4(1411, 3, 1506, 108)), Hot("settings", R4(1526, 3, 1631, 108))),
         "sharq_khobar" to listOf(Hot("settings", R4(326, 3, 542, 108)), Hot("live", R4(555, 3, 738, 108)), Hot("apps", R4(751, 3, 1000, 108)), Hot("home", R4(1013, 3, 1275, 108)), Hot("search", R4(1409, 3, 1504, 108)), Hot("settings", R4(1524, 3, 1628, 108))),

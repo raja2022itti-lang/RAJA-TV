@@ -73,6 +73,21 @@ for SC in taif_okaz riyadh_metro; do
   done
 done
 
+log "drawn icons and menus answer the remote"
+for SC in riyadh_wadi sharq_ahsa makkah_wood; do
+  adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
+  for u in 1 2 3 4; do f=$(focused); case "$f" in *hot:*) break;; esac; key DPAD_UP; done
+  f=$(focused); case "$f" in *hot:*) ok "$SC: up reaches the drawn icons ($f)";; *) bad "$SC: up never reaches the drawn icons ($f)";; esac
+  adb exec-out screencap -p > "$OUT/hot_$SC.png"
+  for h in $(grep -o 'content-desc="hot:[a-z]*"' /tmp/u.xml | sed 's/.*hot://; s/"//' | sort -u); do
+    adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
+    for s in $(seq 1 12); do f=$(focused); [ "$f" = "\"hot:$h\"" ] && break; case "$f" in *hot:*) key DPAD_RIGHT;; *) key DPAD_UP;; esac; done
+    f=$(focused); [ "$f" = "\"hot:$h\"" ] || { for s in $(seq 1 8); do key DPAD_LEFT; f=$(focused); [ "$f" = "\"hot:$h\"" ] && break; done; }
+    key DPAD_CENTER; sleep 3; tp=$(top)
+    case "$tp" in $PKG/.MainActivity*|"") bad "$SC: $h (focus $f) did nothing";; *) ok "$SC: $h opened $tp";; esac
+  done
+done
+
 log "fixed places: arrows only move the frame (مدرج بلباو)"
 adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true
 dump; tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep -v 'scene:' > /tmp/b0.txt
