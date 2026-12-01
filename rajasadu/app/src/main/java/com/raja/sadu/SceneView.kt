@@ -425,10 +425,10 @@ class SceneView(
         val wordsArea = best({ w, h -> w >= 380 && h >= 150 }) { w, h -> minOf(w, 3 * h).toLong() * minOf(h, 330) } ?: R4(70, 200, 520, 900)
         var words = shrink(wordsArea, 900, 340)
         block(words, 16)
-        val prayArea = best({ w, h -> (w >= 620 && h >= 110) || (w >= 240 && h >= 300) }) { w, h -> minOf(w, 5 * h).toLong() * minOf(h, 200) }
+        val prayArea = best({ w, h -> (w >= 620 && h >= 150) || (w >= 200 && h >= 330) }) { w, h -> minOf(w, 5 * h).toLong() * minOf(h, 200) }
         var pray: R4
-        if (prayArea != null) pray = if (prayArea.w >= 620) shrink(prayArea, 1100, 170) else shrink(prayArea, 320, 420)
-        else { words = shrink(wordsArea, 900, 520); val cut = words.t + (words.h * 0.6f).toInt(); pray = R4(words.l, cut, words.r, words.b); words = R4(words.l, words.t, words.r, cut) }
+        if (prayArea != null) pray = if (prayArea.w >= 620 && prayArea.h >= 150) shrink(prayArea, 1100, 180) else shrink(prayArea, 320, 440)
+        else { words = shrink(wordsArea, 900, 560); val cut = words.b - (if (words.w >= 620) 170 else 330).coerceAtMost(words.h / 2); pray = R4(words.l, cut, words.r, words.b); words = R4(words.l, words.t, words.r, cut) }
         val tone = Material.tone(a, s); val dark = mixC(tone, Color.BLACK, 0.7f)
         val shade = Color.argb(0xA8, Color.red(dark), Color.green(dark), Color.blue(dark))
         val together = prayArea == null
@@ -446,7 +446,7 @@ class SceneView(
             else LinearLayout.LayoutParams(Ui.MATCH, Ui.px(2)).apply { topMargin = Ui.px(6); bottomMargin = Ui.px(6); marginStart = Ui.px(40); marginEnd = Ui.px(40) })
         box.addView(part("«" + hd.text + "»", hd.source, "hadith:" + hd.text), if (side) LinearLayout.LayoutParams(0, Ui.MATCH, 1f) else LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         put(box, words)
-        prayGrid = when { pray.w >= 1050 -> 1; pray.w < 620 -> 6; else -> 2 }
+        prayGrid = when { pray.w >= 1050 && pray.h < 150 -> 1; pray.w < 620 -> 6; else -> 2 }
         prayerRow.apply { orientation = if (prayGrid == 1) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(Ui.px(12), Ui.px(8), Ui.px(12), Ui.px(8)) }
         put(prayerRow, pray)
@@ -494,7 +494,7 @@ class SceneView(
         d.names.forEachIndexed { i, n ->
             val next = i == d.next
             cells.add(Ui.text(a, if (big) 32f else 26f, if (next) lk.onAccent else lk.ink, bold = true).apply {
-                text = n + "  " + d.times[i]; gravity = Gravity.CENTER; maxLines = 1; typeface = lk.font
+                text = n + "  " + d.times[i]; gravity = Gravity.CENTER; maxLines = 1; typeface = lk.font; includeFontPadding = false
                 contentDescription = (if (next) "next:" else "prayer:") + n + " " + d.times[i]
                 setPadding(Ui.px(14), 0, Ui.px(14), 0)
                 if (next) background = Ui.box(lk.accent, 30f) else if (lumOf(lk.ink) > 140) setShadowLayer(3f, 0f, 2f, Color.argb(0xC0, 0, 0, 0))
