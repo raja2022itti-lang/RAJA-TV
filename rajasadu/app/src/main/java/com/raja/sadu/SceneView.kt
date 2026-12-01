@@ -40,8 +40,21 @@ class SceneView(
 
     private fun px(v: Int) = (v * k).toInt()
 
+    private var collecting: MutableList<View>? = null
+    private val faithViews = ArrayList<View>()
+
     private fun put(v: View, r: R4) {
         addView(v, LayoutParams(px(r.w), px(r.h)).apply { leftMargin = px(r.l); topMargin = px(r.t) })
+        collecting?.add(v)
+    }
+
+    /** A new verse and hadith (after coming back home), without rebuilding the screen. */
+    fun refreshFaith() {
+        faithViews.forEach { removeView(it) }; faithViews.clear()
+        prayerRow.removeAllViews(); shownNext = -2
+        collecting = faithViews; addFaith(); collecting = null
+        // keep the places above the strip for the remote
+        faithViews.forEach { it.isFocusable = false }
     }
 
     init {
@@ -86,13 +99,12 @@ class SceneView(
             setOnFocusChangeListener { v, has -> v.foreground = if (has) frame(30f) else null }
             setOnClickListener { a.openAllApps() }
         }, R4(leftEdge - gs - 24 - 270, s.clock.t + 12, leftEdge - gs - 40, s.clock.t + 72))
-        addFaith()
+        collecting = faithViews; addFaith(); collecting = null
         // The design is shown exactly as drawn: each drawn place is a real button that opens the app it shows.
         val names = mapOf("raja" to "رجا تيفي", "youtube" to "يوتيوب", "netflix" to "نتفليكس", "shahid" to "شاهد", "downloader" to "داونلودر")
         s.slots.forEach { sl ->
             val f = FrameLayout(a)
             put(f, sl.f)
-            f.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             f.focusable()
             f.setOnFocusChangeListener { v, has -> v.foreground = if (has) selection(sl) else null }
             if (sl.app == "apps") {
@@ -208,10 +220,11 @@ class SceneView(
             val r = RectF(bounds); val rad = minOf(r.width(), r.height()) * sel.round
             r.inset(sel.width * Ui.s, sel.width * Ui.s)
             if (sel.glow) {
-                p.color = sel.color; p.alpha = 0x70; p.strokeWidth = sel.width * 3f * Ui.s
-                p.maskFilter = android.graphics.BlurMaskFilter(sel.width * 2.5f * Ui.s, android.graphics.BlurMaskFilter.Blur.NORMAL)
-                if (sel.oval) c.drawOval(r, p) else c.drawRoundRect(r, rad, rad, p)
-                p.maskFilter = null
+                p.color = sel.color
+                for ((w, al) in listOf(4.2f to 0x22, 3f to 0x38, 2f to 0x55)) {
+                    p.alpha = al; p.strokeWidth = sel.width * w * Ui.s
+                    if (sel.oval) c.drawOval(r, p) else c.drawRoundRect(r, rad, rad, p)
+                }
             }
             p.alpha = 255; p.color = sel.color; p.strokeWidth = sel.width * Ui.s
             if (sel.oval) c.drawOval(r, p) else c.drawRoundRect(r, rad, rad, p)

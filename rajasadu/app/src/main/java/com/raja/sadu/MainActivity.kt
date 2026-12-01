@@ -757,9 +757,9 @@ class MainActivity : Activity() {
         // once. RAJA OS's own screens (settings, list of designs, all apps) do not count.
         val away = getSharedPreferences("faith", MODE_PRIVATE).getLong("leftAt", 0L)
         val own = ownScreen && !Faith.leftHome
-        if (away > 0L && !own) {
+        if (away > 0L && System.currentTimeMillis() - away > 1500 && !own) {
             Faith.advance(this)
-            if (allApps.isNotEmpty()) showApps()
+            sceneView?.refreshFaith()
         }
         getSharedPreferences("faith", MODE_PRIVATE).edit().putLong("leftAt", 0L).apply()
         Faith.leftHome = false; ownScreen = false
