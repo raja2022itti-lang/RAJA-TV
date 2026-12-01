@@ -751,11 +751,23 @@ class MainActivity : Activity() {
         super.startActivity(intent)
     }
 
-    override fun onRestart() {
-        super.onRestart()
-        val fromApp = Faith.leftHome || !ownScreen
+    override fun onStart() {
+        super.onStart()
+        // Back home after an app (back key, home key, or after the TV restarted the launcher): a new verse and hadith,
+        // once. RAJA OS's own screens (settings, list of designs, all apps) do not count.
+        val away = getSharedPreferences("faith", MODE_PRIVATE).getLong("leftAt", 0L)
+        val own = ownScreen && !Faith.leftHome
+        if (away > 0L && !own) {
+            Faith.advance(this)
+            if (allApps.isNotEmpty()) showApps()
+        }
+        getSharedPreferences("faith", MODE_PRIVATE).edit().putLong("leftAt", 0L).apply()
         Faith.leftHome = false; ownScreen = false
-        if (fromApp) { Faith.advance(this); if (allApps.isNotEmpty()) showApps() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        getSharedPreferences("faith", MODE_PRIVATE).edit().putLong("leftAt", System.currentTimeMillis()).apply()
     }
 
     override fun onPause() {
