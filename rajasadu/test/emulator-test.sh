@@ -136,7 +136,6 @@ for SC in sukoon scarf newspaper taif_hada riyadh_metro makkah_wood t14 tickets 
   [ "$(grep -c 'content-desc="ayah:' /tmp/u.xml)" -ge 1 ] && [ "$(grep -c 'content-desc="hadith:' /tmp/u.xml)" -ge 1 ] && [ "$(grep -c 'content-desc="next:' /tmp/u.xml)" -ge 1 ] \
     && ok "$SC: verse, hadith and the next prayer shown" || bad "$SC: faith panel missing"
   adb exec-out screencap -p > "$OUT/faith_${SC}.png"
-  adb exec-out screencap -p > "$OUT/faith_$SC.png"
 done
 
 log "Jeddah prayer times"

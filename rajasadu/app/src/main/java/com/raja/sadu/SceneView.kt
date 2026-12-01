@@ -395,7 +395,7 @@ class SceneView(
         Scenes.hot[s.key].orEmpty().forEach { block(it.r, 6) }
         block(s.clock, 12)
         block(R4(0, 0, 1920, 24), 0); block(R4(0, 1056, 1920, 1080), 0); block(R4(0, 0, 24, 1080), 0); block(R4(1896, 0, 1920, 1080), 0)
-        fun best(minW: Int, minH: Int, score: (Int, Int) -> Long): R4? {
+        fun best(ok: (Int, Int) -> Boolean, score: (Int, Int) -> Long): R4? {
             val hgt = IntArray(gw); var bestR: R4? = null; var bestS = 0L
             for (y in 0 until gh) {
                 for (x in 0 until gw) hgt[x] = if (occ[y][x]) 0 else hgt[x] + 1
@@ -406,8 +406,11 @@ class SceneView(
                         val top = st.removeLast(); val hh = hgt[top]
                         val left = if (st.isEmpty()) 0 else st.last() + 1
                         val w = (x - left) * cell; val hp = hh * cell
-                        if (w >= minW && hp >= minH) { val sc = score(w, hp)
-                            if (sc > bestS) { bestS = sc; bestR = R4(left * cell, (y + 1 - hh) * cell, x * cell, (y + 1) * cell) } }
+                        if (ok(w, hp)) { val r = R4(left * cell, (y + 1 - hh) * cell, x * cell, (y + 1) * cell)
+                            // areas along the screen's edge first: the middle of a design is its identity
+                            val edge = r.l <= 40 || r.r >= 1880 || r.t <= 40 || r.b >= 1040
+                            val sc = score(w, hp) * (if (edge) 10 else 5)
+                            if (sc > bestS) { bestS = sc; bestR = r } }
                     }
                     st.addLast(x)
                 }
@@ -419,13 +422,13 @@ class SceneView(
             val l = r.l + (r.w - w) / 2; val t = r.t + (r.h - h) / 2
             return R4(l + 8, t + 8, l + w - 8, t + h - 8)
         }
-        val wordsArea = best(380, 150) { w, h -> minOf(w, 3 * h).toLong() * minOf(h, 330) } ?: R4(70, 200, 520, 900)
-        var words = shrink(wordsArea, 1100, 420)
+        val wordsArea = best({ w, h -> w >= 380 && h >= 150 }) { w, h -> minOf(w, 3 * h).toLong() * minOf(h, 330) } ?: R4(70, 200, 520, 900)
+        var words = shrink(wordsArea, 900, 340)
         block(words, 16)
-        val prayArea = best(280, 120) { w, h -> minOf(w, 4 * h).toLong() * minOf(h, 300) }
+        val prayArea = best({ w, h -> (w >= 620 && h >= 110) || (w >= 240 && h >= 300) }) { w, h -> minOf(w, 5 * h).toLong() * minOf(h, 200) }
         var pray: R4
-        if (prayArea != null) pray = shrink(prayArea, 1000, 380)
-        else { val cut = words.t + (words.h * 0.62f).toInt(); pray = R4(words.l, cut, words.r, words.b); words = R4(words.l, words.t, words.r, cut) }
+        if (prayArea != null) pray = if (prayArea.w >= 620) shrink(prayArea, 1100, 170) else shrink(prayArea, 320, 420)
+        else { words = shrink(wordsArea, 900, 520); val cut = words.t + (words.h * 0.6f).toInt(); pray = R4(words.l, cut, words.r, words.b); words = R4(words.l, words.t, words.r, cut) }
         val tone = Material.tone(a, s); val dark = mixC(tone, Color.BLACK, 0.7f)
         val shade = Color.argb(0xA8, Color.red(dark), Color.green(dark), Color.blue(dark))
         val together = prayArea == null
@@ -443,7 +446,7 @@ class SceneView(
             else LinearLayout.LayoutParams(Ui.MATCH, Ui.px(2)).apply { topMargin = Ui.px(6); bottomMargin = Ui.px(6); marginStart = Ui.px(40); marginEnd = Ui.px(40) })
         box.addView(part("«" + hd.text + "»", hd.source, "hadith:" + hd.text), if (side) LinearLayout.LayoutParams(0, Ui.MATCH, 1f) else LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         put(box, words)
-        prayGrid = when { pray.w >= 1050 -> 1; pray.h >= 300 && pray.w < 520 -> 6; else -> 2 }
+        prayGrid = when { pray.w >= 1050 -> 1; pray.w < 620 -> 6; else -> 2 }
         prayerRow.apply { orientation = if (prayGrid == 1) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL; gravity = Gravity.CENTER
             layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(Ui.px(12), Ui.px(8), Ui.px(12), Ui.px(8)) }
         put(prayerRow, pray)
