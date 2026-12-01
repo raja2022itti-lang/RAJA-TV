@@ -73,7 +73,7 @@ class SceneView(
             f.setOnFocusChangeListener { v, has -> v.foreground = if (has) frame(22f) else null }
             if (i == s.allSlot) {
                 f.focusable(); f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
-                fill(f, sl, s.symbol(a, "apps"), null, "كل التطبيقات", "All Apps")
+                fill(f, sl, s.symbol(a, "apps", sl), null, "كل التطبيقات", "All Apps")
                 f.setOnClickListener { a.openAllApps() }
                 f.setOnKeyListener { v, code, e -> atEdge(v, code, e) }
                 return@forEachIndexed
@@ -81,7 +81,7 @@ class SceneView(
             val app = apps.getOrNull(n++) ?: return@forEachIndexed
             f.focusable(); f.tag = "app:" + app.pkg; f.contentDescription = app.label
             val sym = Scenes.symbolOf(app.pkg)
-            fill(f, sl, if (sym != null) s.symbol(a, sym) else 0, app, Names.arOnly(app.label),
+            fill(f, sl, if (sym != null) s.symbol(a, sym, sl) else 0, app, Names.arOnly(app.label),
                 app.en ?: app.label.takeIf { Names.arOnly(it) == null })
             f.setOnClickListener { a.press(app) }
             f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || Layouts.favHandle(a, v, code, e, app) }

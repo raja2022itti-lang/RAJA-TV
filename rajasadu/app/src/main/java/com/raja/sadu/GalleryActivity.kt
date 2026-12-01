@@ -44,7 +44,7 @@ class GalleryActivity : Activity() {
                 setOnClickListener { activate(k) }
             }
             row.addView(ImageView(this).apply {
-                if (sc != null) setImageResource(sc.thumb(this@GalleryActivity)) else setImageResource(R.drawable.layout_00)
+                if (sc != null) setImageResource(sc.previewThumb(this@GalleryActivity)) else setImageResource(R.drawable.layout_00)
                 scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = Ui.box(Color.BLACK, 10f)
             }, Ui.lp(Ui.px(192), Ui.px(108)))
             row.addView(Ui.text(this, 30f, Ui.TEXT, bold = true).apply {
@@ -75,7 +75,7 @@ class GalleryActivity : Activity() {
     private fun preview(k: String) {
         val sc = Scenes.of(k)
         // The preview loads the thumbnail first, then the full picture of the chosen design only.
-        if (sc != null) { big.setImageResource(sc.thumb(this)); big.post { big.setImageResource(sc.image(this)) } } else big.setImageResource(R.drawable.layout_00)
+        if (sc != null) big.setImageResource(sc.preview(this)) else big.setImageResource(R.drawable.layout_00)
         bigName.text = sc?.name ?: "الواجهات العادية (حسب تخصيص الواجهة)"
     }
 
