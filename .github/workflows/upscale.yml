@@ -1,0 +1,54 @@
+# One-off: sharpens the design backgrounds with Real-ESRGAN and pushes them to branch raja-os-upscale for review.
+name: Sharpen RAJA OS backgrounds
+
+on:
+  push:
+    branches: [raja-os]
+    paths: ["tools/upscale/**", ".github/workflows/upscale.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sharpen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Tools
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet numpy pillow
+          curl -sL -o RealESRGAN_x4plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
+          ls -la RealESRGAN_x4plus.pth
+      - name: Sharpen
+        run: python tools/upscale/upscale.py rajasadu/app/src/main/res/drawable-nodpi out ${{ matrix.part }} 6
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: out/
+
+  publish:
+    needs: sharpen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: Push to raja-os-upscale
+        run: |
+          mkdir -p sharp && cp parts/*/*.webp sharp/
+          ls sharp | wc -l
+          cd sharp
+          git init -q && git checkout -q -b raja-os-upscale
+          git config user.name "raja-bot" && git config user.email "raja-bot@users.noreply.github.com"
+          git add -A && git commit -qm "Sharpened backgrounds"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" raja-os-upscale
