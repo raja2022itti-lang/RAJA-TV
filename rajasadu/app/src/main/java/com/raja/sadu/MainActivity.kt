@@ -801,7 +801,7 @@ class MainActivity : Activity() {
                     try { ri.loadIcon(pm) } catch (e: Exception) { null },
                     try { ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(p) } catch (e: Exception) { null },
                     isSystemTool(p, ri.activityInfo.applicationInfo.flags),
-                    Names.en(this, p, raw, ri.activityInfo.applicationInfo),
+                    Names.en(c, p, raw, ri.activityInfo.applicationInfo),
                 )
             }
             fun rank(a: App): Int {
