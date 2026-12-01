@@ -29,7 +29,7 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    class App(val pkg: String, val label: String, val icon: Drawable?, val banner: Drawable?, val system: Boolean = false)
+    class App(val pkg: String, val label: String, val icon: Drawable?, val banner: Drawable?, val system: Boolean = false, val en: String? = null)
 
     private lateinit var root: FrameLayout
     private lateinit var scroll: ScrollView
@@ -290,7 +290,7 @@ class MainActivity : Activity() {
     private fun loadApps() {
         io.execute {
             val all = installedApps(this)
-            uiHandler.post { allApps = all; showApps() }
+            uiHandler.post { allApps = all; Emblem.clear(); showApps() }
         }
     }
 
@@ -567,7 +567,7 @@ class MainActivity : Activity() {
             val u = Schedule.today(this, "uefa.champions", 7).ifEmpty { t }
             val tm = Schedule.today(this, offset = 1)
             val sk = Scenes.of(Prefs.scene(this))
-            val sm = if (sk != null) Schedule.forScene(this, sk.kind) else emptyList()
+            val sm = if (sk != null) Schedule.forScene(this, 0) else emptyList()
             uiHandler.post {
                 if (clubs.isNotEmpty()) showFixtures(f, true)
                 val changed = t.map { it.id + it.score } != today.map { it.id + it.score } || u.map { it.id } != uclMatches.map { it.id } ||
@@ -794,12 +794,14 @@ class MainActivity : Activity() {
                 }
             }
             val out = seen.map { (p, ri) ->
+                val raw = try { ri.loadLabel(pm).toString() } catch (e: Exception) { p }
                 App(
                     p,
-                    Names.ar(p, try { ri.loadLabel(pm).toString() } catch (e: Exception) { p }),
+                    Names.ar(p, raw),
                     try { ri.loadIcon(pm) } catch (e: Exception) { null },
                     try { ri.activityInfo.loadBanner(pm) ?: pm.getApplicationBanner(p) } catch (e: Exception) { null },
                     isSystemTool(p, ri.activityInfo.applicationInfo.flags),
+                    Names.en(this, p, raw, ri.activityInfo.applicationInfo),
                 )
             }
             fun rank(a: App): Int {

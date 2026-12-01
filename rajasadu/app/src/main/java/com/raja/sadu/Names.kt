@@ -9,7 +9,7 @@ object Names {
         "anghami" to "أنغامي", "starzplay" to "ستارز بلاي", "osn" to "أو إس إن", "tod" to "تود", "bein" to "بي إن سبورت",
         "ssc" to "إس إس سي", "watchit" to "واتش إت", "tiktok" to "تيك توك", "twitch" to "تويتش", "plex" to "بلكس",
         "kodi" to "كودي", "videolan" to "في إل سي", "mxtech" to "إم إكس بلاير", "downloader" to "داونلودر", "kick" to "كيك",
-        "com.raja.tv" to "راجا تي في", "android.chrome" to "كروم", "android.vending" to "متجر بلاي",
+        "com.raja.tv" to "رجا تيفي", "android.chrome" to "كروم", "android.vending" to "متجر بلاي",
         "tvlauncher" to "جوجل تي في", "android.videos" to "أفلام بلاي", "apps.photos" to "الصور", "android.gm" to "جيميل",
         "apps.maps" to "الخرائط", "apps.docs" to "درايف", "android.calendar" to "التقويم", "deskclock" to "الساعة",
         "android.contacts" to "جهات الاتصال", "camera" to "الكاميرا", "documentsui" to "الملفات", "apps.messaging" to "الرسائل",
@@ -35,4 +35,27 @@ object Names {
         val p = pkg.lowercase()
         return byPkg.firstOrNull { p.contains(it.first) }?.second ?: label
     }
+
+    private val enByPkg = listOf(
+        "com.raja.tv" to "RAJA TV", "youtube.tv.kids" to "YouTube Kids", "youtube.music" to "YouTube Music", "android.youtube" to "YouTube",
+        "netflix" to "Netflix", "shahid" to "Shahid", "kick" to "Kick", "downloader" to "Downloader", "android.vending" to "Play Store",
+        "android.chrome" to "Chrome", "android.videos" to "Play Movies", "tv.settings" to "Settings", "android.settings" to "Settings",
+    )
+
+    /** The app's English name (its own English label when the TV is in Arabic). */
+    fun en(c: android.content.Context, pkg: String, label: String, ai: android.content.pm.ApplicationInfo?): String? {
+        val p = pkg.lowercase()
+        enByPkg.firstOrNull { p.contains(it.first) }?.let { return it.second }
+        if (label.none { it in '\u0600'..'\u06FF' }) return label
+        return try {
+            val res = c.packageManager.getResourcesForApplication(pkg)
+            val conf = android.content.res.Configuration(res.configuration).apply { setLocale(java.util.Locale.ENGLISH) }
+            val r2 = c.createConfigurationContext(conf).let { android.content.res.Resources(res.assets, res.displayMetrics, conf) }
+            val id = ai?.labelRes ?: 0
+            if (id != 0) r2.getString(id).takeIf { s -> s.none { it in '\u0600'..'\u06FF' } } else null
+        } catch (e: Exception) { null }
+    }
+
+    /** Arabic line (null when no Arabic name is known). */
+    fun arOnly(label: String): String? = label.takeIf { s -> s.any { it in '\u0600'..'\u06FF' } }
 }

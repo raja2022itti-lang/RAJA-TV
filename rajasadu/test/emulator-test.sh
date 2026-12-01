@@ -87,5 +87,28 @@ key BACK; sleep 3; f3=$(focused)
 dump; tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep -v 'scene:' > /tmp/b2.txt
 cmp -s /tmp/b0.txt /tmp/b2.txt && ok "same home order after coming back" || bad "home order changed after coming back"
 
+log "«صافرة النهاية»: places stay while moving (recorded)"
+adb shell am force-stop $PKG; start --es scene scoreboard --ez noprompt true
+tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep -v 'scene:' > /tmp/s0.txt
+adb shell screenrecord --time-limit 30 --bit-rate 4000000 /sdcard/sb.mp4 &
+REC=$!; sleep 2
+for i in 1 2 3 4 5 6 7; do key DPAD_DOWN; done
+for i in 1 2 3 4 5 6 7; do key DPAD_UP; done
+for i in 1 2 3; do key DPAD_DOWN; done
+dump; tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep -v 'scene:' > /tmp/s1.txt
+cmp -s /tmp/s0.txt /tmp/s1.txt && ok "scoreboard: every app stayed in its place" || bad "scoreboard: places changed"
+sleep 6; wait $REC 2>/dev/null; adb pull /sdcard/sb.mp4 "$OUT/scoreboard_nav.mp4" > /dev/null 2>&1 && ok "recording saved" || bad "no recording"
+
+log "swap YouTube with RAJA TV in the same place (مدرج بلباو, edit mode)"
+adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true --ez edit true; sleep 2
+f=$(focused); log "  · picked: $f"; key DPAD_CENTER
+key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_RIGHT; f=$(focused); log "  · with: $f"; key DPAD_CENTER; sleep 2
+key BACK; sleep 2
+adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true; sleep 2
+f=$(focused); [ "$f" = '"رجا تيفي"' ] && ok "the first place now shows رجا تيفي" || bad "first place shows $f"
+adb exec-out screencap -p > "$OUT/scarf_swapped.png"
+key DPAD_CENTER; sleep 3; tp=$(top)
+case "$tp" in com.raja.tv/*) ok "OK opened RAJA TV";; *) bad "OK opened $tp";; esac
+
 log "RESULT: $pass passed, $fail failed"
 exit 0
