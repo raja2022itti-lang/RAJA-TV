@@ -75,25 +75,26 @@ class SceneView(
             setOnClickListener { a.openAllApps() }
         }, R4(s.clock.l - 86 - 250, s.clock.t + 12, s.clock.l - 96, s.clock.t + 72))
         addFaith()
-        var n = 0
-        s.slots.forEachIndexed { i, sl ->
+        // The design is shown exactly as drawn: each drawn place is a real button that opens the app it shows.
+        val names = mapOf("raja" to "رجا تيفي", "youtube" to "يوتيوب", "netflix" to "نتفليكس", "shahid" to "شاهد", "downloader" to "داونلودر")
+        s.slots.forEach { sl ->
             val f = FrameLayout(a)
             put(f, sl.f)
+            f.focusable()
             f.setOnFocusChangeListener { v, has -> v.foreground = if (has) frame(22f) else null }
-            if (i == s.allSlot) {
-                f.focusable(); f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
-                fill(f, sl, "apps", null, "كل التطبيقات", "All Apps")
+            if (sl.app == "apps") {
+                f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
                 f.setOnClickListener { a.openAllApps() }
                 f.setOnKeyListener { v, code, e -> atEdge(v, code, e) }
-                return@forEachIndexed
+            } else {
+                val app = apps.firstOrNull { Scenes.symbolOf(it.pkg) == sl.app }
+                f.tag = "app:" + (app?.pkg ?: sl.app); f.contentDescription = app?.label ?: names[sl.app] ?: sl.app
+                f.setOnClickListener {
+                    if (app != null) MainActivity.openApp(a, app.pkg, app.label)
+                    else android.widget.Toast.makeText(a, "«" + (names[sl.app] ?: sl.app) + "» غير مثبّت على التلفزيون", android.widget.Toast.LENGTH_SHORT).show()
+                }
+                f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || (app != null && Layouts.favHandle(a, v, code, e, app)) }
             }
-            val app = apps.getOrNull(n++) ?: return@forEachIndexed
-            f.focusable(); f.tag = "app:" + app.pkg; f.contentDescription = app.label
-            val sym = Scenes.symbolOf(app.pkg)
-            fill(f, sl, sym, app, Names.arOnly(app.label),
-                app.en ?: app.label.takeIf { Names.arOnly(it) == null })
-            f.setOnClickListener { a.press(app) }
-            f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || Layouts.favHandle(a, v, code, e, app) }
         }
         tick()
     }

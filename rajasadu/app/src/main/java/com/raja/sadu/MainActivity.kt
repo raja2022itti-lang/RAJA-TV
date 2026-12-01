@@ -363,7 +363,7 @@ class MainActivity : Activity() {
             sceneHost.addView(v, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
             val t = lastTag
             val again = if (t != null) v.findViewWithTag<View>(t) else null
-            (again ?: v.findViewWithTag<View>("app:" + (apps.firstOrNull()?.pkg ?: "")))?.requestFocus()
+            (again ?: v.getFocusables(View.FOCUS_FORWARD).firstOrNull { (it.tag as? String)?.startsWith("app:") == true })?.requestFocus()
             return
         }
         sceneView = null
@@ -712,7 +712,8 @@ class MainActivity : Activity() {
         if (calPanel.visibility == View.VISIBLE) { calSize.requestFocus(); return }
         sceneView?.let { v ->
             val t = lastTag
-            ((if (t != null) v.findViewWithTag<View>(t) else null) ?: v.findViewWithTag<View>("app:" + (apps.firstOrNull()?.pkg ?: "")))?.requestFocus()
+            ((if (t != null) v.findViewWithTag<View>(t) else null)
+                ?: v.getFocusables(View.FOCUS_FORWARD).firstOrNull { (it.tag as? String)?.startsWith("app:") == true })?.requestFocus()
             return
         }
         val t = lastTag
