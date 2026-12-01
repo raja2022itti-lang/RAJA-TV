@@ -432,7 +432,8 @@ class SceneView(
         prayerRow.addView(Ui.text(a, if (big) 30f else 24f, lk.sub, bold = true).apply {
             text = "مواقيت الصلاة • " + d.city; gravity = Gravity.CENTER; maxLines = 1; typeface = lk.font
             if (lumOf(lk.sub) > 140) setShadowLayer(3f, 0f, 2f, Color.argb(0xC0, 0, 0, 0))
-        }, LinearLayout.LayoutParams(Ui.WRAP, Ui.MATCH).apply { marginEnd = Ui.px(22) })
+        }, if (prayerRow.orientation == LinearLayout.VERTICAL) LinearLayout.LayoutParams(Ui.MATCH, 0, 1f)
+            else LinearLayout.LayoutParams(Ui.WRAP, Ui.MATCH).apply { marginEnd = Ui.px(22) })
         d.names.forEachIndexed { i, n ->
             val next = i == d.next
             val t = Ui.text(a, if (big) 32f else 26f, if (next) lk.onAccent else lk.ink, bold = true).apply {
