@@ -21,6 +21,8 @@ bad() { fail=$((fail+1)); log "  ✗ $*"; }
 adb install -r -g app-debug.apk > /dev/null && log "installed RAJA OS" || log "install FAILED"
 for a in stubs/*.apk; do adb install -r "$a" > /dev/null && log "installed stand-in $(basename $a .apk)"; done
 adb shell settings put system screen_off_timeout 1800000
+adb shell cmd alarm set-timezone Asia/Riyadh 2>/dev/null || adb shell service call alarm 3 s16 Asia/Riyadh > /dev/null
+log "time zone: $(adb shell date +%Z%z | tr -d '\r')"
 adb shell wm density 320
 log "screen: $(adb shell wm size | tr -d '\r' | tail -1)"
 
@@ -126,6 +128,37 @@ for SC in scarf taif_hada taif_shafa; do
 done
 key DPAD_CENTER; sleep 3; tp=$(top)
 case "$tp" in com.esaba.downloader/*) ok "OK opened Downloader";; *) bad "OK opened $tp";; esac
+
+log "verse, hadith and prayers on every design"
+for SC in sukoon scarf newspaper taif_hada riyadh_metro makkah_wood t14 tickets scoreboard sharq_ahsa madinah_rail; do
+  adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
+  [ "$(grep -c 'content-desc="ayah:' /tmp/u.xml)" -ge 1 ] && [ "$(grep -c 'content-desc="hadith:' /tmp/u.xml)" -ge 1 ] && [ "$(grep -c 'content-desc="next:' /tmp/u.xml)" -ge 1 ] \
+    && ok "$SC: verse, hadith and the next prayer shown" || bad "$SC: faith panel missing"
+  adb exec-out screencap -p > "$OUT/faith_$SC.png"
+done
+
+log "Jeddah prayer times"
+adb shell am force-stop $PKG; start --es scene sukoon --ez noprompt true --ei city 1; sleep 2; dump
+log "  · $(date -u +%F) $(tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="\(next\|prayer\):[^"]*"' | sed 's/content-desc=//' | tr '\n' ' ')"
+grep -q 'مواقيت الصلاة • جدة' /tmp/u.xml || grep -q 'جدة' /tmp/u.xml && ok "the prayer row says جدة" || bad "city not shown"
+adb exec-out screencap -p > "$OUT/sukoon.png"
+
+log "a new verse and hadith after coming back from an app (recorded)"
+adb shell screenrecord --time-limit 60 --bit-rate 4000000 /sdcard/faith.mp4 &
+REC=$!; sleep 3
+tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep 'app:\|"[^:]*"' | grep -v 'ayah:\|hadith:\|next:\|prayer:' > /tmp/p0.txt
+a1=$(grep -o 'content-desc="ayah:[^"]*"' /tmp/u.xml); log "  · before: $a1"
+key DPAD_LEFT; sleep 2; dump; a1b=$(grep -o 'content-desc="ayah:[^"]*"' /tmp/u.xml)
+[ "$a1" = "$a1b" ] && ok "the verse stays while moving with the remote" || bad "the verse changed while moving"
+key DPAD_RIGHT; key DPAD_CENTER; sleep 6; key BACK; sleep 2; key BACK; sleep 4; dump
+a2=$(grep -o 'content-desc="ayah:[^"]*"' /tmp/u.xml); log "  · after the first return: $a2"
+[ -n "$a2" ] && [ "$a1" != "$a2" ] && ok "a new verse after coming back" || bad "verse did not change after coming back"
+key DPAD_CENTER; sleep 6; key BACK; sleep 2; key BACK; sleep 4; dump
+a3=$(grep -o 'content-desc="ayah:[^"]*"' /tmp/u.xml); log "  · after the second return: $a3"
+[ -n "$a3" ] && [ "$a3" != "$a2" ] && ok "another new verse after the second return" || bad "verse did not change the second time"
+tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep 'app:\|"[^:]*"' | grep -v 'ayah:\|hadith:\|next:\|prayer:' > /tmp/p1.txt
+f=$(focused); log "  · selected after return: $f"
+sleep 3; wait $REC 2>/dev/null; adb pull /sdcard/faith.mp4 "$OUT/faith_return.mp4" > /dev/null 2>&1 && ok "recording saved" || bad "no recording"
 
 log "RESULT: $pass passed, $fail failed"
 exit 0

@@ -129,6 +129,7 @@ class MainActivity : Activity() {
         if (i.hasExtra("scene")) Prefs.setScene(this, i.getStringExtra("scene").orEmpty())
         if (i.getBooleanExtra("calib", false)) uiHandler.postDelayed({ openCalibration() }, 1500)
         if (i.getBooleanExtra("reorder", false)) { picked = null; i.getStringExtra("focus")?.let { lastTag = "app:$it" }; if (allApps.isNotEmpty()) showApps() }
+        if (i.hasExtra("city")) Prefs.setCity(this, i.getIntExtra("city", 0))
         if (i.getBooleanExtra("gallery", false)) uiHandler.postDelayed({ startActivity(Intent(this, GalleryActivity::class.java)) }, 1500)
         if (i.getBooleanExtra("edit", false)) { editMode = true; picked = null; if (allApps.isNotEmpty()) showApps() }
     }
@@ -741,6 +742,21 @@ class MainActivity : Activity() {
         askHomeKey()
     }
 
+    /** Coming back home: from an app (back or home key) the verse and hadith change once; from RAJA OS's own screens they stay. */
+    private var ownScreen = false
+
+    override fun startActivity(intent: Intent?) {
+        if (intent?.component?.packageName == packageName) ownScreen = true
+        super.startActivity(intent)
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        val fromApp = Faith.leftHome || !ownScreen
+        Faith.leftHome = false; ownScreen = false
+        if (fromApp) { Faith.advance(this); if (allApps.isNotEmpty()) showApps() }
+    }
+
     override fun onPause() {
         super.onPause()
         resumed = false
@@ -827,6 +843,7 @@ class MainActivity : Activity() {
             val pm = c.packageManager
             val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
             if (i == null) { Toast.makeText(c, "تعذّر فتح $label", Toast.LENGTH_SHORT).show(); return }
+            Faith.leftHome = true
             try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {
                 Toast.makeText(c, "تعذّر فتح $label", Toast.LENGTH_SHORT).show()
             }

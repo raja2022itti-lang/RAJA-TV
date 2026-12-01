@@ -454,7 +454,7 @@ object Prayer {
         return Triple(NAMES[0], fmt(f), ((24 - nowH + f) * 60).toInt())
     }
 
-    private fun fmt(hours: Double): String {
+    fun fmt(hours: Double): String {
         val total = Math.round(hours * 60).toInt()
         val h = (total / 60) % 24
         val m = total % 60

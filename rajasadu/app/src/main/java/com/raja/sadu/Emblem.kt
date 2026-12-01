@@ -49,7 +49,7 @@ object Emblem {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
         val dpt = (size / 40f).coerceAtLeast(2f)
-        if (s.emboss) {
+        run {  // every mark is cut into its material
             cv.drawBitmap(m, dpt, dpt, Paint().apply { colorFilter = PorterDuffColorFilter(0xB0140A04.toInt(), PorterDuff.Mode.SRC_IN) })
             cv.drawBitmap(m, -dpt * 0.6f, -dpt * 0.6f, Paint().apply { colorFilter = PorterDuffColorFilter(0x70FFFFFF, PorterDuff.Mode.SRC_IN) })
         }

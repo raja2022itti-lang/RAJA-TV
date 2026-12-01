@@ -14,7 +14,11 @@ class Slot(val app: String, val f: R4, val ink: Int, val dark: Boolean, val tone
  * An approved design. The background is the emptied picture (no symbols, names, selection or clock); every place
  * is a real button that draws its app's symbol in this design's material and the app's name in Arabic and English.
  */
-class Scene(val key: String, val name: String, val clock: R4, val clockInk: Int, val emboss: Boolean, val slots: List<Slot>) {
+/** Where a design shows the verse, the hadith and the prayer times (when it has its own places for them). */
+class FaithSpot(val ayah: R4, val hadith: R4, val prayers: R4, val darkText: Boolean)
+
+class Scene(val key: String, val name: String, val clock: R4, val clockInk: Int, val emboss: Boolean, val slots: List<Slot>,
+            val faith: FaithSpot? = null, val dates: Boolean = false) {
     val allSlot: Int get() = slots.indexOfFirst { it.app == "apps" }
     fun image(c: android.content.Context): Int = c.resources.getIdentifier("scene_$key", "drawable", c.packageName)
     fun thumb(c: android.content.Context): Int = c.resources.getIdentifier("scene_${key}_t", "drawable", c.packageName)
@@ -39,6 +43,16 @@ object Scenes {
     const val DEFAULT = "scarf"
 
     val list = listOf(
+        Scene("sukoon", "الطائف | سكون الهدا", R4(1560, 34, 1890, 124), 0xFF1C1C1C.toInt(), true,
+            listOf(
+                Slot("raja", R4(1525, 772, 1874, 1039), 0xFFF4F4F4.toInt(), true),
+                Slot("youtube", R4(1152, 772, 1515, 1039), 0xFFF4F4F4.toInt(), true),
+                Slot("shahid", R4(786, 772, 1146, 1039), 0xFFF4F4F4.toInt(), true),
+                Slot("downloader", R4(419, 772, 780, 1039), 0xFFF4F4F4.toInt(), true),
+                Slot("apps", R4(46, 772, 407, 1039), 0xFFF4F4F4.toInt(), true),
+            ),
+            faith = FaithSpot(R4(1060, 150, 1860, 450), R4(240, 150, 1020, 440), R4(150, 640, 1860, 744), darkText = true),
+            dates = true),
         Scene("scarf", "مدرج بلباو", R4(1650, 50, 1890, 154), 0xFFDCDEE0.toInt(), true,
             listOf(
                 Slot("raja", R4(190, 710, 530, 1020), 0xFFC5A468.toInt(), true, 2),
@@ -425,6 +439,7 @@ object Scenes {
             p == "com.google.android.youtube.tv" || p == "com.google.android.youtube" || p == "com.google.android.youtube.googletv" -> "youtube"
             p.startsWith("com.netflix.") -> "netflix"
             p.contains("shahid") -> "shahid"
+            p.contains("downloader") -> "downloader"
             else -> null
         }
     }

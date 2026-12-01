@@ -33,6 +33,9 @@ class SceneView(
     private val k = W / 1920f
     private val clockText = Ui.text(a, 44f, s.clockInk, bold = true)
     private val GOLD = Color.rgb(0xFF, 0xC9, 0x4A)
+    private val dateText = Ui.text(a, 26f, s.clockInk, bold = true)
+    private val hijriText = Ui.text(a, 26f, s.clockInk, bold = true)
+    private val prayerRow = LinearLayout(a)
 
     private fun px(v: Int) = (v * k).toInt()
 
@@ -50,6 +53,10 @@ class SceneView(
         clockText.setShadowLayer(6f, 0f, 2f, Color.argb(0xA0, 0, 0, 0))
         if (android.os.Build.VERSION.SDK_INT >= 26) clockText.setAutoSizeTextTypeUniformWithConfiguration(14, 60, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         put(clockText, R4(s.clock.l, s.clock.t, s.clock.r, s.clock.t + minOf(s.clock.h, 90)))
+        if (s.dates) {
+            put(dateText.apply { gravity = Gravity.CENTER; maxLines = 1 }, R4(s.clock.l - 120, s.clock.b, s.clock.r, s.clock.b + 44))
+            put(hijriText.apply { gravity = Gravity.CENTER; maxLines = 1 }, R4(s.clock.l - 120, s.clock.b + 44, s.clock.r, s.clock.b + 88))
+        }
         val gs = 70
         put(ImageView(a).apply {
             setImageDrawable(a.getDrawable(R.drawable.ic_settings)?.mutate()?.apply { setTint(s.clockInk) })
@@ -66,6 +73,7 @@ class SceneView(
             setOnFocusChangeListener { v, has -> v.foreground = if (has) frame(30f) else null }
             setOnClickListener { a.openAllApps() }
         }, R4(s.clock.l - 86 - 250, s.clock.t + 12, s.clock.l - 96, s.clock.t + 72))
+        addFaith()
         var n = 0
         s.slots.forEachIndexed { i, sl ->
             val f = FrameLayout(a)
@@ -91,7 +99,11 @@ class SceneView(
 
     private fun View.focusable() { isFocusable = true; isFocusableInTouchMode = true; isClickable = true }
 
-    fun tick() { clockText.text = Dates.hhmm(System.currentTimeMillis()) }
+    fun tick() {
+        clockText.text = Dates.hhmm(System.currentTimeMillis())
+        if (s.dates) { dateText.text = Dates.gregorian(); hijriText.text = Dates.hijri() }
+        fillPrayers()
+    }
 
     /** The mark (top, or start for wide places) and the two names (Arabic, then English). */
     private fun fill(f: FrameLayout, sl: Slot, symRes: Int, app: App?, ar: String?, en: String?) {
@@ -116,19 +128,20 @@ class SceneView(
         else box.addView(mark, LinearLayout.LayoutParams(Ui.MATCH, markSize))
         val names = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = Ui.box(if (sl.dark) Color.argb(0x8C, 0, 0, 0) else Color.argb(0xB4, 0xFF, 0xFB, 0xF2), 16f)
-            setPadding(Ui.px(10), Ui.px(2), Ui.px(10), Ui.px(4))
+            setPadding(Ui.px(6), Ui.px(2), Ui.px(6), Ui.px(4))
         }
         val ink = if (sl.dark) Color.rgb(0xFA, 0xF4, 0xE6) else Color.rgb(0x16, 0x12, 0x10)
-        if (ar != null) names.addView(nameLine(ar, 40, ink, rtl = true))
-        if (en != null) names.addView(nameLine(en, if (ar == null) 40 else 30, ink, rtl = false))
+        if (ar != null) names.addView(nameLine(ar, 42, ink, rtl = true, dark = sl.dark))
+        if (en != null) names.addView(nameLine(en, if (ar == null) 42 else 30, ink, rtl = false, dark = sl.dark))
         val lp = if (wide) LinearLayout.LayoutParams(0, (fh * 0.78f).toInt(), 1f).apply { marginStart = Ui.px(12) }
         else LinearLayout.LayoutParams(Ui.MATCH, 0, 1f).apply { topMargin = Ui.px(6) }
         box.addView(names, lp)
         f.addView(box, LayoutParams(Ui.MATCH, Ui.MATCH))
     }
 
-    private fun nameLine(t: String, sp: Int, color: Int, rtl: Boolean): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
+    /** A name cut into the place's material: light letters with a dark cut below them (or the reverse). */
+    private fun nameLine(t: String, sp: Int, color: Int, rtl: Boolean, dark: Boolean): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
+        if (dark) setShadowLayer(3f, 0f, 3f * Ui.s, Color.argb(0xF0, 0, 0, 0)) else setShadowLayer(2f, 0f, 2f * Ui.s, Color.argb(0xD0, 0xFF, 0xFF, 0xFF))
         text = t; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
         textDirection = if (rtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         if (!rtl) typeface = Ui.latin(a)
@@ -178,5 +191,96 @@ class SceneView(
         var p: android.view.ViewParent? = next.parent
         while (p != null) { if (p === this) return false; p = p.parent }
         return true
+    }
+
+    // ---------- verse, hadith and prayer times (shared by every design) ----------
+
+    private var faithDark = false
+
+    /** Places the verse, the hadith and today's prayers where the design has room, never over an app place. */
+    private fun addFaith() {
+        val (ay, hd) = Faith.current(a)
+        val spot = s.faith ?: autoSpot()
+        faithDark = spot.darkText
+        val ink = if (spot.darkText) Color.rgb(0x16, 0x16, 0x16) else Color.rgb(0xFB, 0xF7, 0xEE)
+        val sub = if (spot.darkText) Color.rgb(0x3A, 0x3A, 0x3A) else Color.rgb(0xF2, 0xD4, 0x8A)
+        fun block(title: String, body: String, src: String, r: R4, tag: String) {
+            val col = LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                contentDescription = tag
+                if (s.faith == null) background = Ui.box(Color.argb(0x9E, 0x08, 0x0A, 0x10), 22f)
+                setPadding(Ui.px(14), Ui.px(6), Ui.px(14), Ui.px(6))
+            }
+            col.addView(line(title, 26, sub, 0.7f)); col.addView(line(body, 46, ink, 1.6f)); col.addView(line(src, 26, sub, 0.7f))
+            put(col, r)
+        }
+        block("آية قرآنية", "﴿" + ay.text + "﴾", ay.ref, spot.ayah, "ayah:" + ay.text)
+        block("حديث نبوي", "«" + hd.text + "»", hd.source, spot.hadith, "hadith:" + hd.text)
+        prayerRow.apply {
+            layoutDirection = View.LAYOUT_DIRECTION_RTL; gravity = Gravity.CENTER_VERTICAL
+            if (s.faith == null) background = Ui.box(Color.argb(0x9E, 0x08, 0x0A, 0x10), 22f)
+            setPadding(Ui.px(16), Ui.px(4), Ui.px(16), Ui.px(4))
+        }
+        put(prayerRow, spot.prayers)
+        fillPrayers()
+    }
+
+    private fun line(t: String, sp: Int, color: Int, w: Float): TextView = Ui.text(a, sp.toFloat(), color, bold = true).apply {
+        text = t; gravity = Gravity.CENTER; maxLines = 2; textDirection = View.TEXT_DIRECTION_RTL
+        if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(14, sp, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        if (color != Color.rgb(0x16, 0x16, 0x16) && color != Color.rgb(0x3A, 0x3A, 0x3A)) setShadowLayer(4f, 0f, 2f, Color.argb(0xC0, 0, 0, 0))
+        layoutParams = LinearLayout.LayoutParams(Ui.MATCH, 0, w)
+    }
+
+    private var shownNext = -2
+
+    /** The five prayers of the chosen city; the next one carries a fixed gold mark. */
+    private fun fillPrayers() {
+        val d = Faith.prayers(a)
+        if (d.next == shownNext && prayerRow.childCount > 0) return
+        shownNext = d.next
+        prayerRow.removeAllViews()
+        val ink = if (faithDark) Color.rgb(0x16, 0x16, 0x16) else Color.rgb(0xFB, 0xF7, 0xEE)
+        prayerRow.addView(Ui.text(a, 28f, ink, bold = true).apply {
+            text = "مواقيت الصلاة • " + d.city; gravity = Gravity.CENTER; maxLines = 2
+            if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(14, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }, LinearLayout.LayoutParams(0, Ui.MATCH, 1.3f))
+        d.names.forEachIndexed { i, n ->
+            val next = i == d.next
+            val cell = LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                contentDescription = (if (next) "next:" else "prayer:") + n + " " + d.times[i]
+                if (next) background = Ui.box(Color.argb(0xE6, 0xFF, 0xC9, 0x4A), 18f, Color.rgb(0x5A, 0x3A, 0x00), 2f)
+                setPadding(Ui.px(6), Ui.px(2), Ui.px(6), Ui.px(2))
+            }
+            val c = if (next) Color.rgb(0x1A, 0x10, 0x00) else ink
+            cell.addView(Ui.text(a, 26f, c, bold = true).apply { text = if (next) "$n ◂ القادمة" else n; gravity = Gravity.CENTER; maxLines = 1
+                if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP) },
+                LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
+            cell.addView(Ui.text(a, 30f, c, bold = true).apply { text = d.times[i]; gravity = Gravity.CENTER; maxLines = 1
+                if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, 30, 1, android.util.TypedValue.COMPLEX_UNIT_SP) },
+                LinearLayout.LayoutParams(Ui.MATCH, 0, 1.1f))
+            prayerRow.addView(cell, LinearLayout.LayoutParams(0, Ui.MATCH, 1f).apply { marginStart = Ui.px(8) })
+        }
+    }
+
+    /** The largest free area of the design (above, below, beside the app places), split into verse, hadith, prayers. */
+    private fun autoSpot(): FaithSpot {
+        val l = s.slots.minOf { it.f.l }; val t = s.slots.minOf { it.f.t }
+        val r = s.slots.maxOf { it.f.r }; val b = s.slots.maxOf { it.f.b }
+        val top = minOf(1080, s.clock.b + 12)
+        val cands = listOf(
+            R4(30, top, 1890, t - 16), R4(30, b + 14, 1890, 1066),
+            R4(24, top, l - 16, 1060), R4(r + 16, top, 1896, 1060),
+        ).filter { it.w >= 420 && it.h >= 150 }
+        val c = cands.maxByOrNull { minOf(it.w, it.h * 3).toLong() * it.h } ?: R4(24, top, 1896, minOf(1060, top + 220))
+        return if (c.w >= c.h * 2.2f) {
+            // wide: verse and hadith side by side, prayers below
+            val mid = c.t + (c.h * 0.6f).toInt(); val half = c.l + c.w / 2
+            FaithSpot(R4(half + 6, c.t, c.r, mid - 6), R4(c.l, c.t, half - 6, mid - 6), R4(c.l, mid + 4, c.r, c.b), false)
+        } else {
+            val h3 = c.h / 3
+            FaithSpot(R4(c.l, c.t, c.r, c.t + h3 - 6), R4(c.l, c.t + h3, c.r, c.t + 2 * h3 - 6), R4(c.l, c.t + 2 * h3, c.r, c.b), false)
+        }
     }
 }
