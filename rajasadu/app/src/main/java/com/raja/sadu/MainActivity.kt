@@ -300,6 +300,9 @@ class MainActivity : Activity() {
         val pos = HashMap<String, Int>()
         order.forEachIndexed { i, p -> pos[p] = i }
         val base = allApps.withIndex().sortedWith(compareBy({ pos[it.value.pkg] ?: (10000 + it.index) })).map { it.value }
+        // The order is fixed: a newly installed app goes to the end, and only the user's own arranging moves apps.
+        val missing = base.filter { pos[it.pkg] == null }.map { it.pkg }
+        if (missing.isNotEmpty() && allApps.isNotEmpty()) Prefs.setOrder(this, order + missing)
         return if (!includeHidden && Prefs.hideSystem(this)) base.filter { !it.system } else base
     }
 

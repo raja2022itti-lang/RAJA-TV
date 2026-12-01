@@ -21,7 +21,8 @@ import com.raja.sadu.MainActivity.App
  * An approved design as the home screen. The emptied picture fills the screen; each app place is a real button
  * over the picture's own place. RAJA TV, YouTube, Netflix and Shahid show the design's own symbol for them (ink,
  * embroidery, engraving…); any other app shows its real icon, in its own colours and proportions, on a local plate,
- * with its name in the design's ink. Moving past the last place slides to the next apps in the same places.
+ * with its name in the design's ink. Places never move: the arrows only move the frame, and the apps that do
+ * not fit open from «كل التطبيقات».
  */
 class SceneView(
     private val a: MainActivity,
@@ -32,10 +33,8 @@ class SceneView(
 
     private val W = 1920f * Ui.s
     private val k = W / 1920f
-    private var offset = 0
     private val slotViews = ArrayList<FrameLayout>()
     private val clockText = Ui.text(a, 44f, s.clockInk, bold = true)
-    private val appSlots: Int = s.slots.size - (if (s.allSlot >= 0) 1 else 0)
     private val GOLD = Color.rgb(0xFF, 0xC9, 0x4A)
 
     private fun px(v: Int) = (v * k).toInt()
@@ -67,6 +66,14 @@ class SceneView(
             setOnFocusChangeListener { v, has -> v.foreground = if (has) edge(35f) else null }
             setOnClickListener { a.startActivity(Intent(a, SettingsActivity::class.java)) }
         }, R4(s.clock.l - gs - 16, s.clock.t + 10, s.clock.l - 16, s.clock.t + 10 + gs))
+        // «كل التطبيقات» for designs that have no place for it: the rest of the apps open from here.
+        if (s.allSlot < 0) put(Ui.text(a, 28f, s.clockInk, bold = true).apply {
+            text = "كل التطبيقات"; gravity = Gravity.CENTER; tag = "nav:all"; contentDescription = "كل التطبيقات"
+            background = Ui.box(Color.argb(0x8C, 0, 0, 0), 30f)
+            isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+            setOnFocusChangeListener { v, has -> v.foreground = if (has) edge(30f) else null }
+            setOnClickListener { a.openAllApps() }
+        }, R4(s.clock.l - 86 - 250, s.clock.t + 12, s.clock.l - 96, s.clock.t + 72))
         // App places.
         s.slots.forEachIndexed { i, sl ->
             val f = FrameLayout(a).apply { clipChildren = false }
@@ -113,7 +120,7 @@ class SceneView(
         slotViews.forEachIndexed { i, f ->
             if (i == s.allSlot) return@forEachIndexed
             val sl = s.slots[i]
-            val app = apps.getOrNull(offset + n)
+            val app = apps.getOrNull(n)
             n++
             f.removeAllViews()
             if (app == null) {
@@ -143,9 +150,27 @@ class SceneView(
         }
     }
 
+    /** At the last place in a direction the selection simply stays; nothing moves, scrolls or slides. */
+    private fun atEdge(v: View, code: Int, e: KeyEvent): Boolean {
+        if (e.action != KeyEvent.ACTION_DOWN) return false
+        val dir = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT; KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT
+            KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP; KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN
+            else -> return false
+        }
+        val next = v.focusSearch(dir)
+        return next == null || !isDescendant(next)
+    }
+
+    private fun isDescendant(x: View): Boolean {
+        var p: android.view.ViewParent? = x.parent
+        while (p != null) { if (p === this) return true; p = p.parent }
+        return false
+    }
+
     private fun wire(f: FrameLayout, idx: Int, app: App) {
         f.setOnClickListener { a.press(app) }
-        f.setOnKeyListener { v, code, e -> page(v, idx, code, e) || Layouts.favHandle(a, v, code, e, app) }
+        f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || Layouts.favHandle(a, v, code, e, app) }
     }
 
     /** Any other app: its real icon (not recoloured, not stretched) on a plate, and its name in the design's ink. */
@@ -181,25 +206,5 @@ class SceneView(
         if (wide) box.addView(name, LinearLayout.LayoutParams(0, (bh * 0.7f).toInt(), 1f).apply { marginStart = Ui.px(14) })
         else box.addView(name, LinearLayout.LayoutParams(Ui.MATCH, (bh * 0.3f).toInt()).apply { topMargin = Ui.px(6) })
         return box
-    }
-
-    /** Slides the window when moving past the first or the last place. */
-    private fun page(v: View, idx: Int, code: Int, e: KeyEvent): Boolean {
-        if (e.action != KeyEvent.ACTION_DOWN) return false
-        val places = slotViews.indices.filter { it != s.allSlot }
-        val first = places.first(); val last = places.last()
-        val fwd = when (s.nav) {
-            "row" -> code == KeyEvent.KEYCODE_DPAD_RIGHT; "rtl" -> code == KeyEvent.KEYCODE_DPAD_LEFT
-            "col" -> code == KeyEvent.KEYCODE_DPAD_DOWN
-            else -> code == KeyEvent.KEYCODE_DPAD_RIGHT || code == KeyEvent.KEYCODE_DPAD_DOWN
-        }
-        val back = when (s.nav) {
-            "row" -> code == KeyEvent.KEYCODE_DPAD_LEFT; "rtl" -> code == KeyEvent.KEYCODE_DPAD_RIGHT
-            "col" -> code == KeyEvent.KEYCODE_DPAD_UP
-            else -> code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP
-        }
-        if (fwd && idx == last && offset + appSlots < apps.size) { offset++; bind(); slotViews[idx].requestFocus(); return true }
-        if (back && idx == first && offset > 0) { offset--; bind(); slotViews[idx].requestFocus(); return true }
-        return false
     }
 }

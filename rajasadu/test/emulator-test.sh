@@ -70,12 +70,22 @@ for SC in taif_okaz riyadh_metro; do
   done
 done
 
-log "sliding past the last place (مدرج بلباو)"
+log "fixed places: arrows only move the frame (مدرج بلباو)"
 adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true
-s1=$(focused); key DPAD_RIGHT; s2=$(focused); key DPAD_RIGHT; s3=$(focused); key DPAD_RIGHT; s4=$(focused); key DPAD_RIGHT; s5=$(focused)
-log "  · $s1 $s2 $s3 $s4 $s5"
-[ -n "$s5" ] && [ "$s5" != "$s4" ] && ok "row slides to the next app" || bad "row did not slide"
-adb exec-out screencap -p > "$OUT/scarf_slid.png"
+dump; grep -o 'content-desc="[^"]*"[^>]*bounds="[^"]*"' /tmp/u.xml | grep -v 'scene:' > /tmp/b0.txt
+for i in 1 2 3 4 5 6 7; do key DPAD_RIGHT; done
+f=$(focused); log "  · after 7× right: $f"
+key DPAD_RIGHT; f2=$(focused)
+[ "$f" = "$f2" ] && ok "selection stays on the last place ($f2)" || bad "selection moved past the end: $f → $f2"
+dump; grep -o 'content-desc="[^"]*"[^>]*bounds="[^"]*"' /tmp/u.xml | grep -v 'scene:' > /tmp/b1.txt
+cmp -s /tmp/b0.txt /tmp/b1.txt && ok "no place moved, every app kept its place" || bad "places changed while moving"
+adb exec-out screencap -p > "$OUT/scarf_last.png"
+key DPAD_CENTER; sleep 3; tp=$(top)
+case "$tp" in $PKG/.AllAppsActivity*) ok "OK on «كل التطبيقات» opened the rest of the apps";; *) bad "OK on the last place opened $tp";; esac
+key BACK; sleep 3; f3=$(focused)
+[ "$f3" = "$f2" ] && ok "back home: same place selected ($f3)" || bad "back home: selection $f3 (was $f2)"
+dump; grep -o 'content-desc="[^"]*"[^>]*bounds="[^"]*"' /tmp/u.xml | grep -v 'scene:' > /tmp/b2.txt
+cmp -s /tmp/b0.txt /tmp/b2.txt && ok "same home order after coming back" || bad "home order changed after coming back"
 
 log "RESULT: $pass passed, $fail failed"
 exit 0
