@@ -128,6 +128,7 @@ class MainActivity : Activity() {
         if (th in 0..18) Prefs.setTheme(this, th)
         if (i.hasExtra("scene")) Prefs.setScene(this, i.getStringExtra("scene").orEmpty())
         if (i.getBooleanExtra("calib", false)) uiHandler.postDelayed({ openCalibration() }, 1500)
+        if (i.getBooleanExtra("reorder", false)) { picked = null; i.getStringExtra("focus")?.let { lastTag = "app:$it" }; if (allApps.isNotEmpty()) showApps() }
         if (i.getBooleanExtra("gallery", false)) uiHandler.postDelayed({ startActivity(Intent(this, GalleryActivity::class.java)) }, 1500)
         if (i.getBooleanExtra("edit", false)) { editMode = true; picked = null; if (allApps.isNotEmpty()) showApps() }
     }
@@ -497,7 +498,11 @@ class MainActivity : Activity() {
         restoreFocus()
     }
 
-    fun openAllApps() = startActivity(Intent(this, AllAppsActivity::class.java))
+    /** «كل التطبيقات». While arranging with an app picked up, it opens in «استبدال» mode: the chosen app takes that place. */
+    fun openAllApps() {
+        val p = picked
+        startActivity(Intent(this, AllAppsActivity::class.java).apply { if (editMode && p != null) putExtra("replace", p.pkg) })
+    }
 
     fun toggleFavourite(app: App) {
         val added = Prefs.toggleFavourite(this, app.pkg)

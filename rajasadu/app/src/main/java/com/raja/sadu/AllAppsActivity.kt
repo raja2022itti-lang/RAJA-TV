@@ -1,6 +1,7 @@
 package com.raja.sadu
 
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
@@ -29,7 +30,8 @@ class AllAppsActivity : Activity() {
             clipToPadding = false
         }
         val cat = intent.getIntExtra("cat", -1)
-        col.addView(Ui.section(this, intent.getStringExtra("title") ?: "كل التطبيقات"))
+        val replace = intent.getStringExtra("replace")
+        col.addView(Ui.section(this, if (replace != null) "اختر التطبيق اللي يأخذ مكانه" else intent.getStringExtra("title") ?: "كل التطبيقات"))
         scroll.addView(col)
         root.addView(scroll, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         setContentView(root)
@@ -52,7 +54,17 @@ class AllAppsActivity : Activity() {
                         orientation = LinearLayout.VERTICAL
                         gravity = Gravity.CENTER
                         setPadding(Ui.px(14), Ui.px(14), Ui.px(14), Ui.px(14))
-                        setOnClickListener { MainActivity.openApp(this@AllAppsActivity, a.pkg, a.label) }
+                        contentDescription = a.label
+                        setOnClickListener {
+                            if (replace == null) { MainActivity.openApp(this@AllAppsActivity, a.pkg, a.label); return@setOnClickListener }
+                            // The chosen app takes the picked app's place; the picked one goes where the chosen one was.
+                            val order = Prefs.order(this@AllAppsActivity).toMutableList()
+                            val i1 = order.indexOf(replace); val i2 = order.indexOf(a.pkg)
+                            if (i1 >= 0 && i2 >= 0) { order[i1] = a.pkg; order[i2] = replace; Prefs.setOrder(this@AllAppsActivity, order) }
+                            startActivity(Intent(this@AllAppsActivity, MainActivity::class.java).putExtra("reorder", true).putExtra("focus", a.pkg)
+                                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                            finish()
+                        }
                     }
                     Ui.card(card)
                     if (a.banner != null) {

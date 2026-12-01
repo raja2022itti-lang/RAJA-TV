@@ -110,12 +110,22 @@ adb exec-out screencap -p > "$OUT/scarf_swapped.png"
 key DPAD_CENTER; sleep 3; tp=$(top)
 case "$tp" in com.raja.tv/*) ok "OK opened RAJA TV";; *) bad "OK opened $tp";; esac
 
-log "Downloader and Kick in the design's material (تلفريك الهدا, الشفا)"
-for SC in taif_hada taif_shafa; do
-  adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
-  for i in 1 2 3 4 5 6; do key DPAD_RIGHT; done
-  adb exec-out screencap -p > "$OUT/${SC}_end.png"
+log "replace the first app with Downloader from «كل التطبيقات» (edit mode)"
+adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true --ez edit true; sleep 2
+f=$(focused); log "  · picked: $f"; key DPAD_CENTER
+for i in 1 2 3 4 5 6; do key DPAD_RIGHT; done
+f=$(focused); log "  · then: $f"; key DPAD_CENTER; sleep 4; dump
+bd=$(tr '>' '\n' < /tmp/u.xml | grep 'content-desc="داونلودر"' | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ')
+set -- $bd
+if [ -n "${4:-}" ]; then adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 4; ok "chose داونلودر in the list"; else bad "داونلودر not found in the list"; fi
+key BACK; sleep 2
+for SC in scarf taif_hada taif_shafa; do
+  adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true; sleep 2
+  f=$(focused); [ "$f" = '"داونلودر"' ] && ok "$SC: first place is داونلودر" || bad "$SC: first place is $f"
+  adb exec-out screencap -p > "$OUT/${SC}_downloader.png"
 done
+key DPAD_CENTER; sleep 3; tp=$(top)
+case "$tp" in com.esaba.downloader/*) ok "OK opened Downloader";; *) bad "OK opened $tp";; esac
 
 log "RESULT: $pass passed, $fail failed"
 exit 0
