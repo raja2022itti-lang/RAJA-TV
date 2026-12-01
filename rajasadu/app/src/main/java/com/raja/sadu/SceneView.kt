@@ -92,9 +92,9 @@ class SceneView(
         s.slots.forEach { sl ->
             val f = FrameLayout(a)
             put(f, sl.f)
+            f.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             f.focusable()
-            val rad = minOf(sl.f.w, sl.f.h) * 0.11f
-            f.setOnFocusChangeListener { v, has -> v.foreground = if (has) frame(rad) else null }
+            f.setOnFocusChangeListener { v, has -> v.foreground = if (has) selection(sl) else null }
             if (sl.app == "apps") {
                 f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
                 f.setOnClickListener { a.openAllApps() }
@@ -179,14 +179,56 @@ class SceneView(
         override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
-    /** The selection: a clear gold frame with a dark rim on the place's edge; nothing else changes. */
+    /** The design's own way of showing the chosen place (as drawn in the approved design), moving with the remote:
+     *  the gold ticket edge of ليلة التتويج, the glow around the locker patch, the gold ring on the trophy plaque… */
+    private class SelStyle(val color: Int, val oval: Boolean, val round: Float, val glow: Boolean, val width: Float)
+
+    private fun selStyle(): SelStyle = when (s.key) {
+        "tickets" -> SelStyle(0xFFF0C25A.toInt(), false, 0.05f, true, 6f)
+        "scarf", "parade", "t16" -> SelStyle(0xFFF2C14E.toInt(), false, 0.08f, true, 6f)
+        "locker" -> SelStyle(0xFFF5C04A.toInt(), false, 0.18f, true, 7f)
+        "trophy", "tactics", "t17" -> SelStyle(0xFFE9C36A.toInt(), true, 0f, true, 6f)
+        "scoreboard" -> SelStyle(0xFFFFC34A.toInt(), false, 0.14f, true, 5f)
+        "t11", "hada", "t18" -> SelStyle(0xFFFFDFA0.toInt(), false, 0.12f, true, 6f)
+        "t14", "t13", "t15" -> SelStyle(0xFFC8F53A.toInt(), false, 0.16f, true, 7f)
+        "sukoon" -> SelStyle(0xFFF6F6F6.toInt(), false, 0.06f, false, 5f)
+        "newspaper", "evening", "archive", "morning", "film", "t10", "t12" -> SelStyle(0xFFD9A93A.toInt(), false, 0.04f, false, 6f)
+        else -> {
+            val t = Material.tone(a, s)
+            val c = if (lumOf(t) < 170) mixC(t, Color.WHITE, 0.55f) else mixC(t, Color.rgb(0xFF, 0xD2, 0x60), 0.5f)
+            SelStyle(c, false, 0.12f, true, 6f)
+        }
+    }
+
+    private val sel by lazy { selStyle() }
+
+    private fun selection(sl: Slot): Drawable = object : Drawable() {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        override fun draw(c: Canvas) {
+            val r = RectF(bounds); val rad = minOf(r.width(), r.height()) * sel.round
+            r.inset(sel.width * Ui.s, sel.width * Ui.s)
+            if (sel.glow) {
+                p.color = sel.color; p.alpha = 0x70; p.strokeWidth = sel.width * 3f * Ui.s
+                p.maskFilter = android.graphics.BlurMaskFilter(sel.width * 2.5f * Ui.s, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                if (sel.oval) c.drawOval(r, p) else c.drawRoundRect(r, rad, rad, p)
+                p.maskFilter = null
+            }
+            p.alpha = 255; p.color = sel.color; p.strokeWidth = sel.width * Ui.s
+            if (sel.oval) c.drawOval(r, p) else c.drawRoundRect(r, rad, rad, p)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /** The selection on small buttons (drawn menus, settings): a thin line in the design's selection colour. */
     private fun frame(radius: Float): Drawable = object : Drawable() {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         override fun draw(c: Canvas) {
             val r = RectF(bounds); val rad = radius * Ui.s
             r.inset(3f * Ui.s, 3f * Ui.s)
-            p.color = Color.argb(0xB0, 0x06, 0x0C, 0x1E); p.strokeWidth = 9f * Ui.s; c.drawRoundRect(r, rad, rad, p)
-            p.color = GOLD; p.strokeWidth = 5f * Ui.s; c.drawRoundRect(r, rad, rad, p)
+            p.color = sel.color; p.strokeWidth = 4f * Ui.s; c.drawRoundRect(r, rad, rad, p)
         }
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(cf: android.graphics.ColorFilter?) {}

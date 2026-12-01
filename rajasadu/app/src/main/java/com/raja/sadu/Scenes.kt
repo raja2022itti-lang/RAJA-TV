@@ -54,7 +54,7 @@ object Scenes {
                 Slot("downloader", R4(419, 772, 780, 1039), 0xFFF4F4F4.toInt(), true),
                 Slot("apps", R4(46, 772, 407, 1039), 0xFFF4F4F4.toInt(), true),
             ),
-            faith = FaithSpot(R4(1060, 150, 1860, 450), R4(240, 150, 1020, 440), R4(150, 640, 1860, 744), darkText = true),
+            faith = FaithSpot(R4(1060, 232, 1860, 480), R4(240, 200, 1020, 470), R4(150, 640, 1860, 744), darkText = true),
             dates = true),
         Scene("scarf", "مدرج بلباو", R4(1650, 50, 1890, 154), 0xFFDCDEE0.toInt(), true,
             listOf(
