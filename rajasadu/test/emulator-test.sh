@@ -110,5 +110,12 @@ adb exec-out screencap -p > "$OUT/scarf_swapped.png"
 key DPAD_CENTER; sleep 3; tp=$(top)
 case "$tp" in com.raja.tv/*) ok "OK opened RAJA TV";; *) bad "OK opened $tp";; esac
 
+log "Downloader and Kick in the design's material (تلفريك الهدا, الشفا)"
+for SC in taif_hada taif_shafa; do
+  adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
+  for i in 1 2 3 4 5 6; do key DPAD_RIGHT; done
+  adb exec-out screencap -p > "$OUT/${SC}_end.png"
+done
+
 log "RESULT: $pass passed, $fail failed"
 exit 0

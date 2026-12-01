@@ -10,12 +10,19 @@ KS=$HOME/.android/debug.keystore
 mkdir -p stubs
 mk() { # pkg label rgb
   d=stubs/$1; mkdir -p $d/res/mipmap
-  python3 - "$d/res/mipmap/ic.png" "$3" <<'P'
+  python3 - "$d/res/mipmap/ic.png" "$3" "$4" <<'P'
 import sys, zlib, struct
-path, hexc = sys.argv[1], sys.argv[2]
+path, hexc, shape = sys.argv[1], sys.argv[2], sys.argv[3]
 r, g, b = int(hexc[0:2], 16), int(hexc[2:4], 16), int(hexc[4:6], 16)
 W = 192
-rows = b"".join(b"\x00" + bytes([r, g, b]) * W for _ in range(W))
+def mark(x, y):
+    if shape == "arrow":   # Downloader: white down-arrow
+        return (84 <= x <= 108 and 40 <= y <= 110) or (110 <= y <= 150 and abs(x - 96) <= (150 - y))
+    if shape == "k":       # Kick: black K
+        return (50 <= x <= 76 and 40 <= y <= 152) or (abs((x - 76) - abs(y - 96)) <= 13 and 76 <= x <= 146 and 40 <= y <= 152)
+    return False
+fg = (255, 255, 255) if shape == "arrow" else (0, 0, 0)
+rows = b"".join(b"\x00" + b"".join(bytes(fg if mark(x, y) else (r, g, b)) for x in range(W)) for y in range(W))
 def chunk(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
 open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", W, W, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 P
@@ -34,9 +41,9 @@ M
   $BT/zipalign -f 4 $d/u.apk $d/a.apk
   $BT/apksigner sign --ks "$KS" --ks-pass pass:android --key-pass pass:android --out stubs/$1.apk $d/a.apk
 }
-mk com.raja.tv "RAJA TV" 0B1530
-mk com.netflix.ninja "Netflix" 000000
-mk net.mbc.shahidTV "Shahid" 0E2A20
-mk com.kick.mobile "Kick" 53FC18
-mk com.esaba.downloader "Downloader" F57C00
+mk com.raja.tv "RAJA TV" 0B1530 none
+mk com.netflix.ninja "Netflix" 000000 none
+mk net.mbc.shahidTV "Shahid" 0E2A20 none
+mk com.kick.mobile "Kick" 53FC18 k
+mk com.esaba.downloader "Downloader" F57C00 arrow
 ls stubs/*.apk
