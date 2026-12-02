@@ -37,7 +37,7 @@ after=$(prefs | grep -o 'name="order">[^<]*')
 
 log "design list"
 start --ez noprompt true --ez gallery true; sleep 3; dump
-[ "$(has gallery:1)" -ge 1 ] && ok "the list holds the designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
+[ "$(has gallery:65)" -ge 1 ] && ok "the list holds the designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
 adb exec-out screencap -p > "$OUT/gallery.png"; key BACK
 
 log "symbols and OK on «مدرج بلباو»"
