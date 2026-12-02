@@ -120,7 +120,7 @@ sleep 6; wait $REC 2>/dev/null; adb pull /sdcard/sb.mp4 "$OUT/scoreboard_nav.mp4
 log "swap YouTube with RAJA TV in the same place (مدرج بلباو, edit mode)"
 adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true --ez edit true; sleep 2
 f=$(focused); log "  · picked: $f"; key DPAD_CENTER
-key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_RIGHT; f=$(focused); log "  · with: $f"; key DPAD_CENTER; sleep 2
+key DPAD_LEFT; key DPAD_LEFT; key DPAD_LEFT; f=$(focused); log "  · with: $f"; key DPAD_CENTER; sleep 2
 key BACK; sleep 2
 adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true; sleep 2
 f=$(focused); [ "$f" = '"رجا تيفي"' ] && ok "the first place now shows رجا تيفي" || bad "first place shows $f"
@@ -131,7 +131,7 @@ case "$tp" in com.raja.tv/*) ok "OK opened RAJA TV";; *) bad "OK opened $tp";; e
 log "replace the first app with Downloader from «كل التطبيقات» (edit mode)"
 adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true --ez edit true; sleep 2
 f=$(focused); log "  · picked: $f"; key DPAD_CENTER
-for i in 1 2 3 4 5 6; do key DPAD_RIGHT; done
+for i in 1 2 3 4 5 6; do key DPAD_LEFT; done
 f=$(focused); log "  · then: $f"; key DPAD_CENTER; sleep 4; dump
 bd=$(tr '>' '\n' < /tmp/u.xml | grep 'content-desc="داونلودر"' | grep -o 'bounds="[^"]*"' | head -1 | grep -o '[0-9]*' | tr '\n' ' ')
 set -- $bd

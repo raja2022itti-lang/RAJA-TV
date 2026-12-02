@@ -5,7 +5,7 @@ name: Build RAJA OS
 on:
   push:
     branches: [raja-os]
-    paths: ["rajasadu/**", ".github/workflows/rajasadu.yml"]
+    paths: ["rajasadu/**", "!rajasadu/test/**", ".github/workflows/rajasadu.yml"]
   workflow_dispatch:
 
 concurrency:
