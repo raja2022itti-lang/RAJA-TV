@@ -31,7 +31,7 @@ object Material {
         "riyadh_metro", "makkah_copper" -> Style.PERFORATED
         "scarf", "locker", "taif_okaz", "sharq_khobar", "sharq_qatif", "sharq_ahsa", "madinah_palm" -> Style.THREAD
         "newspaper", "evening", "archive", "morning", "film", "tactics", "tickets", "t10", "t12", "t15", "madinah_rail", "scoreboard", "t16" -> Style.INK
-        "taif_hada", "taif_rose", "hada", "t11", "t13", "t14", "t18", "riyadh_glass", "parade", "tunnel" -> Style.PAINT
+        "riyadh_shabab", "taif_hada", "taif_rose", "hada", "t11", "t13", "t14", "t18", "riyadh_glass", "parade", "tunnel" -> Style.PAINT
         else -> Style.CARVED
     }
 
@@ -39,7 +39,7 @@ object Material {
     private val tex = HashMap<String, Bitmap?>()
     fun clear() = cache.clear()
 
-    fun font(c: Context, s: Scene): Typeface = when (style(s.key)) {
+    fun font(c: Context, s: Scene): Typeface = if (s.key == "taif_road") amiri(c) else when (style(s.key)) {
         Style.INK -> amiri(c)
         Style.CARVED, Style.PERFORATED -> kufi(c)
         else -> Ui.arabic(c, true)

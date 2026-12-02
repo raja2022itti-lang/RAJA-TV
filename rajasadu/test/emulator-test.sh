@@ -37,7 +37,7 @@ after=$(prefs | grep -o 'name="order">[^<]*')
 
 log "design list"
 start --ez noprompt true --ez gallery true; sleep 3; dump
-[ "$(has gallery:48)" -ge 1 ] && ok "the list holds 48 designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
+[ "$(has gallery:50)" -ge 1 ] && ok "the list holds the designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
 adb exec-out screencap -p > "$OUT/gallery.png"; key BACK
 
 log "symbols and OK on «مدرج بلباو»"
@@ -55,9 +55,9 @@ log "«جريدة الأبطال»"
 adb shell am force-stop $PKG; start --es scene newspaper --ez noprompt true; sleep 2
 adb exec-out screencap -p > "$OUT/newspaper.png"
 
-log "all 48 designs"
+log "all 51 designs"
 adb logcat -c
-for SC in sukoon scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18 taif_rose taif_hada taif_shubra taif_shafa taif_okaz riyadh_mud riyadh_glass riyadh_wadi riyadh_gold riyadh_metro sharq_ahsa sharq_ithra sharq_khobar sharq_qatif sharq_qara makkah_wood makkah_brass makkah_stone makkah_leather makkah_copper madinah_wood madinah_brass madinah_rock madinah_palm madinah_rail; do
+for SC in riyadh_shabab taif_road sukoon scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18 taif_rose taif_hada taif_shubra taif_shafa taif_okaz riyadh_mud riyadh_glass riyadh_wadi riyadh_gold riyadh_metro sharq_ahsa sharq_ithra sharq_khobar sharq_qatif sharq_qara makkah_wood makkah_brass makkah_stone makkah_leather makkah_copper madinah_wood madinah_brass madinah_rock madinah_palm madinah_rail; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
   dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown, focus $(focused)" || { bad "$SC not shown"; adb logcat -d -v brief AndroidRuntime:E '*:S' | grep -m3 "Exception\|at com.raja" >> "$LOG"; }
   adb exec-out screencap -p > "$OUT/scene_$SC.png"
@@ -74,7 +74,7 @@ for SC in taif_okaz riyadh_metro; do
 done
 
 log "drawn icons and menus answer the remote"
-for SC in riyadh_wadi sharq_ahsa makkah_wood; do
+for SC in riyadh_shabab taif_road riyadh_wadi sharq_ahsa makkah_wood; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
   for u in 1 2 3 4; do f=$(focused); case "$f" in *hot:*) break;; esac; key DPAD_UP; done
   f=$(focused); case "$f" in *hot:*) ok "$SC: up reaches the drawn icons ($f)";; *) bad "$SC: up never reaches the drawn icons ($f)";; esac
@@ -144,6 +144,13 @@ for SC in scarf taif_hada taif_shafa; do
 done
 key DPAD_CENTER; sleep 3; tp=$(top)
 case "$tp" in com.esaba.downloader/*) ok "OK opened Downloader";; *) bad "OK opened $tp";; esac
+
+log "new designs follow the user's order (Downloader first, drawn in the design's material)"
+for SC in riyadh_shabab taif_road; do
+  adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true; sleep 2
+  f=$(focused); [ "$f" = '"Downloader"' ] || [ "$f" = '"داونلودر"' ] && ok "$SC: first tile follows the new order ($f)" || bad "$SC: first tile is $f"
+  key DPAD_LEFT; adb exec-out screencap -p > "$OUT/${SC}_order.png"
+done
 
 log "verse, hadith and prayers on every design"
 for SC in sukoon scarf newspaper taif_hada riyadh_metro makkah_wood t14 tickets scoreboard sharq_ahsa madinah_rail; do

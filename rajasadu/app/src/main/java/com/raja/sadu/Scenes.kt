@@ -21,7 +21,7 @@ class Hot(val action: String, val r: R4)
 class FaithSpot(val ayah: R4, val hadith: R4, val prayers: R4, val darkText: Boolean)
 
 class Scene(val key: String, val name: String, val clock: R4, val clockInk: Int, val emboss: Boolean, val slots: List<Slot>,
-            val faith: FaithSpot? = null, val dates: Boolean = false) {
+            val faith: FaithSpot? = null, val dates: Boolean = false, val free: Boolean = false) {
     val allSlot: Int get() = slots.indexOfFirst { it.app == "apps" }
     fun image(c: android.content.Context): Int = c.resources.getIdentifier("scene_$key", "drawable", c.packageName)
     fun thumb(c: android.content.Context): Int = c.resources.getIdentifier("scene_${key}_t", "drawable", c.packageName)
@@ -56,6 +56,23 @@ object Scenes {
             ),
             faith = FaithSpot(R4(1060, 232, 1860, 480), R4(240, 200, 1020, 470), R4(150, 640, 1860, 744), darkText = true),
             dates = true),
+        // New designs (Dec 2026): the places are empty tiles; each takes the app at its spot in the user's own order.
+        Scene("riyadh_shabab", "الرياض | ملعب الشباب", R4(1250, 20, 1490, 96), 0xFFF6F7F9.toInt(), true,
+            listOf(
+                Slot("", R4(1560, 734, 1866, 1039), 0xFFEDE6DA.toInt(), true),
+                Slot("", R4(1183, 734, 1489, 1039), 0xFFEDE6DA.toInt(), true),
+                Slot("", R4(811, 735, 1116, 1039), 0xFFEDE6DA.toInt(), true),
+                Slot("", R4(436, 734, 741, 1039), 0xFFEDE6DA.toInt(), true),
+                Slot("apps", R4(57, 734, 362, 1039), 0xFFEDE6DA.toInt(), true),
+            ), free = true),
+        Scene("taif_road", "الطائف | طريق الهدا", R4(1736, 16, 1904, 92), 0xFF262626.toInt(), true,
+            listOf(
+                Slot("", R4(1518, 690, 1823, 1007), 0xFF2A2A2A.toInt(), false),
+                Slot("", R4(1164, 690, 1462, 1007), 0xFF2A2A2A.toInt(), false),
+                Slot("", R4(814, 690, 1109, 1007), 0xFF2A2A2A.toInt(), false),
+                Slot("", R4(466, 690, 762, 1007), 0xFF2A2A2A.toInt(), false),
+                Slot("apps", R4(107, 690, 413, 1007), 0xFF2A2A2A.toInt(), false),
+            ), free = true),
         Scene("scarf", "مدرج بلباو", R4(1650, 50, 1890, 154), 0xFFDCDEE0.toInt(), true,
             listOf(
                 Slot("raja", R4(162, 685, 557, 1044), 0xFFC5A468.toInt(), true, 2),
@@ -434,6 +451,8 @@ object Scenes {
 
     /** The design's own drawn menus and icons, as working buttons. */
     val hot: Map<String, List<Hot>> = mapOf(
+        "riyadh_shabab" to listOf(Hot("search", R4(1510, 12, 1594, 100)), Hot("notify", R4(1606, 12, 1690, 100)), Hot("settings", R4(1702, 12, 1786, 100)), Hot("wifi", R4(1798, 12, 1882, 100))),
+        "taif_road" to listOf(Hot("search", R4(1378, 14, 1458, 94)), Hot("notify", R4(1474, 14, 1554, 94)), Hot("settings", R4(1564, 14, 1644, 94)), Hot("wifi", R4(1654, 14, 1734, 94))),
         "riyadh_mud" to listOf(Hot("search", R4(1247, 7, 1331, 91)), Hot("notify", R4(1352, 7, 1436, 91)), Hot("settings", R4(1464, 7, 1548, 91)), Hot("wifi", R4(1569, 7, 1661, 91))),
         "riyadh_glass" to listOf(Hot("search", R4(1246, 7, 1330, 91)), Hot("notify", R4(1351, 7, 1435, 91)), Hot("settings", R4(1463, 7, 1547, 91)), Hot("wifi", R4(1568, 7, 1660, 91))),
         "riyadh_wadi" to listOf(Hot("search", R4(1241, 7, 1326, 92)), Hot("notify", R4(1347, 7, 1432, 92)), Hot("settings", R4(1460, 7, 1545, 92)), Hot("wifi", R4(1566, 7, 1658, 92))),

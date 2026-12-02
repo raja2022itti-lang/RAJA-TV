@@ -105,11 +105,29 @@ class SceneView(
         collecting = faithViews; addFaith(); collecting = null
         // The design is shown exactly as drawn: each drawn place is a real button that opens the app it shows.
         val names = mapOf("raja" to "رجا تيفي", "youtube" to "يوتيوب", "netflix" to "نتفليكس", "shahid" to "شاهد", "downloader" to "داونلودر")
+        // Designs with empty tiles: each tile takes the next app of the user's own order (all apps stays last).
+        val freeApps = if (s.free) apps.iterator() else null
         s.slots.forEach { sl ->
             val f = FrameLayout(a)
             put(f, sl.f)
             f.focusable()
             f.setOnFocusChangeListener { v, has -> v.foreground = if (has) selection(sl) else null }
+            if (freeApps != null && sl.app != "apps") {
+                val app = if (freeApps.hasNext()) freeApps.next() else null
+                if (app == null) { f.isFocusable = false; f.isClickable = false; return@forEach }
+                val sym = Scenes.symbolOf(app.pkg)
+                val tile = if (sym != null) a.resources.getIdentifier("s_${s.key}_$sym", "drawable", a.packageName) else 0
+                if (tile != 0) f.addView(ImageView(a).apply { setImageResource(tile); scaleType = ImageView.ScaleType.FIT_XY }, LayoutParams(Ui.MATCH, Ui.MATCH))
+                else fill(f, sl, sym, app, Names.ar(app.pkg, app.label), app.en)
+                f.tag = "app:" + app.pkg; f.contentDescription = app.label
+                f.setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
+                f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || Layouts.favHandle(a, v, code, e, app) }
+                return@forEach
+            }
+            if (freeApps != null) {
+                val tile = a.resources.getIdentifier("s_${s.key}_apps", "drawable", a.packageName)
+                if (tile != 0) f.addView(ImageView(a).apply { setImageResource(tile); scaleType = ImageView.ScaleType.FIT_XY }, LayoutParams(Ui.MATCH, Ui.MATCH))
+            }
             if (sl.app == "apps") {
                 f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
                 f.setOnClickListener { a.openAllApps() }
