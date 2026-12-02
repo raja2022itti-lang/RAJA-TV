@@ -120,7 +120,7 @@ class SceneView(
                 if (tile != 0) f.addView(ImageView(a).apply { setImageResource(tile); scaleType = ImageView.ScaleType.FIT_XY }, LayoutParams(Ui.MATCH, Ui.MATCH))
                 else fill(f, sl, sym, app, Names.ar(app.pkg, app.label), app.en)
                 f.tag = "app:" + app.pkg; f.contentDescription = app.label
-                f.setOnClickListener { MainActivity.openApp(a, app.pkg, app.label) }
+                f.setOnClickListener { a.press(app) }   // opens it, or swaps places while arranging
                 f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || Layouts.favHandle(a, v, code, e, app) }
                 return@forEach
             }
