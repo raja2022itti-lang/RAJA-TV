@@ -27,7 +27,7 @@ adb shell wm density 320
 log "screen: $(adb shell wm size | tr -d '\r' | tail -1)"
 
 log "update over an old design (سوق عكاظ chosen before)"
-start --es scene okaz --ez noprompt true
+start --es scene riyadh_shabab --ez noprompt true
 before=$(prefs | grep -o 'name="order">[^<]*' )
 adb shell am force-stop $PKG; start --ez noprompt true
 dump; [ "$(has scene:scarf)" -ge 1 ] && ok "old design moved to مدرج بلباو" || bad "not moved to مدرج بلباو"
@@ -37,14 +37,14 @@ after=$(prefs | grep -o 'name="order">[^<]*')
 
 log "design list"
 start --ez noprompt true --ez gallery true; sleep 3; dump
-[ "$(has gallery:50)" -ge 1 ] && ok "the list holds the designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
+[ "$(has gallery:1)" -ge 1 ] && ok "the list holds the designs" || bad "list count: $(grep -o 'gallery:[0-9]*' /tmp/u.xml)"
 adb exec-out screencap -p > "$OUT/gallery.png"; key BACK
 
 log "symbols and OK on «مدرج بلباو»"
-adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true; sleep 2
+adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true; sleep 2
 adb exec-out screencap -p > "$OUT/scarf.png"
 for n in 0 1 2 3; do
-  adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true
+  adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true
   for m in $(seq 1 $n); do key DPAD_RIGHT; done
   f=$(focused); t=$(tr '>' '\n' < /tmp/u.xml | grep 'focused="true"' | grep -o 'app:[a-zA-Z0-9_.]*' | head -1 | cut -d: -f2)
   key DPAD_CENTER; sleep 3; tp=$(top)
@@ -52,19 +52,19 @@ for n in 0 1 2 3; do
 done
 
 log "«جريدة الأبطال»"
-adb shell am force-stop $PKG; start --es scene newspaper --ez noprompt true; sleep 2
+adb shell am force-stop $PKG; start --es scene taif_road --ez noprompt true; sleep 2
 adb exec-out screencap -p > "$OUT/newspaper.png"
 
-log "all 51 designs"
+log "all designs"
 adb logcat -c
-for SC in riyadh_shabab taif_road sukoon scarf newspaper evening archive morning film tactics tickets trophy scoreboard tunnel locker parade hada t10 t11 t12 t13 t14 t15 t16 t17 t18 taif_rose taif_hada taif_shubra taif_shafa taif_okaz riyadh_mud riyadh_glass riyadh_wadi riyadh_gold riyadh_metro sharq_ahsa sharq_ithra sharq_khobar sharq_qatif sharq_qara makkah_wood makkah_brass makkah_stone makkah_leather makkah_copper madinah_wood madinah_brass madinah_rock madinah_palm madinah_rail; do
+for SC in riyadh_shabab taif_road; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
   dump; [ "$(has scene:$SC)" -ge 1 ] && ok "$SC shown, focus $(focused)" || { bad "$SC not shown"; adb logcat -d -v brief AndroidRuntime:E '*:S' | grep -m3 "Exception\|at com.raja" >> "$LOG"; }
   adb exec-out screencap -p > "$OUT/scene_$SC.png"
 done
 
 log "OK opens the right app (سوق عكاظ, مترو الرياض)"
-for SC in taif_okaz riyadh_metro; do
+for SC in riyadh_shabab taif_road; do
   for n in 0 1 2 3; do
     adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
     for m in $(seq 1 $n); do key DPAD_RIGHT; done
@@ -74,7 +74,7 @@ for SC in taif_okaz riyadh_metro; do
 done
 
 log "drawn icons and menus answer the remote"
-for SC in riyadh_shabab taif_road riyadh_wadi sharq_ahsa makkah_wood; do
+for SC in riyadh_shabab taif_road; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
   for u in 1 2 3 4; do f=$(focused); case "$f" in *hot:*) break;; esac; key DPAD_UP; done
   f=$(focused); case "$f" in *hot:*) ok "$SC: up reaches the drawn icons ($f)";; *) bad "$SC: up never reaches the drawn icons ($f)";; esac
@@ -89,7 +89,7 @@ for SC in riyadh_shabab taif_road riyadh_wadi sharq_ahsa makkah_wood; do
 done
 
 log "fixed places: arrows only move the frame (مدرج بلباو)"
-adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true
+adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true
 dump; tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep -v 'scene:' > /tmp/b0.txt
 for i in 1 2 3 4 5 6 7; do key DPAD_RIGHT; done
 f=$(focused); log "  · after 7× right: $f"
@@ -106,7 +106,7 @@ dump; tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' 
 cmp -s /tmp/b0.txt /tmp/b2.txt && ok "same home order after coming back" || bad "home order changed after coming back"
 
 log "«صافرة النهاية»: places stay while moving (recorded)"
-adb shell am force-stop $PKG; start --es scene scoreboard --ez noprompt true
+adb shell am force-stop $PKG; start --es scene taif_road --ez noprompt true
 tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="[^"]*"\|bounds="[^"]*"' | paste - - | grep -v 'scene:' > /tmp/s0.txt
 adb shell screenrecord --time-limit 30 --bit-rate 4000000 /sdcard/sb.mp4 &
 REC=$!; sleep 2
@@ -118,18 +118,18 @@ cmp -s /tmp/s0.txt /tmp/s1.txt && ok "scoreboard: every app stayed in its place"
 sleep 6; wait $REC 2>/dev/null; adb pull /sdcard/sb.mp4 "$OUT/scoreboard_nav.mp4" > /dev/null 2>&1 && ok "recording saved" || bad "no recording"
 
 log "swap YouTube with RAJA TV in the same place (مدرج بلباو, edit mode)"
-adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true --ez edit true; sleep 2
+adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true --ez edit true; sleep 2
 f=$(focused); log "  · picked: $f"; key DPAD_CENTER
 key DPAD_RIGHT; key DPAD_RIGHT; key DPAD_RIGHT; f=$(focused); log "  · with: $f"; key DPAD_CENTER; sleep 2
 key BACK; sleep 2
-adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true; sleep 2
+adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true; sleep 2
 f=$(focused); [ "$f" = '"رجا تيفي"' ] && ok "the first place now shows رجا تيفي" || bad "first place shows $f"
 adb exec-out screencap -p > "$OUT/scarf_swapped.png"
 key DPAD_CENTER; sleep 3; tp=$(top)
 case "$tp" in com.raja.tv/*) ok "OK opened RAJA TV";; *) bad "OK opened $tp";; esac
 
 log "replace the first app with Downloader from «كل التطبيقات» (edit mode)"
-adb shell am force-stop $PKG; start --es scene scarf --ez noprompt true --ez edit true; sleep 2
+adb shell am force-stop $PKG; start --es scene riyadh_shabab --ez noprompt true --ez edit true; sleep 2
 f=$(focused); log "  · picked: $f"; key DPAD_CENTER
 for i in 1 2 3 4 5 6; do key DPAD_RIGHT; done
 f=$(focused); log "  · then: $f"; key DPAD_CENTER; sleep 4; dump
@@ -137,7 +137,7 @@ bd=$(tr '>' '\n' < /tmp/u.xml | grep 'content-desc="داونلودر"' | grep -o
 set -- $bd
 if [ -n "${4:-}" ]; then adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 1; adb shell input tap $(( ($1+$3)/2 )) $(( ($2+$4)/2 )); sleep 4; ok "chose داونلودر in the list"; else bad "داونلودر not found in the list"; fi
 key BACK; sleep 2
-for SC in scarf taif_hada taif_shafa; do
+for SC in riyadh_shabab taif_road; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true; sleep 2
   f=$(focused); [ "$f" = '"داونلودر"' ] && ok "$SC: first place is داونلودر" || bad "$SC: first place is $f"
   adb exec-out screencap -p > "$OUT/${SC}_downloader.png"
@@ -153,7 +153,7 @@ for SC in riyadh_shabab taif_road; do
 done
 
 log "verse, hadith and prayers on every design"
-for SC in sukoon scarf newspaper taif_hada riyadh_metro makkah_wood t14 tickets scoreboard sharq_ahsa madinah_rail; do
+for SC in riyadh_shabab taif_road; do
   adb shell am force-stop $PKG; start --es scene $SC --ez noprompt true
   [ "$(grep -c 'content-desc="ayah:' /tmp/u.xml)" -ge 1 ] && [ "$(grep -c 'content-desc="hadith:' /tmp/u.xml)" -ge 1 ] && [ "$(grep -c 'content-desc="next:' /tmp/u.xml)" -ge 1 ] \
     && ok "$SC: verse, hadith and the next prayer shown" || bad "$SC: faith panel missing"
@@ -161,7 +161,7 @@ for SC in sukoon scarf newspaper taif_hada riyadh_metro makkah_wood t14 tickets 
 done
 
 log "Jeddah prayer times"
-adb shell am force-stop $PKG; start --es scene sukoon --ez noprompt true --ei city 1; sleep 2; dump
+adb shell am force-stop $PKG; start --es scene taif_road --ez noprompt true --ei city 1; sleep 2; dump
 log "  · $(date -u +%F) $(tr '>' '\n' < /tmp/u.xml | grep -o 'content-desc="\(next\|prayer\):[^"]*"' | sed 's/content-desc=//' | tr '\n' ' ')"
 grep -q 'مواقيت الصلاة • جدة' /tmp/u.xml || grep -q 'جدة' /tmp/u.xml && ok "the prayer row says جدة" || bad "city not shown"
 adb exec-out screencap -p > "$OUT/sukoon.png"

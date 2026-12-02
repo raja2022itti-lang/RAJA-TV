@@ -507,9 +507,10 @@ class SceneView(
         prayerRow.removeAllViews()
         val big = s.faith != null
         val cells = ArrayList<TextView>()
-        cells.add(Ui.text(a, if (big) 30f else 24f, lk.sub, bold = true).apply {
+        cells.add(Ui.text(a, if (big) 30f else 24f, lk.ink, bold = true).apply {
             text = "مواقيت الصلاة • " + d.city; gravity = Gravity.CENTER; maxLines = 1; typeface = lk.font
-            if (lumOf(lk.sub) > 140) setShadowLayer(3f, 0f, 2f, Color.argb(0xC0, 0, 0, 0))
+            if (android.os.Build.VERSION.SDK_INT >= 26) setAutoSizeTextTypeUniformWithConfiguration(12, if (big) 30 else 24, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            if (lumOf(lk.ink) > 140) setShadowLayer(3f, 0f, 2f, Color.argb(0xC0, 0, 0, 0))
         })
         d.names.forEachIndexed { i, n ->
             val next = i == d.next
@@ -531,8 +532,9 @@ class SceneView(
         }
         cells.forEachIndexed { i, t ->
             if (prayerRow.orientation == LinearLayout.VERTICAL) prayerRow.addView(t, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f).apply { topMargin = Ui.px(3) })
-            else if (i == 0) prayerRow.addView(t, LinearLayout.LayoutParams(Ui.WRAP, Ui.MATCH).apply { marginEnd = Ui.px(22) })
-            else prayerRow.addView(t, LinearLayout.LayoutParams(Ui.WRAP, if (big) Ui.MATCH else Ui.px(44)).apply { marginStart = Ui.px(10) })
+            // one line: every cell gets its share of the width and shrinks its text to fit, so the last prayer is never cut
+            else if (i == 0) prayerRow.addView(t, LinearLayout.LayoutParams(0, Ui.MATCH, 1.5f).apply { marginEnd = Ui.px(12) })
+            else prayerRow.addView(t, LinearLayout.LayoutParams(0, if (big) Ui.MATCH else Ui.px(44), 1f).apply { marginStart = Ui.px(6) })
         }
     }
 
