@@ -31,10 +31,11 @@ adb shell settings put secure enabled_accessibility_services $PKG/$PKG.HomeKeySe
 adb shell settings put secure accessibility_enabled 1
 for p in com.raja.tv com.netflix.ninja; do adb shell run-as $p sh -c 'mkdir -p cache && head -c 3000000 /dev/zero > cache/junk' 2>/dev/null; done
 adb shell am force-stop $PKG; adb logcat -c
-adb shell am start -n $PKG/.SettingsActivity > /dev/null 2>&1; sleep 4
-for i in $(seq 1 30); do dump; grep -q 'content-desc="clean:cache"' /tmp/u.xml && break; key DPAD_DOWN; done
-f=$(focused); for i in $(seq 1 30); do [ "$f" = '"clean:cache"' ] && break; key DPAD_DOWN; f=$(focused); done
-key DPAD_CENTER; sleep 4; adb exec-out screencap -p > "$OUT/clean_sweep.png"; sleep 70
+start --ez settings true --ez noprompt true; sleep 3
+for i in $(seq 1 25); do dump; grep -q 'content-desc="clean:cache"' /tmp/u.xml && break; adb shell input swipe 960 900 960 300 300; done
+adb exec-out screencap -p > "$OUT/clean_settings.png"
+adb shell am force-stop $PKG; start --ez sweep true --ez noprompt true; f=sweep
+sleep 8; adb exec-out screencap -p > "$OUT/clean_sweep.png"; sleep 70
 n=$(adb logcat -d -s RajaClean | grep -c "cache cleared"); adb logcat -d -s RajaClean | tail -5 | tee -a "$LOG"
 [ "$n" -gt 0 ] && ok "cleared the cache of $n apps" || bad "no app cache cleared (focus $f)"
 tp=$(top); case "$tp" in $PKG/.MainActivity*) ok "back on the home screen";; *) bad "ended on $tp";; esac

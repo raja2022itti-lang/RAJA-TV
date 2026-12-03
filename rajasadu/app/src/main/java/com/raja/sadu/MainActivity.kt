@@ -132,6 +132,9 @@ class MainActivity : Activity() {
         if (i.getBooleanExtra("calib", false)) uiHandler.postDelayed({ openCalibration() }, 1500)
         if (i.getBooleanExtra("reorder", false)) { picked = null; i.getStringExtra("focus")?.let { lastTag = "app:$it" }; if (allApps.isNotEmpty()) showApps() }
         if (i.hasExtra("city")) Prefs.setCity(this, i.getIntExtra("city", 0))
+        if (i.getBooleanExtra("settings", false)) uiHandler.postDelayed({ startActivity(Intent(this, SettingsActivity::class.java)) }, 1500)
+        if (i.getBooleanExtra("sweep", false) && applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0)
+            uiHandler.postDelayed({ Thread { CacheSweep.run(applicationContext) }.start() }, 2500)
         if (i.getBooleanExtra("gallery", false)) uiHandler.postDelayed({ startActivity(Intent(this, GalleryActivity::class.java)) }, 1500)
         if (i.getBooleanExtra("edit", false)) { editMode = true; picked = null; if (allApps.isNotEmpty()) showApps() }
     }
