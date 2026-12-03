@@ -580,7 +580,7 @@ class MainActivity : Activity() {
             val u = Schedule.today(this, "uefa.champions", 7).ifEmpty { t }
             val tm = Schedule.today(this, offset = 1)
             val sk = Scenes.of(Prefs.scene(this))
-            val sm = when (sk?.group) {
+            val sm = if (sk != null && Cup.active(sk)) Schedule.today(this, days = 7) else when (sk?.group) {
                 "sat" -> Schedule.forScene(this, 1)
                 "sun" -> Schedule.forScene(this, 2)
                 "eng.1", "esp.1", "ksa.1" -> Schedule.today(this, sk.group, 7)

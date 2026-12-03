@@ -36,7 +36,7 @@ class Scene(val key: String, val name: String, val clock: R4, val clockInk: Int,
         return c.resources.getIdentifier("s_${key}_$app", "drawable", c.packageName)
     }
     /** The approved design as it was drawn, for the preview in the list of designs. */
-    fun preview(c: android.content.Context): Int = if (group.isNotEmpty()) image(c) else c.resources.getIdentifier("p_$key", "drawable", c.packageName)
+    fun preview(c: android.content.Context): Int = if (Cup.active(this)) previewThumb(c) else if (group.isNotEmpty()) image(c) else c.resources.getIdentifier("p_$key", "drawable", c.packageName)
     fun previewThumb(c: android.content.Context): Int = c.resources.getIdentifier("pt_$key", "drawable", c.packageName)
     /** A swatch of the design's material, used to draw the marks of other apps. */
     fun texture(c: android.content.Context): Int = c.resources.getIdentifier("t_$key", "drawable", c.packageName)
@@ -63,7 +63,7 @@ object Scenes {
                 Slot("", R4(466, 690, 762, 1007), 0xFF2A2A2A.toInt(), false),
                 Slot("apps", R4(107, 690, 413, 1007), 0xFF2A2A2A.toInt(), false),
             ), free = true),
-    ) + Matchday.scenes
+    ) + Cup.scenes + Matchday.scenes
 
     /** The design's own drawn menus and icons, as working buttons. */
     val hot: Map<String, List<Hot>> = mapOf(

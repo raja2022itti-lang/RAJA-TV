@@ -47,7 +47,7 @@ class GalleryActivity : Activity() {
                         val prefs = getSharedPreferences("scene_styles", MODE_PRIVATE)
                         android.app.AlertDialog.Builder(this@GalleryActivity)
                             .setTitle(sc.name)
-                            .setSingleChoiceItems(arrayOf("تذاكر ورقية", "شارات مطرّزة"), prefs.getInt(k, 0)) { dialog, style ->
+                            .setSingleChoiceItems(if (Cup.active(sc)) Cup.styles else arrayOf("تذاكر ورقية", "شارات مطرّزة"), prefs.getInt(k, if (Cup.active(sc)) Cup.defaultStyle(sc) else 0)) { dialog, style ->
                                 prefs.edit().putInt(k, style).apply()
                                 dialog.dismiss()
                                 activate(k)

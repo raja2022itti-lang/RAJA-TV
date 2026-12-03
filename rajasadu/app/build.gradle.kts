@@ -10,7 +10,7 @@ android {
         minSdk = 24
         targetSdk = 34
         // Numbered by the build on GitHub: every build installs over the one before.
-        val n = System.getenv("RAJASADU_BUILD")?.toIntOrNull()?.coerceAtLeast(65) ?: 65
+        val n = System.getenv("RAJASADU_BUILD")?.toIntOrNull()?.coerceAtLeast(66) ?: 66
         versionCode = n
         versionName = "1.0.$n"
     }
