@@ -78,10 +78,14 @@ class SettingsActivity : Activity() {
             text = "طفّ «الاستخدام والتشخيص» و«تخصيص الإعلانات» مرة وحدة من إعدادات الشاشة، ويبقون مطفيين."
         })
         val priv = LinearLayout(this)
-        priv.addView(button("الخصوصية") { open(Settings.ACTION_PRIVACY_SETTINGS) }.also { (it.parent as? LinearLayout)?.removeView(it) })
-        priv.addView(button("الإعلانات") {
-            try { startActivity(Intent("com.google.android.gms.settings.ADS_PRIVACY").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { open(Settings.ACTION_PRIVACY_SETTINGS) }
-        }.also { (it.parent as? LinearLayout)?.removeView(it) }, LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
+        // Google TV refuses the direct privacy/ads screens from other apps, so open the TV's settings home with a hint.
+        fun tvSettings(hint: String) {
+            Toast.makeText(this, hint, Toast.LENGTH_LONG).show()
+            try { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
+        }
+        priv.addView(button("الخصوصية") { tvSettings("اختر «الخصوصية» ← «الاستخدام والتشخيص» وطفّه") }.also { (it.parent as? LinearLayout)?.removeView(it) })
+        priv.addView(button("الإعلانات") { tvSettings("اختر «الخصوصية» ← «الإعلانات» ← «حذف معرّف الإعلانات»") }
+            .also { (it.parent as? LinearLayout)?.removeView(it) }, LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
         col.addView(priv, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
 
         io.execute {
