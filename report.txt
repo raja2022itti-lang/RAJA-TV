@@ -1,0 +1,19 @@
+installed RAJA OS
+installed stand-in com.esaba.downloader
+installed stand-in com.kick.mobile
+installed stand-in com.netflix.ninja
+installed stand-in com.raja.tv
+installed stand-in net.mbc.shahidTV
+time zone: +03+0300
+screen: Physical size: 1920x1080
+clean the TV's app caches (through the TV's settings, accessibility service on)
+--------- beginning of main
+--------- beginning of system
+--------- beginning of kernel
+  ✗ no app cache cleared (focus sweep)
+  ✓ back on the home screen
+12-03 19:13:40.087  4357  4357 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-03 19:13:40.108  4357  4357 I AndroidRuntime: Using default boot image
+12-03 19:13:40.108  4357  4357 I AndroidRuntime: Leaving lock profiling enabled
+12-03 19:13:40.315  4357  4357 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-03 19:13:41.379  4357  4357 D AndroidRuntime: Shutting down VM
