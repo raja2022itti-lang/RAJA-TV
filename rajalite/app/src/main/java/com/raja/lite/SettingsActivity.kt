@@ -58,6 +58,14 @@ class SettingsActivity : Activity() {
         adStatus = Lite.text(this, 26f, Lite.FAINT).apply { setPadding(0, Lite.px(10), 0, 0) }
         col.addView(adStatus)
 
+        section("حاجب الإعلانات")
+        col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
+            text = "يحجب سيرفرات الإعلانات والتتبع لكل التطبيقات في الشاشة (عن طريق AdGuard DNS). الفيديو والتصفح يمشون عادي. " +
+                "إعلانات يوتيوب ما تنحجب بهالطريقة لأنها تجي من نفس سيرفرات الفيديو."
+            setLineSpacing(0f, 1.2f)
+        })
+        adBtn = button("") { toggleAd() }
+
         section("إيقاف تطبيقات المصنع والتتبع")
         col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
             text = "يضغط «إيقاف إجباري» بدالك في إعدادات الشاشة لكل تطبيق مختار. ما يحذف شي، والتطبيق يرجع لو فتحته بنفسك. " +
@@ -164,6 +172,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun showState() {
+        adBtn.text = if (Prefs.adBlock(this)) "✓ حاجب الإعلانات شغّال (اضغط للإيقاف)" else "🛡  شغّل حاجب الإعلانات"
         val ready = Stopper.ready(this)
         serviceBtn.text = if (ready) "✓ خدمة RAJA OS Lite مفعّلة" else "① فعّل خدمة RAJA OS Lite (إمكانية الوصول)"
         autoBtn.text = if (Prefs.autoStop(this)) "✓ تلقائي كل ٣٠ دقيقة" else "التلقائي: مطفي"
