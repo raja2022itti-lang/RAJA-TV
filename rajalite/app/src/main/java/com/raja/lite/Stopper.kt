@@ -146,6 +146,62 @@ object Stopper {
         return n
     }
 
+    // «Disable» (تعطيل) in app info: exact button names, never the force-stop one
+    private val disableWords = setOf("disable", "إيقاف", "تعطيل", "إيقاف التطبيق", "تعطيل التطبيق", "ايقاف")
+    private val enableWords = setOf("enable", "تفعيل", "تمكين", "تفعيل التطبيق", "تمكين التطبيق")
+    private val confirmWords = okWords + setOf("disable app", "إيقاف التطبيق", "تعطيل التطبيق", "تعطيل")
+
+    private fun isOn(c: Context, pkg: String) = try { c.packageManager.getApplicationInfo(pkg, 0).enabled } catch (_: Exception) { true }
+    private fun openInfo(c: Context, pkg: String) = try {
+        c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)); true
+    } catch (_: Exception) { false }
+    private fun home(c: Context) { try { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) } catch (_: Exception) {} }
+
+    class Done(val disabled: Int, val stopped: Int)
+
+    /** Turns the chosen factory apps off for good (until turned back on); where the TV offers no «disable», stops them. */
+    fun disableAll(c: Context, list: Collection<String> = chosen(c)): Done? {
+        val svc = LiteService.instance ?: return null
+        if (running) return null
+        running = true
+        var off = 0; var stopped = 0
+        val warm = Warm.keep(c)
+        try {
+            for (pkg in list.filter { it !in warm }) {
+                if (!isOn(c, pkg) || !openInfo(c, pkg)) continue
+                val btn = find(svc, 3000) { t -> t in disableWords }
+                if (btn != null && btn.isEnabled && press(btn)) {
+                    find(svc, 2000) { t -> t in confirmWords }?.let { press(it) }
+                    Thread.sleep(900)
+                    if (!isOn(c, pkg)) { off++; Prefs.addDisabled(c, pkg); android.util.Log.i("RajaLite", "disabled $pkg"); continue }
+                }
+                // no «disable» here: at least stop it now
+                val fs = find(svc, 1500) { t -> forceWords.any { t.contains(it) } }
+                if (fs != null && fs.isEnabled && press(fs)) { find(svc, 1800) { t -> t in okWords }?.let { press(it) }; stopped++ }
+                Thread.sleep(300)
+            }
+        } finally { running = false; home(c) }
+        return Done(off, stopped)
+    }
+
+    /** Turns back on every app RAJA OS Lite turned off. */
+    fun restoreAll(c: Context): Int? {
+        val svc = LiteService.instance ?: return null
+        if (running) return null
+        running = true
+        var n = 0
+        try {
+            for (pkg in Prefs.disabled(c)) {
+                if (isOn(c, pkg)) { Prefs.removeDisabled(c, pkg); continue }
+                if (!openInfo(c, pkg)) continue
+                val btn = find(svc, 3000) { t -> t in enableWords } ?: continue
+                if (press(btn)) { Thread.sleep(900); if (isOn(c, pkg)) { n++; Prefs.removeDisabled(c, pkg) } }
+            }
+        } finally { running = false; home(c) }
+        return n
+    }
+
     /** Every 30 minutes (and shortly after the TV starts), while nobody is using the TV. */
     fun schedule(c: Context) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager

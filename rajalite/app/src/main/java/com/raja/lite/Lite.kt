@@ -65,6 +65,10 @@ object Prefs {
     fun lastStop(c: Context) = p(c).getLong("laststop", 0L)
     fun setLastStop(c: Context, t: Long, n: Int) = p(c).edit().putLong("laststop", t).putInt("laststopn", n).apply()
     fun lastStopCount(c: Context) = p(c).getInt("laststopn", 0)
+    /** Apps RAJA OS Lite turned off, so «رجّع الكل» knows what to turn back on. */
+    fun disabled(c: Context): Set<String> = p(c).getString("disabled", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
+    fun addDisabled(c: Context, pkg: String) = p(c).edit().putString("disabled", (disabled(c) + pkg).joinToString(",")).apply()
+    fun removeDisabled(c: Context, pkg: String) = p(c).edit().putString("disabled", (disabled(c) - pkg).joinToString(",")).apply()
     fun adBlock(c: Context) = p(c).getBoolean("adblock", false)
     fun setAdBlock(c: Context, on: Boolean) = p(c).edit().putBoolean("adblock", on).apply()
 }

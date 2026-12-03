@@ -71,6 +71,11 @@ class SettingsActivity : Activity() {
         (autoBtn.parent as? LinearLayout)?.removeView(autoBtn)
         actions.addView(autoBtn, LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
         col.addView(actions, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
+        val forever = LinearLayout(this)
+        forever.addView(button("⛔  عطّلها نهائياً") { disableNow() }.also { (it.parent as? LinearLayout)?.removeView(it) })
+        forever.addView(button("↩  رجّع الكل") { restoreNow() }.also { (it.parent as? LinearLayout)?.removeView(it) },
+            LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
+        col.addView(forever, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
         status = Lite.text(this, 26f, Lite.FAINT).apply { setPadding(0, Lite.px(12), 0, 0) }
         col.addView(status)
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, Lite.px(16), 0, 0) }
@@ -170,6 +175,38 @@ class SettingsActivity : Activity() {
         val last = Prefs.lastStop(this)
         status.text = (if (last == 0L) "ما تم الإيقاف للحين" else "آخر إيقاف: " + SimpleDateFormat("h:mm a", Locale("ar")).format(Date(last)) +
             " (" + Lite.ar(Prefs.lastStopCount(this)) + " تطبيق)") + "  ·  التلقائي يشتغل بس لما الشاشة على الرئيسية والريموت متروك ٣ دقائق"
+    }
+
+    private fun needService(): Boolean {
+        if (Stopper.ready(this)) return false
+        Toast.makeText(this, "فعّل خدمة RAJA OS Lite من إمكانية الوصول أول، وارجع اضغط مرة ثانية", Toast.LENGTH_LONG).show()
+        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return true
+    }
+
+    private fun disableNow() {
+        if (needService()) return
+        Prefs.setStopList(this, chosen)
+        Toast.makeText(this, "بدأ التعطيل: الشاشة بتتنقل بين التطبيقات شوي، لا تلمس الريموت", Toast.LENGTH_LONG).show()
+        val app = applicationContext; val pick = chosen.toList()
+        Thread {
+            val r = Stopper.disableAll(app, pick)
+            ui.post {
+                Toast.makeText(app, if (r == null) "فيه عملية شغّالة من قبل" else
+                    "تعطّل نهائياً " + Lite.ar(r.disabled) + " تطبيق" + (if (r.stopped > 0) "، و" + Lite.ar(r.stopped) + " ما فيها زر تعطيل فانوقفت بس" else ""),
+                    Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun restoreNow() {
+        if (needService()) return
+        if (Prefs.disabled(this).isEmpty()) { Toast.makeText(this, "ما فيه تطبيقات معطّلة من RAJA OS Lite", Toast.LENGTH_SHORT).show(); return }
+        Toast.makeText(this, "أرجّع التطبيقات المعطّلة… لا تلمس الريموت", Toast.LENGTH_LONG).show()
+        val app = applicationContext
+        Thread {
+            val n = Stopper.restoreAll(app)
+            ui.post { Toast.makeText(app, if (n == null) "فيه عملية شغّالة من قبل" else "رجع " + Lite.ar(n) + " تطبيق", Toast.LENGTH_LONG).show() }
+        }.start()
     }
 
     private fun stopNow() {
