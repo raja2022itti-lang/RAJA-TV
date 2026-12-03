@@ -1,0 +1,4 @@
+<resources>
+    <string name="service_label">RAJA OS Lite</string>
+    <string name="service_desc">يرجّع زر Home للواجهة، ويوقف تطبيقات المصنع اللي ما لها فايدة من إعدادات الشاشة نفسها.</string>
+</resources>

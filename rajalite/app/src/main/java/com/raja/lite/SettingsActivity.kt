@@ -1,0 +1,172 @@
+package com.raja.lite
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** City for the prayers, and the factory apps that are stopped (by hand or every 30 minutes). */
+class SettingsActivity : Activity() {
+    private val ui = Handler(Looper.getMainLooper())
+    private lateinit var col: LinearLayout
+    private lateinit var cityRow: LinearLayout
+    private lateinit var list: LinearLayout
+    private lateinit var status: TextView
+    private lateinit var serviceBtn: TextView
+    private lateinit var autoBtn: TextView
+    private var chosen = HashSet<String>()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        Lite.init(this)
+        val scroll = ScrollView(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(0x22, 0x28, 0x38), Color.rgb(0x08, 0x09, 0x0D)))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+        }
+        col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Lite.px(110), Lite.px(60), Lite.px(110), Lite.px(80)) }
+        scroll.addView(col)
+        setContentView(scroll)
+
+        col.addView(Lite.text(this, 52f, Lite.WHITE, bold = true).apply { text = "الإعدادات" })
+
+        section("المدينة (لمواقيت الصلاة)")
+        cityRow = LinearLayout(this).apply { setPadding(0, Lite.px(10), 0, Lite.px(10)) }
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cityRow) })
+        showCities()
+
+        section("إيقاف تطبيقات المصنع والتتبع")
+        col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
+            text = "يضغط «إيقاف إجباري» بدالك في إعدادات الشاشة لكل تطبيق مختار. ما يحذف شي، والتطبيق يرجع لو فتحته بنفسك. " +
+                "الصورة والصوت ومداخل HDMI والريموت والشبكة وقوقل بلاي والبحث الصوتي ما تنلمس."
+            setLineSpacing(0f, 1.2f)
+        })
+        serviceBtn = button("") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        val actions = LinearLayout(this)
+        actions.addView(button("⏹  أوقفها الحين") { stopNow() }.also { (it.parent as? LinearLayout)?.removeView(it) })
+        autoBtn = button("") { Prefs.setAutoStop(this, !Prefs.autoStop(this)); Stopper.schedule(this); showState() }
+        (autoBtn.parent as? LinearLayout)?.removeView(autoBtn)
+        actions.addView(autoBtn, LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
+        col.addView(actions, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
+        status = Lite.text(this, 26f, Lite.FAINT).apply { setPadding(0, Lite.px(12), 0, 0) }
+        col.addView(status)
+        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, Lite.px(16), 0, 0) }
+        col.addView(list)
+
+        section("التتبع من قوقل")
+        col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
+            text = "طفّ «الاستخدام والتشخيص» و«تخصيص الإعلانات» مرة وحدة من إعدادات الشاشة، ويبقون مطفيين."
+        })
+        val priv = LinearLayout(this)
+        priv.addView(button("الخصوصية") { open(Settings.ACTION_PRIVACY_SETTINGS) }.also { (it.parent as? LinearLayout)?.removeView(it) })
+        priv.addView(button("الإعلانات") {
+            try { startActivity(Intent("com.google.android.gms.settings.ADS_PRIVACY").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { open(Settings.ACTION_PRIVACY_SETTINGS) }
+        }.also { (it.parent as? LinearLayout)?.removeView(it) }, LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
+        col.addView(priv, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
+
+        io.execute {
+            val c = Stopper.candidates(this); val sel = Stopper.chosen(this)
+            ui.post { chosen = HashSet(sel); showList(c) }
+        }
+    }
+
+    override fun onResume() { super.onResume(); showState() }
+
+    private fun open(action: String) {
+        try { startActivity(Intent(action)) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+    }
+
+    private fun section(t: String) {
+        col.addView(Lite.text(this, 34f, Lite.WHITE, bold = true).apply { text = t }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = Lite.px(50); bottomMargin = Lite.px(10) })
+    }
+
+    private fun pill(v: TextView, on: Boolean) {
+        v.background = Lite.box(if (on) Color.WHITE else Color.argb(0x22, 255, 255, 255), 40f)
+        v.setTextColor(if (on) Color.rgb(0x10, 0x12, 0x18) else Lite.WHITE)
+    }
+
+    private fun button(t: String, act: () -> Unit): TextView {
+        val v = Lite.text(this, 30f, Lite.WHITE, bold = true).apply {
+            text = t; gravity = Gravity.CENTER; isFocusable = true
+            setPadding(Lite.px(40), 0, Lite.px(40), 0)
+            setOnClickListener { act() }
+            setOnFocusChangeListener { v, has -> pill(v as TextView, has); v.animate().scaleX(if (has) 1.06f else 1f).scaleY(if (has) 1.06f else 1f).setDuration(120).start() }
+        }
+        pill(v, false)
+        col.addView(v, LinearLayout.LayoutParams(-2, Lite.px(84)).apply { topMargin = Lite.px(16) })
+        return v
+    }
+
+    private fun showState() {
+        val ready = Stopper.ready(this)
+        serviceBtn.text = if (ready) "✓ خدمة RAJA OS Lite مفعّلة" else "① فعّل خدمة RAJA OS Lite (إمكانية الوصول)"
+        autoBtn.text = if (Prefs.autoStop(this)) "✓ تلقائي كل ٣٠ دقيقة" else "التلقائي: مطفي"
+        val last = Prefs.lastStop(this)
+        status.text = (if (last == 0L) "ما تم الإيقاف للحين" else "آخر إيقاف: " + SimpleDateFormat("h:mm a", Locale("ar")).format(Date(last)) +
+            " (" + Lite.ar(Prefs.lastStopCount(this)) + " تطبيق)") + "  ·  التلقائي يشتغل بس لما الشاشة على الرئيسية والريموت متروك ٣ دقائق"
+    }
+
+    private fun stopNow() {
+        if (!Stopper.ready(this)) {
+            Toast.makeText(this, "فعّل خدمة RAJA OS Lite من إمكانية الوصول أول، وارجع اضغط مرة ثانية", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return
+        }
+        Prefs.setStopList(this, chosen)
+        Toast.makeText(this, "بدأ الإيقاف: الشاشة بتتنقل بين التطبيقات شوي، لا تلمس الريموت", Toast.LENGTH_LONG).show()
+        val app = applicationContext; val pick = chosen.toList()
+        Thread {
+            val n = Stopper.run(app, pick)
+            ui.post { Toast.makeText(app, if (n == null) "الإيقاف شغّال من قبل" else "تم إيقاف " + Lite.ar(n) + " تطبيق من تطبيقات المصنع", Toast.LENGTH_LONG).show() }
+        }.start()
+    }
+
+    private fun showList(c: List<Stopper.App>) {
+        list.removeAllViews()
+        if (c.isEmpty()) { list.addView(Lite.text(this, 28f, Lite.SOFT).apply { text = "ما لقيت تطبيقات مصنع زايدة" }); return }
+        for (app in c) {
+            val v = Lite.text(this, 28f, Lite.WHITE).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START; isFocusable = true
+                setPadding(Lite.px(28), 0, Lite.px(28), 0)
+                fun paint(has: Boolean) {
+                    val on = app.pkg in chosen
+                    text = (if (on) "☑  " else "☐  ") + app.label + "   ·   " + app.pkg + if (app.suggested) "   (مقترح)" else ""
+                    background = Lite.box(if (has) Color.argb(0x40, 255, 255, 255) else Color.argb(0x12, 255, 255, 255), 20f)
+                }
+                paint(false)
+                setOnFocusChangeListener { _, has -> paint(has) }
+                setOnClickListener { if (!chosen.remove(app.pkg)) chosen.add(app.pkg); Prefs.setStopList(this@SettingsActivity, chosen); paint(true) }
+            }
+            list.addView(v, LinearLayout.LayoutParams(-1, Lite.px(72)).apply { topMargin = Lite.px(10) })
+        }
+    }
+
+    private fun showCities() {
+        cityRow.removeAllViews()
+        val sel = Prefs.city(this)
+        Cities.list.forEachIndexed { i, c ->
+            val v = Lite.text(this, 28f, Lite.WHITE, bold = true).apply {
+                text = (if (i == sel) "✓ " else "") + c.name; gravity = Gravity.CENTER; isFocusable = true
+                setPadding(Lite.px(30), 0, Lite.px(30), 0)
+                background = Lite.box(if (i == sel) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f)
+                setOnFocusChangeListener { v, has -> v.animate().scaleX(if (has) 1.08f else 1f).scaleY(if (has) 1.08f else 1f).setDuration(120).start()
+                    (v as TextView).setTextColor(if (has) Color.rgb(0x10, 0x12, 0x18) else Lite.WHITE)
+                    v.background = Lite.box(if (has) Color.WHITE else if (i == sel) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f) }
+                setOnClickListener { Prefs.setCity(this@SettingsActivity, i); showCities(); cityRow.getChildAt(i)?.requestFocus() }
+            }
+            cityRow.addView(v, LinearLayout.LayoutParams(-2, Lite.px(72)).apply { if (i > 0) marginStart = Lite.px(14) })
+        }
+    }
+}

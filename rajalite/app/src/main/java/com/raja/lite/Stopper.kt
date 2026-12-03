@@ -1,0 +1,165 @@
+package com.raja.lite
+
+import android.accessibilityservice.AccessibilityService
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.net.Uri
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+/** Home button back to RAJA OS Lite, and the hands that press «إيقاف إجباري» in the TV's own settings. */
+class LiteService : AccessibilityService() {
+    private var downAt = 0L
+
+    override fun onServiceConnected() { instance = this }
+    override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
+
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        if (event.keyCode != KeyEvent.KEYCODE_HOME || Stopper.running) return false
+        if (event.action == KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) downAt = event.eventTime; return true }
+        if (event.action == KeyEvent.ACTION_UP) {
+            val long = event.eventTime - downAt > 600
+            val i = if (long) Intent(Settings.ACTION_SETTINGS) else Intent(this, MainActivity::class.java)
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            try { startActivity(i) } catch (_: Exception) {}
+        }
+        return true
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    companion object {
+        @Volatile var instance: LiteService? = null
+        fun isEnabled(c: Context): Boolean {
+            val on = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            return on.split(':').any { it.startsWith(c.packageName + "/") }
+        }
+    }
+}
+
+/**
+ * Stops the factory apps that run on their own and are of no use (TCL extras, ads, data collection, recommendations).
+ * Android lets only the system stop other apps, so this does what a person would: app info → «إيقاف إجباري» → OK.
+ * Never touched: the picture, sound, inputs (HDMI), remote, keyboard, network, Google Play, voice search, the system.
+ */
+object Stopper {
+    @Volatile var running = false
+
+    // never stop these, whatever their name says
+    private val keep = listOf("input", "hdmi", "tvinput", "tv.settings", "settings", "systemui", "keyboard", "inputmethod", "ime",
+        "bluetooth", "remote", "rcu", "audio", "sound", "picture", "display", "network", "wifi", "ethernet", "packageinstaller",
+        "permissioncontroller", "provider", "gms", "gsf", "vending", "katniss", "assistant", "launcher", "setupwraith", "setupwizard",
+        "tvsetup", "cast", "mediashell", "phonesky", "webview", "chrome", "youtube", "netflix", "update", "ota", "power", "time",
+        "shell", "android.server", "frameworkpackagestubs", "com.raja")
+    // useless or tracking by their name
+    private val bad = listOf("ad", "ads", "advert", "adservice", "analytics", "analytic", "statistic", "statistics", "report", "reporter",
+        "feedback", "bigdata", "datacollect", "collector", "tracker", "tracking", "logserver", "logcollect", "usercenter", "messagebox",
+        "message", "notice", "weishi", "appmarket", "appstore", "store", "dashboard", "recommend", "recommendations", "tvrecommendations",
+        "waterfall", "promo", "promotion", "advertise", "campaign", "survey", "usage", "diagnostic", "crashreport", "magicconnect",
+        "screensaver", "dream", "dreamx", "gallery", "mediacenter", "ui_mediacenter", "tvweishi", "smartalexa", "clean", "tvmanager",
+        "upgrade", "freeview", "channel", "tclchannel", "play.games", "playgames", "videos", "music", "movies", "books", "fitness")
+
+    private fun words(pkg: String) = pkg.lowercase().split('.', '_', '-')
+    private fun kept(pkg: String) = keep.any { k -> if (k.contains('.')) pkg.lowercase().contains(k) else k in words(pkg) || pkg.lowercase().contains(".$k") }
+
+    class App(val pkg: String, val label: String, val suggested: Boolean)
+
+    /** The factory (system) apps a person could stop, the suggested ones first. */
+    fun candidates(c: Context): List<App> {
+        val pm = c.packageManager
+        val out = ArrayList<App>()
+        for (ai in pm.getInstalledApplications(0)) {
+            if (ai.flags and ApplicationInfo.FLAG_SYSTEM == 0 || ai.flags and ApplicationInfo.FLAG_PERSISTENT != 0) continue
+            if (!ai.enabled || kept(ai.packageName)) continue
+            val tcl = ai.packageName.startsWith("com.tcl.") || ai.packageName.startsWith("com.tcl")
+            val sug = words(ai.packageName).any { it in bad } || tcl
+            val launchable = pm.getLeanbackLaunchIntentForPackage(ai.packageName) != null || pm.getLaunchIntentForPackage(ai.packageName) != null
+            if (!sug && !launchable && !tcl) continue
+            out.add(App(ai.packageName, ai.loadLabel(pm).toString(), sug))
+        }
+        return out.sortedWith(compareByDescending<App> { it.suggested }.thenBy { it.label })
+    }
+
+    fun chosen(c: Context): Set<String> = Prefs.stopList(c) ?: candidates(c).filter { it.suggested }.map { it.pkg }.toSet().also { Prefs.setStopList(c, it) }
+
+    fun ready(c: Context) = LiteService.isEnabled(c) && LiteService.instance != null
+
+    private val forceWords = listOf("force stop", "إيقاف إجباري", "إيقاف اجباري", "فرض الإيقاف", "فرض الايقاف", "إيقاف قسري", "إيقاف بالقوة", "توقف إجباري", "فرض التوقف")
+    private val okWords = setOf("ok", "حسنًا", "حسنا", "موافق", "تأكيد", "force stop", "إيقاف إجباري", "فرض الإيقاف", "نعم", "yes", "إيقاف")
+
+    private fun walk(n: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo>) {
+        if (n == null) return
+        out.add(n); for (i in 0 until n.childCount) walk(n.getChild(i), out)
+    }
+    private fun label(n: AccessibilityNodeInfo) = ((n.text ?: n.contentDescription)?.toString() ?: "").trim()
+    private fun press(n: AccessibilityNodeInfo): Boolean {
+        var x: AccessibilityNodeInfo? = n
+        while (x != null && !x.isClickable) x = x.parent
+        return (x ?: n).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+    private fun find(svc: LiteService, ms: Long, test: (String) -> Boolean): AccessibilityNodeInfo? {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (SystemClock.elapsedRealtime() < end) {
+            val all = ArrayList<AccessibilityNodeInfo>()
+            try { walk(svc.rootInActiveWindow, all) } catch (_: Exception) {}
+            all.firstOrNull { val t = label(it); t.isNotEmpty() && test(t.lowercase()) }?.let { return it }
+            Thread.sleep(200)
+        }
+        return null
+    }
+
+    /** Runs on a background thread and ends back home. Returns how many apps were stopped, or null if it can't run. */
+    fun run(c: Context, list: Collection<String> = chosen(c)): Int? {
+        val svc = LiteService.instance ?: return null
+        if (running) return null
+        running = true
+        var n = 0
+        try {
+            for (pkg in list) {
+                try {
+                    c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                } catch (_: Exception) { continue }
+                val btn = find(svc, 3000) { t -> forceWords.any { t.contains(it) } } ?: continue
+                if (!btn.isEnabled) continue          // already stopped
+                if (!press(btn)) continue
+                find(svc, 1800) { t -> t in okWords }?.let { press(it) }
+                n++
+                android.util.Log.i("RajaLite", "stopped $pkg")
+                Thread.sleep(300)
+            }
+        } finally {
+            running = false
+            Prefs.setLastStop(c, System.currentTimeMillis(), n)
+            try { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) } catch (_: Exception) {}
+        }
+        android.util.Log.i("RajaLite", "stop done: $n")
+        return n
+    }
+
+    /** Every 30 minutes (and shortly after the TV starts), while nobody is using the TV. */
+    fun schedule(c: Context) {
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = PendingIntent.getBroadcast(c, 3, Intent(c, StopReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        am.cancel(pi)
+        if (!Prefs.autoStop(c)) return
+        am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 2 * 60_000L, 30 * 60_000L, pi)
+    }
+}
+
+class StopReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { Stopper.schedule(c); return }
+        if (!Prefs.autoStop(c) || !Stopper.ready(c) || !MainActivity.homeIdle(3)) return
+        val done = goAsync()
+        Thread { try { Stopper.run(c.applicationContext) } finally { done.finish() } }.start()
+    }
+}
