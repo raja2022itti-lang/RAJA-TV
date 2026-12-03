@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var stage: FrameLayout
     private lateinit var sceneHost: FrameLayout
     private var sceneView: SceneView? = null
+    private var shownSceneStyle = 0
     private var shownScene: String? = null
     private var sceneMatches: List<Match> = emptyList()
     private lateinit var calPanel: LinearLayout
@@ -352,6 +353,7 @@ class MainActivity : Activity() {
     private fun showApps() {
         val sc = Scenes.of(Prefs.scene(this))
         shownScene = sc?.key ?: ""
+        shownSceneStyle = getSharedPreferences("scene_styles", 0).getInt(shownScene, 0)
         if (sc != null) {
             apps = arranged(false)
             shownLayout = Prefs.layout(this); shownTheme = Prefs.theme(this); shownHide = Prefs.hideSystem(this)
@@ -578,11 +580,18 @@ class MainActivity : Activity() {
             val u = Schedule.today(this, "uefa.champions", 7).ifEmpty { t }
             val tm = Schedule.today(this, offset = 1)
             val sk = Scenes.of(Prefs.scene(this))
-            val sm = if (sk != null) Schedule.forScene(this, 0) else emptyList()
+            val sm = if (sk != null && Cup.active(sk)) Schedule.today(this, days = 7) else when (sk?.group) {
+                "sat" -> Schedule.forScene(this, 1)
+                "sun" -> Schedule.forScene(this, 2)
+                "eng.1", "esp.1", "ksa.1" -> Schedule.today(this, sk.group, 7)
+                else -> if (sk != null) t else emptyList()
+            }
             uiHandler.post {
                 if (clubs.isNotEmpty()) showFixtures(f, true)
+                if (sk?.key != Scenes.of(Prefs.scene(this))?.key) return@post
                 val changed = t.map { it.id + it.score } != today.map { it.id + it.score } || u.map { it.id } != uclMatches.map { it.id } ||
-                    sm.map { it.id + it.score } != sceneMatches.map { it.id + it.score }
+                    sm.map { listOf(it.id, it.ko, it.score, it.live, it.done, it.tbd, it.homeLogo, it.awayLogo) } !=
+                    sceneMatches.map { listOf(it.id, it.ko, it.score, it.live, it.done, it.tbd, it.homeLogo, it.awayLogo) }
                 today = t; uclMatches = u; tomorrowMatches = tm; sceneMatches = sm
                 if (changed && allApps.isNotEmpty() && !editMode) showApps()
             }
@@ -741,7 +750,7 @@ class MainActivity : Activity() {
         uiHandler.removeCallbacks(fixturesRun)
         tickRun.run()
         fixturesRun.run()
-        if (shownLayout != -1 && (Prefs.scene(this) != shownScene || Prefs.layout(this) != shownLayout || Prefs.theme(this) != shownTheme || Prefs.hideSystem(this) != shownHide)) showApps()
+        if (shownLayout != -1 && (Prefs.scene(this) != shownScene || getSharedPreferences("scene_styles", 0).getInt(shownScene, 0) != shownSceneStyle || Prefs.layout(this) != shownLayout || Prefs.theme(this) != shownTheme || Prefs.hideSystem(this) != shownHide)) showApps()
         else if (shownTheme != -1) Ui.theme = Themes.of(shownTheme)
         restoreFocus()
         resetIdle()

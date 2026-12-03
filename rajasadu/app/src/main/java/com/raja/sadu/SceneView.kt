@@ -27,7 +27,7 @@ class SceneView(
     private val a: MainActivity,
     private val s: Scene,
     private val apps: List<App>,
-    @Suppress("UNUSED_PARAMETER") matches: List<Match>,
+    matches: List<Match>,
 ) : FrameLayout(a) {
 
     private val W = 1920f * Ui.s
@@ -65,6 +65,23 @@ class SceneView(
         contentDescription = "scene:" + s.key
         addView(ImageView(a).apply { setImageResource(s.image(a)); scaleType = ImageView.ScaleType.FIT_XY },
             LayoutParams(W.toInt(), (1080 * k).toInt()))
+        val cup = Cup.active(s)
+        val style = if(cup) a.getSharedPreferences("scene_styles",0).getInt(s.key,Cup.defaultStyle(s)).coerceIn(0,11) else 0
+        if(cup) {
+            val peak=Cup.peak(s,matches)
+            val shades=if(peak!=null) intArrayOf(Cup.color(peak.away),0x22000000,Cup.color(peak.home)) else intArrayOf(0x77000000,0x22000000)
+            put(View(a).apply { background=android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,shades) }, R4(0,0,1920,1080))
+            if(peak!=null) {
+                put(View(a).apply { background=Ui.box(0xDB151A20.toInt(),18f) },R4(86,220,734,495))
+                val title=if(Dates.riyadhDay(peak.ko)==Dates.riyadhDay(System.currentTimeMillis())) "قمة اليوم" else "القمة القادمة"
+                put(Ui.text(a,28f,Color.WHITE,true).apply{text=title+"  ·  "+MatchUi.timeText(peak);gravity=Gravity.CENTER},R4(90,220,730,278))
+                listOf(peak.away to peak.awayLogo,peak.home to peak.homeLogo).forEachIndexed { index, team ->
+                    val x=120+index*295
+                    put(MatchUi.logo(a,team.second,110).apply{background=Ui.box(0xFFEFEEE9.toInt(),60f);setPadding(px(12),px(12),px(12),px(12))},R4(x+75,285,x+185,395))
+                    put(Ui.text(a,30f,Color.WHITE,true).apply{text=team.first;gravity=Gravity.CENTER;maxLines=2},R4(x,397,x+260,486))
+                }
+            }
+        }
         clockText.gravity = Gravity.CENTER
         clockText.maxLines = 1
         clockText.setShadowLayer(6f, 0f, 2f, Color.argb(0xA0, 0, 0, 0))
@@ -76,7 +93,16 @@ class SceneView(
             put(dateText.apply { gravity = Gravity.CENTER; maxLines = 1 }, R4(s.clock.l - 120, s.clock.b, s.clock.r, s.clock.b + 44))
             put(hijriText.apply { gravity = Gravity.CENTER; maxLines = 1 }, R4(s.clock.l - 120, s.clock.b + 44, s.clock.r, s.clock.b + 88))
         }
-        val hot = Scenes.hot[s.key].orEmpty()
+        val cupActions=listOf("search" to R.drawable.ic_search,"notify" to R.drawable.ic_bell,"settings" to R.drawable.ic_settings,"wifi" to R.drawable.ic_wifi)
+        val hot = if(cup) cupActions.mapIndexed { i, action ->
+            val x=1310+i*74
+            val rect=R4(x,27,x+68,95)
+            put(ImageView(a).apply {
+                setImageResource(action.second);setColorFilter(Color.WHITE)
+                setPadding(px(13),px(13),px(13),px(13));background=Ui.box(0x99141920.toInt(),16f)
+            },rect)
+            Hot(action.first,rect)
+        } else Scenes.hot[s.key].orEmpty()
         hot.forEach { h ->
             put(View(a).apply {
                 focusable(); tag = "hot:" + h.action + ":" + h.r.l; contentDescription = "hot:" + h.action
@@ -107,9 +133,42 @@ class SceneView(
         val names = mapOf("raja" to "رجا تيفي", "youtube" to "يوتيوب", "netflix" to "نتفليكس", "shahid" to "شاهد", "downloader" to "داونلودر")
         // Designs with empty tiles: each tile takes the next app of the user's own order (all apps stays last).
         val freeApps = if (s.free) apps.iterator() else null
+        val custom = s.group.isNotEmpty()
+        val cloth = custom && a.getSharedPreferences("scene_styles", 0).getInt(s.key, 0) == 1
+        if (!cup && custom && s.group != "city") {
+            val upcoming = matches.filter { !it.done }.sortedWith(compareByDescending<Match> { it.live }.thenBy { it.ko })
+            val favourites = Prefs.clubs(a).map { Schedule.key(it.name) }.toSet()
+            val first = upcoming.firstOrNull()
+            val day = first?.let { Dates.riyadhDay(it.ko) }
+            val dayMatches = upcoming.filter { Dates.riyadhDay(it.ko) == day }
+            val peak = dayMatches.firstOrNull { it.live } ?: dayMatches.firstOrNull {
+                Schedule.key(it.home) in favourites || Schedule.key(it.away) in favourites
+            } ?: first
+            if (peak != null) {
+                put(MatchUi.logo(a, peak.homeLogo, 160), R4(330,190,530,390))
+                put(MatchUi.logo(a, peak.awayLogo, 160), R4(1390,190,1590,390))
+                put(Ui.text(a, 38f, Color.WHITE, bold = true).apply {
+                    text = "قمة اليوم\n" + peak.home + "  ×  " + peak.away + "\n" + MatchUi.timeText(peak)
+                    gravity = Gravity.CENTER
+                    background = Ui.box(0xCC151820.toInt(), 18f)
+                }, R4(560,170,1360,410))
+            }
+            dayMatches.take(3).forEachIndexed { i, m ->
+                val y = 728 + i * 104
+                put(MatchUi.card(a,m,1780,100), R4(70,y,1850,y+100))
+            }
+            if (upcoming.isEmpty()) put(Ui.text(a,32f,Color.WHITE).apply {
+                text = "لا تتوفر مباريات قادمة"; gravity = Gravity.CENTER
+                background = Ui.box(0xDD181B22.toInt(), 12f)
+            }, R4(70,760,1850,860))
+        }
         s.slots.forEach { sl ->
             val f = FrameLayout(a)
             put(f, sl.f)
+            if(cup) f.setBackgroundResource(a.resources.getIdentifier("cup_tile_$style","drawable",a.packageName))
+            else if (custom) {
+                f.setBackgroundResource(if (cloth) R.drawable.patch_surface else R.drawable.ticket_surface)
+            }
             f.focusable()
             f.setOnFocusChangeListener { v, has -> v.foreground = if (has) selection(sl) else null }
             if (freeApps != null && sl.app != "apps") {
@@ -118,7 +177,20 @@ class SceneView(
                 val sym = Scenes.symbolOf(app.pkg)
                 val tile = if (sym != null) a.resources.getIdentifier("s_${s.key}_$sym", "drawable", a.packageName) else 0
                 if (tile != 0) f.addView(ImageView(a).apply { setImageResource(tile); scaleType = ImageView.ScaleType.FIT_XY }, LayoutParams(Ui.MATCH, Ui.MATCH))
-                else fill(f, sl, sym, app, Names.ar(app.pkg, app.label), app.en)
+                else if(cup) Cup.tile(a,f,style,sym,app,Names.ar(app.pkg, app.label),app.en ?: app.label)
+                else if (custom) {
+                    val row = LinearLayout(a).apply { gravity = Gravity.CENTER; setPadding(px(18),0,px(18),0) }
+                    row.addView(ImageView(a).apply {
+                        val shape = Material.markShape(a, sym, app.icon, px(70))
+                        if (shape != null) setImageBitmap(Material.render(a, s, "tile:" + (sym ?: app.pkg) + ":" + cloth, shape, cloth))
+                        else setImageDrawable(app.icon)
+                    }, LinearLayout.LayoutParams(px(70),px(70)))
+                    row.addView(Ui.text(a,30f,if (cloth) Color.WHITE else Color.BLACK,bold = true).apply {
+                        text = Names.ar(app.pkg, app.label)
+                        maxLines = 2; gravity = Gravity.CENTER
+                    },LinearLayout.LayoutParams(0,Ui.MATCH,1f))
+                    f.addView(row,LayoutParams(Ui.MATCH,Ui.MATCH))
+                } else fill(f, sl, sym, app, Names.ar(app.pkg, app.label), app.en)
                 f.tag = "app:" + app.pkg; f.contentDescription = app.label
                 f.setOnClickListener { a.press(app) }   // opens it, or swaps places while arranging
                 f.setOnKeyListener { v, code, e -> atEdge(v, code, e) || Layouts.favHandle(a, v, code, e, app) }
@@ -129,6 +201,7 @@ class SceneView(
                 if (tile != 0) f.addView(ImageView(a).apply { setImageResource(tile); scaleType = ImageView.ScaleType.FIT_XY }, LayoutParams(Ui.MATCH, Ui.MATCH))
             }
             if (sl.app == "apps") {
+                if(cup) Cup.tile(a,f,style,"apps",null,"التطبيقات","Apps")
                 f.tag = "nav:all"; f.contentDescription = "كل التطبيقات"
                 f.setOnClickListener { a.openAllApps() }
                 f.setOnKeyListener { v, code, e -> atEdge(v, code, e) }
@@ -216,7 +289,7 @@ class SceneView(
      *  the gold ticket edge of ليلة التتويج, the glow around the locker patch, the gold ring on the trophy plaque… */
     private class SelStyle(val color: Int, val oval: Boolean, val round: Float, val glow: Boolean, val width: Float)
 
-    private fun selStyle(): SelStyle = when (s.key) {
+    private fun selStyle(): SelStyle = if (s.group.isNotEmpty()) SelStyle(GOLD, false, 0.10f, true, 7f) else when (s.key) {
         "tickets" -> SelStyle(0xFFF0C25A.toInt(), false, 0.05f, true, 6f)
         "scarf", "parade", "t16" -> SelStyle(0xFFF2C14E.toInt(), false, 0.08f, true, 6f)
         "locker" -> SelStyle(0xFFF5C04A.toInt(), false, 0.18f, true, 7f)
@@ -355,6 +428,7 @@ class SceneView(
     /** The verse, the hadith and today's prayers as a slim strip in the design's own colours, laid where the design
      *  is quiet (its bottom or top edge), never over an app place; سكون الهدا has its own places for them. */
     private fun addFaith() {
+        if (!Cup.active(s) && s.group.isNotEmpty() && s.group != "city") return
         val (ay, hd) = Faith.current(a)
         if (s.faith != null) {
             val spot = s.faith
@@ -475,6 +549,7 @@ class SceneView(
 
     /** A quiet edge of the design: the bottom (or top) band that no app place touches. */
     private fun stripSpot(): R4 {
+        if (Cup.active(s)) return R4(80,530,1840,700)
         val hgt = 118
         fun free(r: R4) = s.slots.none { it.f.l < r.r && it.f.r > r.l && it.f.t < r.b && it.f.b > r.t } &&
             Scenes.hot[s.key].orEmpty().none { it.r.l < r.r && it.r.r > r.l && it.r.t < r.b && it.r.b > r.t }
