@@ -63,7 +63,6 @@ class MainActivity : Activity() {
         build()
         setContentView(root)
         Stopper.schedule(this)
-        AdBlockVpn.startIfOn(this)
         loadApps()
     }
 

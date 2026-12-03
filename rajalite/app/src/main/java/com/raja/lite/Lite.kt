@@ -67,6 +67,4 @@ object Prefs {
     fun lastStopCount(c: Context) = p(c).getInt("laststopn", 0)
     fun adBlock(c: Context) = p(c).getBoolean("adblock", false)
     fun setAdBlock(c: Context, on: Boolean) = p(c).edit().putBoolean("adblock", on).apply()
-    fun adBlock(c: Context) = p(c).getBoolean("adblock", false)
-    fun setAdBlock(c: Context, on: Boolean) = p(c).edit().putBoolean("adblock", on).apply()
 }
