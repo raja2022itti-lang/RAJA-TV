@@ -277,6 +277,7 @@ class MainActivity : Activity() {
         super.onResume()
         onHome = true; lastInput = SystemClock.elapsedRealtime()
         ui.removeCallbacks(tickRun); tickRun.run()
+        AdBlockService.startIfOn(this)
         restoreFocus()
     }
 

@@ -48,6 +48,16 @@ class SettingsActivity : Activity() {
         col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cityRow) })
         showCities()
 
+        section("حاجب الإعلانات")
+        col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
+            text = "يحجب سيرفرات الإعلانات والتتبع لكل التطبيقات في الشاشة (عن طريق AdGuard DNS). ما يمر من خلاله إلا البحث عن العناوين، " +
+                "فما يبطّئ الفيديو. إعلانات يوتيوب ما ينحجب أي شي منها، لأنها تجي من نفس سيرفرات الفيديو."
+            setLineSpacing(0f, 1.2f)
+        })
+        adBtn = button("") { toggleAdBlock() }
+        adStatus = Lite.text(this, 26f, Lite.FAINT).apply { setPadding(0, Lite.px(10), 0, 0) }
+        col.addView(adStatus)
+
         section("إيقاف تطبيقات المصنع والتتبع")
         col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
             text = "يضغط «إيقاف إجباري» بدالك في إعدادات الشاشة لكل تطبيق مختار. ما يحذف شي، والتطبيق يرجع لو فتحته بنفسك. " +
@@ -94,7 +104,39 @@ class SettingsActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); showState() }
+    override fun onResume() { super.onResume(); showState(); showAd() }
+
+    private lateinit var adBtn: TextView
+    private lateinit var adStatus: TextView
+
+    private fun showAd() {
+        val on = Prefs.adBlock(this)
+        adBtn.text = if (on) "✓ حاجب الإعلانات شغّال (اضغط للإيقاف)" else "🛡  شغّل حاجب الإعلانات"
+        adStatus.text = if (on && AdBlockService.running) "يشتغل الحين، ويرجع يشتغل لحاله لما تشغّل الشاشة" else if (on) "يبدأ خلال ثواني…" else "مطفي"
+    }
+
+    private fun toggleAdBlock() {
+        if (Prefs.adBlock(this)) { Prefs.setAdBlock(this, false); AdBlockService.stop(this); ui.postDelayed({ showAd() }, 500); return }
+        val ask = android.net.VpnService.prepare(this)
+        if (ask != null) {
+            Toast.makeText(this, "وافق على طلب «الاتصال» اللي بيطلع: هو بس لحجب الإعلانات داخل الشاشة", Toast.LENGTH_LONG).show()
+            try { startActivityForResult(ask, 41) } catch (_: Exception) { Toast.makeText(this, "الشاشة ما تسمح بالحاجب", Toast.LENGTH_LONG).show() }
+            return
+        }
+        startAd()
+    }
+
+    private fun startAd() {
+        Prefs.setAdBlock(this, true); AdBlockService.startIfOn(this)
+        showAd(); ui.postDelayed({ showAd() }, 1500)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req == 41 && res == RESULT_OK) startAd()
+        else if (req == 41) Toast.makeText(this, "ما تمت الموافقة، الحاجب مطفي", Toast.LENGTH_SHORT).show()
+    }
 
     private fun open(action: String) {
         try { startActivity(Intent(action)) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
