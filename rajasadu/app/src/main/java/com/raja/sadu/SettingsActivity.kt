@@ -158,6 +158,14 @@ class SettingsActivity : Activity() {
         col.addView(cleanInfo)
         showCleanChoices()
 
+        // Apps that stay ready: never cleaned or stopped, so they open fast.
+        col.addView(Ui.text(this, 28f, Ui.TEXT_SOFT).apply { text = "تطبيقات تبقى جاهزة (ما ينظفها ولا يوقفها، فتفتح أسرع):"; setPadding(Ui.px(10), Ui.px(22), 0, 0) })
+        warmMode = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) }
+        col.addView(HRow(this, warmMode))
+        warmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(Ui.px(10), 0, Ui.px(10), 0) }
+        col.addView(warmList)
+        showWarm()
+
         // Update / re-install (also unlocks the Home-button setting after a Downloader install).
         col.addView(Ui.section(this, "التطبيق"))
         val upd = Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
@@ -275,6 +283,48 @@ class SettingsActivity : Activity() {
 
     private lateinit var cleanRow: LinearLayout
     private lateinit var cleanInfo: android.widget.TextView
+
+    private lateinit var warmMode: LinearLayout
+    private lateinit var warmList: LinearLayout
+
+    private fun showWarm() {
+        warmMode.removeAllViews()
+        val m = Warm.mode(this)
+        listOf("التطبيقات اللي أختارها", "آخر تطبيق فتحته بس").forEachIndexed { i, n ->
+            val chip = Ui.text(this, 30f, if (i == m) Ui.GOLD else Ui.TEXT, bold = true).apply {
+                text = if (i == m) "✓ " + n else n; gravity = Gravity.CENTER; contentDescription = "warm:mode$i"
+                setPadding(Ui.px(30), 0, Ui.px(30), 0)
+                setOnClickListener { Warm.setMode(this@SettingsActivity, i); showWarm(); warmMode.getChildAt(i)?.requestFocus() }
+            }
+            Ui.card(chip, 40f)
+            warmMode.addView(chip, Ui.lp(Ui.WRAP, Ui.px(80)).apply { if (i > 0) marginStart = Ui.px(18) })
+        }
+        warmList.removeAllViews()
+        if (m == 1) {
+            val last = Warm.last(this)
+            val name = last?.let { l -> Warm.apps(this).firstOrNull { it.first == l }?.second } ?: "ما فتحت تطبيق للحين"
+            warmList.addView(Ui.text(this, 28f, Ui.TEXT_SOFT).apply { text = "الجاهز الحين: " + name; setPadding(0, Ui.px(6), 0, 0) })
+            return
+        }
+        val on = Warm.list(this)
+        // any number of apps, three to a row
+        var row: LinearLayout? = null
+        Warm.apps(this).forEachIndexed { i, (pkg, label) ->
+            if (i % 3 == 0) { row = LinearLayout(this).apply { clipChildren = false; clipToPadding = false }; warmList.addView(row, Ui.lp(Ui.MATCH, Ui.px(84)).apply { topMargin = Ui.px(12) }) }
+            val chip = Ui.text(this, 28f, if (pkg in on) Ui.GOLD else Ui.TEXT, bold = pkg in on).apply {
+                text = (if (pkg in on) "☑  " else "☐  ") + label; gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; contentDescription = "warm:" + pkg
+                setPadding(Ui.px(24), 0, Ui.px(24), 0)
+                setOnClickListener { v ->
+                    val now = Warm.toggle(this@SettingsActivity, pkg)
+                    (v as android.widget.TextView).text = (if (now) "☑  " else "☐  ") + label
+                    v.setTextColor(if (now) Ui.GOLD else Ui.TEXT)
+                }
+            }
+            Ui.card(chip, 30f)
+            row!!.addView(chip, LinearLayout.LayoutParams(0, Ui.MATCH, 1f).apply { if (i % 3 > 0) marginStart = Ui.px(16) })
+        }
+    }
 
     private fun showCleanInfo() {
         val last = Cleaner.lastRun(this)

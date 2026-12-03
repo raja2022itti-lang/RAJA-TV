@@ -254,6 +254,7 @@ class MainActivity : Activity() {
         val i = pm.getLeanbackLaunchIntentForPackage(app.pkg) ?: pm.getLaunchIntentForPackage(app.pkg)
         if (i == null) { Toast.makeText(this, "ما قدرت أفتح " + app.label, Toast.LENGTH_SHORT).show(); return }
         leftHome = true
+        Warm.setLast(this, app.pkg)
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
     }
 

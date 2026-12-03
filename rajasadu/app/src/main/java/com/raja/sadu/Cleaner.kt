@@ -51,7 +51,9 @@ object Cleaner {
         try { wipe(c.cacheDir); wipe(c.externalCacheDir); wipe(c.codeCacheDir) } catch (_: Exception) {}
         var n = 0
         try {
+            val warm = Warm.keep(c)
             for (ai in c.packageManager.getInstalledApplications(0)) {
+                if (ai.packageName in warm) continue   // stays ready, opens fast
                 if (ai.packageName == c.packageName || ai.flags and ApplicationInfo.FLAG_SYSTEM != 0 || ai.flags and ApplicationInfo.FLAG_PERSISTENT != 0) continue
                 am.killBackgroundProcesses(ai.packageName); n++
             }
@@ -119,7 +121,8 @@ object CacheSweep {
         var done = 0
         val before = free()
         try {
-            for (pkg in targets(c)) {
+            val warm = Warm.keep(c)
+            for (pkg in targets(c).filter { it !in warm }) {
                 try {
                     c.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))

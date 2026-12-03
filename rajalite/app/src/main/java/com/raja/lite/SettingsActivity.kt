@@ -66,6 +66,13 @@ class SettingsActivity : Activity() {
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, Lite.px(16), 0, 0) }
         col.addView(list)
 
+        section("تطبيقات تبقى جاهزة (ما تنوقف، فتفتح أسرع)")
+        warmMode = LinearLayout(this).apply { setPadding(0, Lite.px(10), 0, Lite.px(10)) }
+        col.addView(warmMode)
+        warmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(warmList)
+        showWarm()
+
         section("التتبع من قوقل")
         col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
             text = "طفّ «الاستخدام والتشخيص» و«تخصيص الإعلانات» مرة وحدة من إعدادات الشاشة، ويبقون مطفيين."
@@ -150,6 +157,49 @@ class SettingsActivity : Activity() {
                 setOnClickListener { if (!chosen.remove(app.pkg)) chosen.add(app.pkg); Prefs.setStopList(this@SettingsActivity, chosen); paint(true) }
             }
             list.addView(v, LinearLayout.LayoutParams(-1, Lite.px(72)).apply { topMargin = Lite.px(10) })
+        }
+    }
+
+    private lateinit var warmMode: LinearLayout
+    private lateinit var warmList: LinearLayout
+
+    private fun showWarm() {
+        warmMode.removeAllViews()
+        val m = Warm.mode(this)
+        listOf("التطبيقات اللي أختارها", "آخر تطبيق فتحته بس").forEachIndexed { i, n ->
+            val v = Lite.text(this, 28f, Lite.WHITE, bold = true).apply {
+                text = (if (i == m) "✓ " else "") + n; gravity = Gravity.CENTER; isFocusable = true
+                setPadding(Lite.px(30), 0, Lite.px(30), 0)
+                background = Lite.box(if (i == m) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f)
+                setOnFocusChangeListener { v, has -> (v as TextView).setTextColor(if (has) Color.rgb(0x10, 0x12, 0x18) else Lite.WHITE)
+                    v.background = Lite.box(if (has) Color.WHITE else if (i == m) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f) }
+                setOnClickListener { Warm.setMode(this@SettingsActivity, i); showWarm(); warmMode.getChildAt(i)?.requestFocus() }
+            }
+            warmMode.addView(v, LinearLayout.LayoutParams(-2, Lite.px(72)).apply { if (i > 0) marginStart = Lite.px(14) })
+        }
+        warmList.removeAllViews()
+        if (m == 1) {
+            val last = Warm.last(this)
+            val name = last?.let { l -> Warm.apps(this).firstOrNull { it.first == l }?.second } ?: "ما فتحت تطبيق للحين"
+            warmList.addView(Lite.text(this, 26f, Lite.SOFT).apply { text = "الجاهز الحين: " + name; setPadding(0, Lite.px(6), 0, 0) })
+            return
+        }
+        val on = Warm.list(this).toMutableSet()
+        var row: LinearLayout? = null
+        Warm.apps(this).forEachIndexed { i, (pkg, label) ->
+            if (i % 3 == 0) { row = LinearLayout(this); warmList.addView(row, LinearLayout.LayoutParams(-1, Lite.px(72)).apply { topMargin = Lite.px(10) }) }
+            val v = Lite.text(this, 26f, Lite.WHITE).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START; isFocusable = true; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(Lite.px(24), 0, Lite.px(24), 0)
+                fun paint(has: Boolean) {
+                    text = (if (pkg in on) "☑  " else "☐  ") + label
+                    background = Lite.box(if (has) Color.argb(0x40, 255, 255, 255) else Color.argb(0x12, 255, 255, 255), 20f)
+                }
+                paint(false)
+                setOnFocusChangeListener { _, has -> paint(has) }
+                setOnClickListener { if (Warm.toggle(this@SettingsActivity, pkg)) on.add(pkg) else on.remove(pkg); paint(true) }
+            }
+            row!!.addView(v, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i % 3 > 0) marginStart = Lite.px(14) })
         }
     }
 

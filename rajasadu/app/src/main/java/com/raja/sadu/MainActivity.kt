@@ -880,6 +880,7 @@ class MainActivity : Activity() {
             val i = pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)
             if (i == null) { Toast.makeText(c, "تعذّر فتح $label", Toast.LENGTH_SHORT).show(); return }
             Faith.leftHome = true
+            Warm.setLast(c, pkg)
             try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) {
                 Toast.makeText(c, "تعذّر فتح $label", Toast.LENGTH_SHORT).show()
             }

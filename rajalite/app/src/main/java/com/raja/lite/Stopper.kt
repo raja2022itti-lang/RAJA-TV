@@ -78,7 +78,7 @@ object Stopper {
         val out = ArrayList<App>()
         for (ai in pm.getInstalledApplications(0)) {
             if (ai.flags and ApplicationInfo.FLAG_SYSTEM == 0 || ai.flags and ApplicationInfo.FLAG_PERSISTENT != 0) continue
-            if (!ai.enabled || kept(ai.packageName)) continue
+            if (!ai.enabled || kept(ai.packageName) || ai.packageName in Warm.list(c)) continue
             val tcl = ai.packageName.startsWith("com.tcl.") || ai.packageName.startsWith("com.tcl")
             val sug = words(ai.packageName).any { it in bad } || tcl
             val launchable = pm.getLeanbackLaunchIntentForPackage(ai.packageName) != null || pm.getLaunchIntentForPackage(ai.packageName) != null
@@ -123,7 +123,8 @@ object Stopper {
         running = true
         var n = 0
         try {
-            for (pkg in list) {
+            val warm = Warm.keep(c)
+            for (pkg in list.filter { it !in warm }) {
                 try {
                     c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
