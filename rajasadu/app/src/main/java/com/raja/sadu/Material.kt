@@ -85,8 +85,7 @@ object Material {
         val ink = ink(c, s, darkPlace)
         val d = (minOf(w, h) / 70f).coerceIn(1.5f, 5f)
         fun tint(col: Int) = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(col, PorterDuff.Mode.SRC_IN) }
-        val surface = if (s.group.isEmpty()) style(s.key) else if (darkPlace) Style.THREAD else Style.INK
-        when (surface) {
+        when (style(s.key)) {
             Style.CARVED -> {
                 // lit lower lip, then the dark recess on top
                 cv.drawBitmap(shape, d, d, tint(Color.argb(0x90, 0xFF, 0xF4, 0xDC)))
