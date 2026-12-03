@@ -26,6 +26,23 @@ log "time zone: $(adb shell date +%Z%z | tr -d '\r')"
 adb shell wm density 320
 log "screen: $(adb shell wm size | tr -d '\r' | tail -1)"
 
+log "blink probe: every design must settle (no crash, no restart, no reload loop)"
+for SC in riyadh_shabab taif_road cup_0_0 cup_0_1 cup_0_2 cup_0_3 cup_0_4 cup_0_5 cup_1_0 cup_1_1 cup_1_2 cup_1_3 cup_1_4 cup_1_5 cup_2_0 cup_2_1 cup_2_2 cup_2_3 cup_2_4 cup_2_5 cup_3_0 cup_3_1 cup_3_2 cup_3_3 cup_3_4 cup_3_5 cup_4_0 cup_4_1 cup_4_2 cup_4_3 cup_4_4 cup_4_5 cup_5_0 cup_5_1 cup_5_2 cup_5_3 cup_5_4 cup_5_5 cup_6_0 cup_6_1 cup_6_2 cup_6_3 cup_6_4 cup_6_5 matchday_01 matchday_02 matchday_03 matchday_04 matchday_05 matchday_06 matchday_07 matchday_08 matchday_09 matchday_10 matchday_11 matchday_12 matchday_13 matchday_14 matchday_15 matchday_16 matchday_17 matchday_18 matchday_19 matchday_20 matchday_21 matchday_22 matchday_23 matchday_24 matchday_25 matchday_26 matchday_27 matchday_28 matchday_29 matchday_30 matchday_31 matchday_32 matchday_33 matchday_34 matchday_35 matchday_36 matchday_37 matchday_38 matchday_39 matchday_40 matchday_41 matchday_42 matchday_43 matchday_44 matchday_45 matchday_46 matchday_47 matchday_48 matchday_49 matchday_50 matchday_51 matchday_52 matchday_53 matchday_54 matchday_55 matchday_56 matchday_57 matchday_58 matchday_59 matchday_60 matchday_61 matchday_62 matchday_63; do
+  adb shell am force-stop $PKG; adb logcat -c
+  adb shell am start -n $PKG/.MainActivity --es scene $SC --ez noprompt true > /dev/null 2>&1; sleep 5
+  adb logcat -c; sleep 8
+  crash=$(adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -E "Exception|Error|at com.raja" | head -4 | tr '\n' ' ')
+  procs=$(adb logcat -d | grep -c "Start proc.*com.raja.sadu")
+  resumes=$(adb logcat -b events -d | grep -c "am_on_resume_called.*com.raja.sadu")
+  anr=$(adb logcat -d | grep -c "ANR in com.raja.sadu")
+  if [ -n "$crash" ] || [ "$procs" -gt 0 ] || [ "$resumes" -gt 0 ] || [ "$anr" -gt 0 ]; then
+    bad "$SC: crash=[$crash] restarts=$procs resumes=$resumes anr=$anr"; adb exec-out screencap -p > "$OUT/blink_$SC.png"
+    adb logcat -d | grep -E "com.raja.sadu|AndroidRuntime" | tail -40 > "$OUT/blink_$SC.txt"
+  else ok "$SC settles"; fi
+done
+log "RESULT (probe): $pass passed, $fail failed"
+[ -f probe-only ] && exit 0
+
 log "update over an old design (سوق عكاظ chosen before)"
 start --es scene riyadh_shabab --ez noprompt true
 before=$(prefs | grep -o 'name="order">[^<]*' )
