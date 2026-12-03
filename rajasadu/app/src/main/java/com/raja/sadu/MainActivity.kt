@@ -697,6 +697,7 @@ class MainActivity : Activity() {
     }
 
     private fun resetIdle() {
+        lastInput = android.os.SystemClock.elapsedRealtime()
         uiHandler.removeCallbacks(idleRun)
         uiHandler.postDelayed(idleRun, 5 * 60_000L)
     }
@@ -743,7 +744,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        resumed = true
+        resumed = true; onHome = true
         @Suppress("DEPRECATION")
         registerReceiver(netRx, IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION))
         wifi.alpha = if (isOnline()) 1f else 0.3f
@@ -787,7 +788,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        resumed = false
+        resumed = false; onHome = false
         try { unregisterReceiver(netRx) } catch (e: Exception) {}
         uiHandler.removeCallbacks(tickRun)
         uiHandler.removeCallbacks(fixturesRun)
@@ -832,6 +833,10 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        /** The home screen is in front, and since when nobody touched the remote (for the timed deep clean). */
+        @Volatile var onHome = false
+        @Volatile var lastInput = 0L
+        fun homeIdle(minutes: Int) = onHome && android.os.SystemClock.elapsedRealtime() - lastInput > minutes * 60_000L
         /** Installed apps, TV apps first, in the design's order: YouTube, Netflix, Spotify, Shahid, RAJA TV, then A–Z. */
         fun installedApps(c: Context): List<App> {
             val pm = c.packageManager

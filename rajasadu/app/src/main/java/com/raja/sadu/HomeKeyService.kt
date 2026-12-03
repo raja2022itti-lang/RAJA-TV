@@ -27,10 +27,13 @@ class HomeKeyService : AccessibilityService() {
         return true
     }
 
+    override fun onServiceConnected() { instance = this }
+    override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
     companion object {
+        @Volatile var instance: HomeKeyService? = null
         fun isEnabled(c: Context): Boolean {
             val on = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
             return on.split(':').any { it.startsWith(c.packageName + "/") }

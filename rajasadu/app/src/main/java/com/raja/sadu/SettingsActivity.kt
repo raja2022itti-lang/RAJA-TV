@@ -1,6 +1,7 @@
 package com.raja.sadu
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.text.Editable
@@ -124,7 +125,33 @@ class SettingsActivity : Activity() {
         }
         Ui.card(cleanNow, 40f)
         col.addView(cleanNow, Ui.lp(Ui.WRAP, Ui.px(90)).apply { leftMargin = Ui.px(10); topMargin = Ui.px(6) })
-        col.addView(Ui.text(this, 28f, Ui.TEXT_SOFT).apply { text = "التنظيف التلقائي:"; setPadding(Ui.px(10), Ui.px(18), 0, 0) })
+        // The TV's own temporary files: every app's cache, through the TV's settings.
+        val deep = Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
+            text = "🗂️ امسح الذاكرة المؤقتة لكل تطبيقات الشاشة"; gravity = Gravity.CENTER; contentDescription = "clean:cache"
+            setPadding(Ui.px(36), 0, Ui.px(36), 0)
+            setOnClickListener {
+                if (!CacheSweep.ready(this@SettingsActivity)) {
+                    android.widget.Toast.makeText(this@SettingsActivity,
+                        "فعّل خدمة «RAJA OS» من إعدادات إمكانية الوصول أولاً (نفس خدمة زر Home)، وبعدها ارجع واضغط مرة ثانية",
+                        android.widget.Toast.LENGTH_LONG).show()
+                    try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) } catch (_: Exception) {}
+                    return@setOnClickListener
+                }
+                android.widget.Toast.makeText(this@SettingsActivity, "بدأ المسح: بتتنقّل الشاشة بين التطبيقات دقيقة أو دقيقتين، لا تلمس الريموت", android.widget.Toast.LENGTH_LONG).show()
+                val app = applicationContext
+                Thread {
+                    val r = CacheSweep.run(app)
+                    uiHandler.post {
+                        android.widget.Toast.makeText(app,
+                            if (r == null) "المسح شغّال من قبل" else "تم مسح الذاكرة المؤقتة لـ " + r.apps + " تطبيق، وتوفّر " + r.freedMb + " ميجا",
+                            android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }.start()
+            }
+        }
+        Ui.card(deep, 40f)
+        col.addView(deep, Ui.lp(Ui.WRAP, Ui.px(90)).apply { leftMargin = Ui.px(10); topMargin = Ui.px(14) })
+        col.addView(Ui.text(this, 28f, Ui.TEXT_SOFT).apply { text = "التنظيف التلقائي (مسح ذاكرة التطبيقات يصير بس لما الشاشة على الرئيسية والريموت متروك ٥ دقائق):"; setPadding(Ui.px(10), Ui.px(18), 0, 0) })
         cleanRow = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) }
         col.addView(HRow(this, cleanRow))
         cleanInfo = Ui.text(this, 26f, Ui.TEXT_SOFT).apply { setPadding(Ui.px(10), Ui.px(4), 0, 0) }

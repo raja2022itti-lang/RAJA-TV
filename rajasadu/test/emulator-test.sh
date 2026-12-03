@@ -26,6 +26,21 @@ log "time zone: $(adb shell date +%Z%z | tr -d '\r')"
 adb shell wm density 320
 log "screen: $(adb shell wm size | tr -d '\r' | tail -1)"
 
+log "clean the TV's app caches (through the TV's settings, accessibility service on)"
+adb shell settings put secure enabled_accessibility_services $PKG/$PKG.HomeKeyService
+adb shell settings put secure accessibility_enabled 1
+for p in com.raja.tv com.netflix.ninja; do adb shell run-as $p sh -c 'mkdir -p cache && head -c 3000000 /dev/zero > cache/junk' 2>/dev/null; done
+adb shell am force-stop $PKG; adb logcat -c
+adb shell am start -n $PKG/.SettingsActivity > /dev/null 2>&1; sleep 4
+for i in $(seq 1 30); do dump; grep -q 'content-desc="clean:cache"' /tmp/u.xml && break; key DPAD_DOWN; done
+f=$(focused); for i in $(seq 1 30); do [ "$f" = '"clean:cache"' ] && break; key DPAD_DOWN; f=$(focused); done
+key DPAD_CENTER; sleep 4; adb exec-out screencap -p > "$OUT/clean_sweep.png"; sleep 70
+n=$(adb logcat -d -s RajaClean | grep -c "cache cleared"); adb logcat -d -s RajaClean | tail -5 | tee -a "$LOG"
+[ "$n" -gt 0 ] && ok "cleared the cache of $n apps" || bad "no app cache cleared (focus $f)"
+tp=$(top); case "$tp" in $PKG/.MainActivity*) ok "back on the home screen";; *) bad "ended on $tp";; esac
+adb shell uiautomator dump /sdcard/s.xml >/dev/null 2>&1; adb logcat -d | grep -E "FATAL|AndroidRuntime" | head -5 | tee -a "$LOG"
+[ -f rajasadu/test/probe-only ] && exit 0
+
 log "blink probe: every design must settle (no crash, no restart, no reload loop)"
 for SC in riyadh_shabab taif_road cup_0_0 cup_0_1 cup_0_2 cup_0_3 cup_0_4 cup_0_5 cup_1_0 cup_1_1 cup_1_2 cup_1_3 cup_1_4 cup_1_5 cup_2_0 cup_2_1 cup_2_2 cup_2_3 cup_2_4 cup_2_5 cup_3_0 cup_3_1 cup_3_2 cup_3_3 cup_3_4 cup_3_5 cup_4_0 cup_4_1 cup_4_2 cup_4_3 cup_4_4 cup_4_5 cup_5_0 cup_5_1 cup_5_2 cup_5_3 cup_5_4 cup_5_5 cup_6_0 cup_6_1 cup_6_2 cup_6_3 cup_6_4 cup_6_5 matchday_01 matchday_02 matchday_03 matchday_04 matchday_05 matchday_06 matchday_07 matchday_08 matchday_09 matchday_10 matchday_11 matchday_12 matchday_13 matchday_14 matchday_15 matchday_16 matchday_17 matchday_18 matchday_19 matchday_20 matchday_21 matchday_22 matchday_23 matchday_24 matchday_25 matchday_26 matchday_27 matchday_28 matchday_29 matchday_30 matchday_31 matchday_32 matchday_33 matchday_34 matchday_35 matchday_36 matchday_37 matchday_38 matchday_39 matchday_40 matchday_41 matchday_42 matchday_43 matchday_44 matchday_45 matchday_46 matchday_47 matchday_48 matchday_49 matchday_50 matchday_51 matchday_52 matchday_53 matchday_54 matchday_55 matchday_56 matchday_57 matchday_58 matchday_59 matchday_60 matchday_61 matchday_62 matchday_63; do
   adb shell am force-stop $PKG; adb logcat -c
@@ -41,7 +56,7 @@ for SC in riyadh_shabab taif_road cup_0_0 cup_0_1 cup_0_2 cup_0_3 cup_0_4 cup_0_
   else ok "$SC settles"; fi
 done
 log "RESULT (probe): $pass passed, $fail failed"
-[ -f probe-only ] && exit 0
+[ -f rajasadu/test/probe-only ] && exit 0
 
 log "update over an old design (سوق عكاظ chosen before)"
 start --es scene riyadh_shabab --ez noprompt true

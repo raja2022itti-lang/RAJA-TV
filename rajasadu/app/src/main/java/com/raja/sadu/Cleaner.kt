@@ -63,10 +63,95 @@ object Cleaner {
     }
 }
 
+/** Clears the cache of every app on the TV, the way a person would: app info → «مسح ذاكرة التخزين المؤقت» → OK.
+ *  Android lets only the system clear other apps' caches directly, so this goes through the TV's own settings
+ *  with the accessibility service RAJA OS already uses for the Home button. */
+object CacheSweep {
+    @Volatile var running = false
+    private val clearWords = listOf("cache", "المؤقت", "المؤقّت", "المؤقته", "المؤقتة")
+    private val okWords = setOf("ok", "حسنًا", "حسنا", "موافق", "تأكيد", "clear", "محو", "مسح", "نعم", "yes")
+
+    fun ready(c: Context) = HomeKeyService.isEnabled(c) && HomeKeyService.instance != null
+
+    /** Apps a person uses (with a TV or phone launcher entry) plus everything they installed. */
+    fun targets(c: Context): List<String> {
+        val pm = c.packageManager
+        val set = LinkedHashSet<String>()
+        for (cat in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER))
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(cat), 0).forEach { set.add(it.activityInfo.packageName) }
+        pm.getInstalledApplications(0).filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 }.forEach { set.add(it.packageName) }
+        set.remove(c.packageName)
+        set.removeAll { it.contains("settings") || it == "com.google.android.tvlauncher" || it == "com.google.android.apps.tv.launcherx" }
+        return set.toList()
+    }
+
+    private fun free(): Long = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes } catch (_: Exception) { 0L }
+
+    private fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, out: MutableList<android.view.accessibility.AccessibilityNodeInfo>) {
+        if (n == null) return
+        out.add(n)
+        for (i in 0 until n.childCount) walk(n.getChild(i), out)
+    }
+    private fun label(n: android.view.accessibility.AccessibilityNodeInfo) = ((n.text ?: n.contentDescription)?.toString() ?: "").trim()
+    private fun press(n: android.view.accessibility.AccessibilityNodeInfo): Boolean {
+        var x: android.view.accessibility.AccessibilityNodeInfo? = n
+        while (x != null && !x.isClickable) x = x.parent
+        return (x ?: n).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+    }
+    private fun find(svc: HomeKeyService, ms: Long, test: (String) -> Boolean): android.view.accessibility.AccessibilityNodeInfo? {
+        val end = SystemClock.elapsedRealtime() + ms
+        while (SystemClock.elapsedRealtime() < end) {
+            val all = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
+            try { walk(svc.rootInActiveWindow, all) } catch (_: Exception) {}
+            all.firstOrNull { val t = label(it); t.isNotEmpty() && test(t) }?.let { return it }
+            Thread.sleep(250)
+        }
+        return null
+    }
+
+    class Result(val apps: Int, val freedMb: Long)
+
+    /** Runs on a background thread; ends back on the home screen. */
+    fun run(c: Context): Result? {
+        val svc = HomeKeyService.instance ?: return null
+        if (running) return null
+        running = true
+        var done = 0
+        val before = free()
+        try {
+            for (pkg in targets(c)) {
+                try {
+                    c.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                } catch (_: Exception) { continue }
+                val btn = find(svc, 3500) { t -> val l = t.lowercase(); clearWords.any { l.contains(it) } && !l.contains("data") && !l.contains("البيانات") } ?: continue
+                if (!btn.isEnabled) continue
+                if (!press(btn)) continue
+                // a confirmation screen or dialog follows on most TVs
+                find(svc, 2000) { t -> t.lowercase() in okWords }?.let { press(it) }
+                done++
+                android.util.Log.i("RajaClean", "cache cleared: $pkg")
+                Thread.sleep(500)
+            }
+        } finally {
+            running = false
+            try { c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) } catch (_: Exception) {}
+        }
+        android.util.Log.i("RajaClean", "sweep done: $done apps")
+        return Result(done, ((free() - before) / 1_048_576L).coerceAtLeast(0))
+    }
+}
+
 class CleanReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { Cleaner.schedule(c); return }
         val done = goAsync()
-        Thread { try { Cleaner.run(c.applicationContext) } finally { done.finish() } }.start()
+        Thread {
+            try {
+                Cleaner.run(c.applicationContext)
+                // the TV's app caches too, but only while nobody is watching (home screen, remote untouched 5 min)
+                if (CacheSweep.ready(c) && MainActivity.homeIdle(5)) CacheSweep.run(c.applicationContext)
+            } finally { done.finish() }
+        }.start()
     }
 }
