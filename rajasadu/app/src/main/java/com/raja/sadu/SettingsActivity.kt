@@ -103,6 +103,34 @@ class SettingsActivity : Activity() {
         col.addView(HRow(this, cityRow))
         showCities()
 
+        // Memory and temporary files: clean now, or by itself every 10 minutes up to every 24 hours.
+        col.addView(Ui.section(this, "تنظيف الذاكرة المؤقتة وتخفيف النظام"))
+        val cleanNow = Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
+            text = "🧹 نظّف الحين"; gravity = Gravity.CENTER; contentDescription = "clean:now"
+            setPadding(Ui.px(36), 0, Ui.px(36), 0)
+            setOnClickListener { v ->
+                (v as android.widget.TextView).text = "جارٍ التنظيف…"; v.isEnabled = false
+                Emblem.clear(); Material.clear()
+                io.execute {
+                    val r = Cleaner.run(this@SettingsActivity)
+                    uiHandler.post {
+                        v.text = "🧹 نظّف الحين"; v.isEnabled = true; showCleanInfo()
+                        android.widget.Toast.makeText(this@SettingsActivity,
+                            "تم التنظيف: تحرّر " + r.freedMb + " ميجا من الذاكرة، ومسحت " + r.cacheMb + " ميجا ملفات مؤقتة، وأوقفت " + r.apps + " تطبيق شغّال بالخلفية",
+                            android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        Ui.card(cleanNow, 40f)
+        col.addView(cleanNow, Ui.lp(Ui.WRAP, Ui.px(90)).apply { leftMargin = Ui.px(10); topMargin = Ui.px(6) })
+        col.addView(Ui.text(this, 28f, Ui.TEXT_SOFT).apply { text = "التنظيف التلقائي:"; setPadding(Ui.px(10), Ui.px(18), 0, 0) })
+        cleanRow = LinearLayout(this).apply { clipChildren = false; clipToPadding = false; setPadding(Ui.px(10), Ui.px(10), Ui.px(10), Ui.px(10)) }
+        col.addView(HRow(this, cleanRow))
+        cleanInfo = Ui.text(this, 26f, Ui.TEXT_SOFT).apply { setPadding(Ui.px(10), Ui.px(4), 0, 0) }
+        col.addView(cleanInfo)
+        showCleanChoices()
+
         // Update / re-install (also unlocks the Home-button setting after a Downloader install).
         col.addView(Ui.section(this, "التطبيق"))
         val upd = Ui.text(this, 32f, Ui.TEXT, bold = true).apply {
@@ -216,6 +244,34 @@ class SettingsActivity : Activity() {
             row.addView(Ui.text(this, 28f, if (added) Ui.TEXT_SOFT else Ui.GOLD, bold = true).apply { text = if (added) "مضاف ✓" else "+ إضافة" })
             results.addView(row, Ui.lp(Ui.MATCH, Ui.px(84)).apply { topMargin = Ui.px(12) })
         }
+    }
+
+    private lateinit var cleanRow: LinearLayout
+    private lateinit var cleanInfo: android.widget.TextView
+
+    private fun showCleanInfo() {
+        val last = Cleaner.lastRun(this)
+        cleanInfo.text = if (last == 0L) "ما تم التنظيف للحين" else "آخر تنظيف: " + java.text.SimpleDateFormat("h:mm a  d/M", java.util.Locale("ar")).format(java.util.Date(last))
+    }
+
+    private fun showCleanChoices() {
+        cleanRow.removeAllViews()
+        val sel = Cleaner.choice(this)
+        Cleaner.names.forEachIndexed { i, n ->
+            val chip = Ui.text(this, 30f, if (i == sel) Ui.GOLD else Ui.TEXT, bold = true).apply {
+                text = if (i == sel) "✓ " + n else n
+                gravity = Gravity.CENTER; contentDescription = "clean:" + Cleaner.every[i]
+                setPadding(Ui.px(30), 0, Ui.px(30), 0)
+                setOnClickListener {
+                    Cleaner.setChoice(this@SettingsActivity, i)
+                    showCleanChoices()
+                    cleanRow.getChildAt(i)?.requestFocus()
+                }
+            }
+            Ui.card(chip, 40f)
+            cleanRow.addView(chip, Ui.lp(Ui.WRAP, Ui.px(80)).apply { if (i > 0) marginStart = Ui.px(18) })
+        }
+        showCleanInfo()
     }
 
     private fun showCities() {
