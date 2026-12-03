@@ -20,7 +20,11 @@ class AdBlockService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     @Volatile private var on = false
     private var reader: Thread? = null
-    private val pool = Executors.newFixedThreadPool(6)
+    private val pool = Executors.newFixedThreadPool(24)
+    // answers kept for 5 minutes: most lookups are repeats (the same image and video servers), served instantly
+    private val cache = object : java.util.LinkedHashMap<String, Pair<Long, ByteArray>>(512, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, ByteArray>>?) = size > 1500
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) { shutdown(); stopSelf(); return START_NOT_STICKY }
@@ -59,12 +63,17 @@ class AdBlockService : VpnService() {
     private fun answer(q: ByteArray, ihl: Int, out: FileOutputStream) {
         val udpLen = ((q[ihl + 4].toInt() and 0xFF) shl 8) or (q[ihl + 5].toInt() and 0xFF)
         val payload = q.copyOfRange(ihl + 8, (ihl + udpLen).coerceAtMost(q.size))
-        val reply = ByteArray(4096)
+        var reply = ByteArray(4096)
         var got = 0
-        for (server in UPSTREAM) {
+        val key = if (payload.size > 12) android.util.Base64.encodeToString(payload, 12, payload.size - 12, android.util.Base64.NO_WRAP) else ""
+        val hit = synchronized(cache) { cache[key] }?.takeIf { it.first > System.currentTimeMillis() }?.second
+        if (hit != null) {
+            reply = hit.copyOf(); got = reply.size
+            reply[0] = payload[0]; reply[1] = payload[1]       // this question's id
+        } else for (server in UPSTREAM) {
             try {
                 DatagramSocket().use { s ->
-                    protect(s); s.soTimeout = 2500
+                    protect(s); s.soTimeout = 1500
                     s.send(DatagramPacket(payload, payload.size, InetAddress.getByName(server), 53))
                     val p = DatagramPacket(reply, reply.size); s.receive(p); got = p.length
                 }
@@ -72,6 +81,7 @@ class AdBlockService : VpnService() {
             } catch (_: Exception) {}
         }
         if (got <= 0) return
+        if (hit == null && key.isNotEmpty()) synchronized(cache) { cache[key] = (System.currentTimeMillis() + 300_000L) to reply.copyOf(got) }
         // the answer back to the asking app: swap the addresses and ports
         val total = 20 + 8 + got
         val r = ByteArray(total)

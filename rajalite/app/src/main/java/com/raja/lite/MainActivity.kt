@@ -167,7 +167,7 @@ class MainActivity : Activity() {
             val known = list.associateBy { it.pkg }
             val ordered = saved.mapNotNull { known[it] } + list.filter { it.pkg !in saved }.sortedBy { it.label }
             Prefs.setOrder(this, ordered.map { it.pkg })
-            ui.post { apps = ordered; showApps() }
+            ui.post { if (ordered.map { it.pkg } != apps.map { it.pkg }) { apps = ordered; showApps() } }
         }
     }
 
