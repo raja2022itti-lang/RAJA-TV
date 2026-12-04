@@ -453,7 +453,7 @@ function discountCard(){
     '<div class="row" id="dpFor" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + DISCOUNT_FOR.map(function(d){
       return '<button class="btn' + (d[0] === discountFor() ? ' acc' : '') + '" data-h="' + d[0] + '" style="padding:6px 12px;font-size:13px">' + d[1] + '</button>'; }).join("") + '</div>' +
     '<div id="dpList" class="small" style="margin-top:8px"></div>' +
-    '<div class="row" style="gap:8px;margin-top:10px"><button class="btn acc" style="flex:1" id="dpMake">🎨 صمّم بوسترات الخصم</button><button class="btn" id="dpCopy">📋 نسخ الرسالة</button></div></div>';
+    '<div class="row" style="gap:8px;margin-top:10px"><button class="btn acc" style="flex:1" id="dpMake">🎨 صمّم 3 بوسترات خصم</button><button class="btn" id="dpCopy">📋 نسخ الرسالة</button></div></div>';
 }
 function discountText(pc){
   var L = ["🔥 خصم " + pc + "٪ على جميع اشتراكات RAJA TV 🔥", ""];
@@ -487,22 +487,127 @@ function wireDiscount(){
   set(discountPct(), null);
   document.getElementById("dpCopy").onclick = function(){ copyText(discountText(discountPct()), this); };
   document.getElementById("dpMake").onclick = function(){
-    var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تصميم بوسترات الخصم…</div>';
-    var pc = discountPct(), logo = new Image();
-    logo.onload = logo.onerror = function(){
-      try {
-        var L = logo.complete && logo.naturalWidth ? logo : null, P = S.data.prices || {}, text = discountText(pc);
-        var heads = ["خصم " + pc + "٪ على جميع الاشتراكات", "خصم " + pc + "٪", "وفّر " + pc + "٪"];
-        OF.ads = discountPlans(pc).map(function(p, i){
-          return keep(adOffer(L, P, { kind: 0, head: heads[i], plan: "اشتراك " + p.name, old: p.old, now: p.now, note: "خصم " + pc + "٪ على جميع الاشتراكات", when: discountWhen().span }, i % 2, (i * 4) % 12));
-        });
-        OF.texts = OF.ads.map(function(){ return text; });
-        OF.prices = keep(adPrices(L, P, isFriday()));
-        showOffers();
-      } catch (e) { if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>'; }
-    };
-    logo.src = "/mark.webp";
+    var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز صور البطولات والمسلسلات وتصميم البوسترات… (ممكن ياخذ دقيقة)</div>';
+    var pc = discountPct(), wait = function(p){ return Promise.race([p.catch(function(){ return null; }), new Promise(function(d){ setTimeout(function(){ d(null); }, 30000); })]); };
+    Promise.all([wait(api("fresh")), wait(api("matches?date=" + dayStr(0))), wait(api("matches?date=" + dayStr(1)))]).then(function(r){
+      // Series first (then films): the newest posters across the servers.
+      var items = [];
+      ((r[0] && r[0].servers) || []).forEach(function(s){ (s.items || []).forEach(function(x){ if (x.p) items.push(x); }); });
+      items.sort(function(a, b){ return (b.k === "series") - (a.k === "series") || b.at - a.at; });
+      var seenN = {}; items = items.filter(function(x){ if (seenN[x.n]) return false; seenN[x.n] = 1; return true; }).slice(0, 10);
+      var matches = [].concat((r[1] && r[1].matches) || [], (r[2] && r[2].matches) || []).filter(function(m){ return m.state !== "post"; });
+      var leagues = []; matches.forEach(function(m){ var n = m.league_ar || m.league; if (n && leagues.indexOf(n) < 0) leagues.push(n); });
+      return Promise.all([Promise.all(items.map(function(x){ return loadImg(x.p); })), loadCrests(matches.slice(0, 24))]).then(function(got){
+        var crests = [], seenC = {};
+        matches.forEach(function(m){ [m.home, m.away].forEach(function(t){ var im = t && t.logo && CRESTS[t.logo]; if (im && im.ok && !seenC[t.logo]){ seenC[t.logo] = 1; crests.push(im); } }); });
+        return { pics: got[0].filter(Boolean), crests: crests.slice(0, 12), leagues: leagues.slice(0, 6) };
+      });
+    }).then(function(A){
+      var logo = new Image();
+      logo.onload = logo.onerror = function(){
+        try {
+          var L = logo.complete && logo.naturalWidth ? logo : null, text = discountText(pc), plans = discountPlans(pc), w = discountWhen();
+          OF.ads = [0, 1, 2].map(function(style){ return keep(discountPoster(L, pc, plans, w, A, style)); });
+          OF.texts = OF.ads.map(function(){ return text; });
+          OF.prices = keep(adPrices(L, S.data.prices || {}, isFriday()));
+          showOffers();
+        } catch (e) { if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>'; }
+      };
+      logo.src = "/mark.webp";
+    });
   };
+}
+// ---- a discount poster (1080×1920, for the status): its own look, unlike the other ads. Black and gold, the
+// percentage huge, the three plans on cards (old price struck), how long it lasts on a red ribbon, and real
+// pictures: the newest series and films of the servers, and the teams and competitions of today and tomorrow.
+// style 0: posters along the top and crests at the foot; 1: sports (crests and competitions); 2: series (a fan of posters).
+function dCover(c, img, x, y, w, h, r){
+  c.save(); roundRect(x, c, y, w, h, r || 18); c.clip();
+  var s = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * s, ih = img.naturalHeight * s;
+  c.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); c.restore();
+  c.save(); roundRect(x, c, y, w, h, r || 18); c.lineWidth = 4; c.strokeStyle = "#E8B54A"; c.stroke(); c.restore();
+}
+function dFont(c, size, weight){ c.font = (weight || "900") + " " + size + "px -apple-system, \"SF Arabic\", \"Geeza Pro\", system-ui, sans-serif"; }
+function discountPoster(logo, pc, plans, when, A, style){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+  var G = c.createLinearGradient(0, 0, 0, H); G.addColorStop(0, "#0B0F1C"); G.addColorStop(0.55, "#07080D"); G.addColorStop(1, "#000");
+  c.fillStyle = G; c.fillRect(0, 0, W, H);
+  var glow = c.createRadialGradient(W / 2, 760, 40, W / 2, 760, 720); glow.addColorStop(0, "rgba(242,193,78,.28)"); glow.addColorStop(1, "rgba(242,193,78,0)");
+  c.fillStyle = glow; c.fillRect(0, 0, W, H);
+  c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+  var pics = A.pics || [], crests = A.crests || [], gold = function(y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFF1B8"); g.addColorStop(0.45, "#F2C14E"); g.addColorStop(1, "#B07A1E"); return g; };
+  var top = 70;
+  // Pictures at the top.
+  if (style === 0 && pics.length){
+    var n = Math.min(5, pics.length), pw = 190, gap = 14, x0 = (W - (n * pw + (n - 1) * gap)) / 2;
+    for (var i = 0; i < n; i++) dCover(c, pics[i], x0 + i * (pw + gap), 60 + (i % 2) * 30, pw, 285, 16);
+    var fade = c.createLinearGradient(0, 200, 0, 420); fade.addColorStop(0, "rgba(7,8,13,0)"); fade.addColorStop(1, "#07080D"); c.fillStyle = fade; c.fillRect(0, 200, W, 220);
+    top = 400;
+  } else if (style === 2 && pics.length){
+    var m = Math.min(5, pics.length);
+    for (var k = 0; k < m; k++){
+      var a = (k - (m - 1) / 2) * 0.16; c.save(); c.translate(W / 2 + (k - (m - 1) / 2) * 150, 330); c.rotate(a);
+      dCover(c, pics[k], -125, -190, 250, 375, 20); c.restore();
+    }
+    var fade2 = c.createLinearGradient(0, 380, 0, 560); fade2.addColorStop(0, "rgba(7,8,13,0)"); fade2.addColorStop(1, "#07080D"); c.fillStyle = fade2; c.fillRect(0, 380, W, 180);
+    top = 560;
+  } else if (style === 1 && crests.length){
+    var cn = Math.min(4, crests.length), cw = 150, cg = 22, cx0 = (W - (Math.min(4, cn) * cw + (Math.min(4, cn) - 1) * cg)) / 2;
+    for (var j = 0; j < cn; j++){
+      var row = Math.floor(j / 4), col = j % 4, x = cx0 + col * (cw + cg), y = 70 + row * (cw + 26);
+      c.fillStyle = "rgba(255,255,255,.06)"; roundRect(x, c, y, cw, cw, 75); c.fill(); c.strokeStyle = "rgba(242,193,78,.6)"; c.lineWidth = 3; c.stroke();
+      var im = crests[j], s2 = 104 / Math.max(im.naturalWidth, im.naturalHeight); c.drawImage(im, x + (cw - im.naturalWidth * s2) / 2, y + (cw - im.naturalHeight * s2) / 2, im.naturalWidth * s2, im.naturalHeight * s2);
+    }
+    top = 70 + Math.ceil(cn / 4) * (cw + 26) + 20;
+  }
+  if (logo){ var lh = 90, lw = lh * (logo.naturalWidth / logo.naturalHeight || 1); c.drawImage(logo, W / 2 - lw / 2, top, lw, lh); top += lh + 10; }
+  // The percentage.
+  dFont(c, 52, "800"); c.fillStyle = "#fff"; c.fillText("خصم على جميع الاشتراكات", W / 2, top + 60);
+  c.fillStyle = gold(top + 80, top + 290); dFont(c, 260, "900"); c.fillText(pc + "٪", W / 2, top + 290);
+  top += 330;
+  // Competitions (sports look, or at the foot of the others).
+  var chips = function(y){
+    if (!A.leagues || !A.leagues.length) return y;
+    dFont(c, 30, "800"); var ls = A.leagues.slice(0, 4), widths = ls.map(function(t){ return c.measureText(t).width + 50; }), tot = widths.reduce(function(a, b){ return a + b + 14; }, -14);
+    var x = W / 2 + tot / 2;
+    ls.forEach(function(t, i){ x -= widths[i]; c.fillStyle = "rgba(242,193,78,.14)"; roundRect(x, c, y, widths[i], 58, 29); c.fill(); c.strokeStyle = "#E8B54A"; c.lineWidth = 2; c.stroke();
+      c.fillStyle = "#F2C14E"; c.fillText(t, x + widths[i] / 2, y + 40); x -= 14; });
+    return y + 80;
+  };
+  if (style === 1) top = chips(top);
+  // The three plans.
+  var ch = 150, cgap = 18;
+  plans.forEach(function(p, i){
+    var y = top + i * (ch + cgap), x = 80, w = W - 160;
+    var cg2 = c.createLinearGradient(0, y, 0, y + ch); cg2.addColorStop(0, i === 0 ? "#2A2210" : "#1A1F2E"); cg2.addColorStop(1, i === 0 ? "#141007" : "#10131C");
+    c.fillStyle = cg2; roundRect(x, c, y, w, ch, 30); c.fill(); c.lineWidth = i === 0 ? 4 : 2; c.strokeStyle = i === 0 ? "#F2C14E" : "rgba(242,193,78,.45)"; c.stroke();
+    c.textAlign = "right"; dFont(c, 52, "900"); c.fillStyle = "#fff"; c.fillText("اشتراك " + p.name, x + w - 40, y + 70);
+    dFont(c, 34, "700"); c.fillStyle = "#8C93A6"; c.fillText("بدل " + p.old + " ريال", x + w - 40, y + 122);
+    var ow = c.measureText("بدل " + p.old + " ريال").width; c.strokeStyle = "#E5484D"; c.lineWidth = 4; c.beginPath(); c.moveTo(x + w - 40 - ow, y + 110); c.lineTo(x + w - 40, y + 110); c.stroke();
+    c.textAlign = "left"; c.fillStyle = gold(y + 30, y + 130); dFont(c, 92, "900"); c.fillText(String(p.now), x + 40, y + 108);
+    var nw = c.measureText(String(p.now)).width; dFont(c, 36, "800"); c.fillStyle = "#F2C14E"; c.fillText("ريال", x + 56 + nw, y + 102);
+    c.textAlign = "center";
+  });
+  top += plans.length * (ch + cgap) + 10;
+  // How long it lasts, on a red ribbon.
+  dFont(c, 44, "900"); var rt = "⏳ " + when.span, rw = c.measureText(rt).width + 90;
+  c.save(); c.translate(W / 2, top + 50); c.rotate(-0.03); c.fillStyle = "#E5484D"; roundRect(-rw / 2, c, -48, rw, 96, 48); c.fill(); c.fillStyle = "#fff"; c.fillText(rt, 0, 16); c.restore();
+  top += 110;
+  if (when.end){ dFont(c, 32, "700"); c.fillStyle = "#C9CED8"; c.fillText(when.end, W / 2, top + 20); top += 50; }
+  // The foot: crests (posters look) or posters (sports look), then the competitions, then the call.
+  if (style === 0 && crests.length){
+    var fn = Math.min(6, crests.length), fs = 96, fx = (W - (fn * fs + (fn - 1) * 18)) / 2, fy = H - 330;
+    for (var q = 0; q < fn; q++){ var ci = crests[q], sc = 84 / Math.max(ci.naturalWidth, ci.naturalHeight); c.fillStyle = "rgba(255,255,255,.07)"; roundRect(fx + q * (fs + 18), c, fy, fs, fs, 48); c.fill();
+      c.drawImage(ci, fx + q * (fs + 18) + (fs - ci.naturalWidth * sc) / 2, fy + (fs - ci.naturalHeight * sc) / 2, ci.naturalWidth * sc, ci.naturalHeight * sc); }
+  }
+  if (style === 1 && pics.length){
+    var pn = Math.min(6, pics.length), pw2 = 140, px0 = (W - (pn * pw2 + (pn - 1) * 12)) / 2;
+    for (var z = 0; z < pn; z++) dCover(c, pics[z], px0 + z * (pw2 + 12), H - 400, pw2, 210, 12);
+  }
+  if (style !== 1) chips(H - 210);
+  c.fillStyle = gold(H - 150, H - 60); roundRect(160, c, H - 130, W - 320, 96, 48); c.fill();
+  dFont(c, 44, "900"); c.fillStyle = "#1A1200"; c.fillText("📩 راسلنا الحين واحجز العرض", W / 2, H - 66);
+  return cv;
 }
 function makeOffers(){
   var logo = new Image();
