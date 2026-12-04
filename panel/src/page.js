@@ -785,9 +785,56 @@ function cpPrices(){
 // The plans on a poster: the server's base price, and that price less the discount (rounded, at least 1 riyal).
 function cpPlans(srv, pc){
   var on = cpGet("plans", ["y", "h", "q"]);
+  if (srv.all){ // «كل السيرفرات»: each chosen plan, once per server that has it, from that server's own base price
+    var out = [];
+    CP_PLANS.filter(function(p){ return on.indexOf(p[0]) >= 0; }).forEach(function(p){ cpPrices().forEach(function(s){ var base = +s[p[0]];
+      if (base > 0) out.push({ name: p[1] + " · " + s.name, old: base, now: Math.max(1, Math.round(base * (100 - pc) / 100)) }); }); });
+    return out;
+  }
   return CP_PLANS.filter(function(p){ return on.indexOf(p[0]) >= 0 && +srv[p[0]] > 0; }).map(function(p){
     var base = +srv[p[0]]; return { name: p[1], old: base, now: Math.max(1, Math.round(base * (100 - pc) / 100)) };
   });
+}
+function cpServer(){
+  var list = cpPrices(), sel = cpGet("srv", list[0] ? list[0].id : 0);
+  if (sel === -1) return list.length ? { all: true, name: "كل السيرفرات" } : null;
+  return list.filter(function(x){ return x.id === sel; })[0] || list[0];
+}
+// Players: the pictures the owner uploads (kept on this device). Without them, gold athlete figures drawn here.
+function cpPlayerImgs(){
+  return Promise.all(cpGet("players", []).map(function(u){ return new Promise(function(d){ var i = new Image(); i.onload = function(){ d(i); }; i.onerror = function(){ d(null); }; i.src = u; }); }))
+    .then(function(l){ return l.filter(Boolean); });
+}
+var CP_POSES = {
+  run: { h: [0.05, 0.92], s: [0.03, 0.8], p: [-0.02, 0.5], l: [[[0.16, 0.66], [0.27, 0.75]], [[-0.1, 0.67], [-0.21, 0.57]], [[0.15, 0.32], [0.09, 0.03]], [[-0.13, 0.3], [-0.32, 0.2]]] },
+  kick: { h: [0, 0.92], s: [0, 0.8], p: [0, 0.5], l: [[[-0.16, 0.78], [-0.31, 0.86]], [[0.15, 0.72], [0.29, 0.8]], [[-0.05, 0.27], [-0.06, 0.02]], [[0.19, 0.44], [0.39, 0.49]]], ball: [0.52, 0.5] },
+  win: { h: [0, 0.9], s: [0, 0.79], p: [0, 0.5], l: [[[-0.15, 0.93], [-0.22, 1.08]], [[0.15, 0.93], [0.22, 1.08]], [[-0.08, 0.27], [-0.13, 0.02]], [[0.08, 0.27], [0.13, 0.02]]] }
+};
+function cpAthlete(c, cx, gy, s, pose, flip){
+  var P = CP_POSES[pose], X = function(v){ return cx + (flip ? -v[0] : v[0]) * s; }, Y = function(v){ return gy - v[1] * s; };
+  var g = c.createLinearGradient(0, gy - s, 0, gy); g.addColorStop(0, "#FFF1B8"); g.addColorStop(0.5, "#E2B24C"); g.addColorStop(1, "#8C5E14");
+  c.save(); c.lineCap = "round"; c.lineJoin = "round"; c.shadowColor = "rgba(247,212,106,.8)"; c.shadowBlur = s * 0.08; c.strokeStyle = g; c.fillStyle = g;
+  c.lineWidth = s * 0.13; c.beginPath(); c.moveTo(X(P.s), Y(P.s)); c.lineTo(X(P.p), Y(P.p)); c.stroke();
+  c.lineWidth = s * 0.08; P.l.forEach(function(l, i){ var from = i < 2 ? P.s : P.p; c.beginPath(); c.moveTo(X(from), Y(from)); c.lineTo(X(l[0]), Y(l[0])); c.lineTo(X(l[1]), Y(l[1])); c.stroke(); });
+  c.beginPath(); c.arc(X(P.h), Y(P.h), s * 0.075, 0, 7); c.fill();
+  if (P.ball){ c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(X(P.ball), Y(P.ball), s * 0.06, 0, 7); c.fill(); }
+  c.restore();
+}
+// The players in a band of the poster: uploaded pictures side by side on a slant (fading at the foot), else three figures.
+function cpHero(c, x, y, w, h, players, seed, alpha){
+  c.save(); c.globalAlpha = alpha || 1;
+  if (players.length){
+    var n = Math.min(3, players.length), pw = w / n;
+    for (var i = 0; i < n; i++){ var im = players[(i + seed) % players.length], x0 = x + i * pw;
+      c.save(); c.beginPath(); c.moveTo(x0 + 50, y); c.lineTo(x0 + pw + 50, y); c.lineTo(x0 + pw - 50, y + h); c.lineTo(x0 - 50, y + h); c.closePath(); c.clip();
+      var s = Math.max((pw + 100) / im.naturalWidth, h / im.naturalHeight); c.drawImage(im, x0 - 50 + (pw + 100 - im.naturalWidth * s) / 2, y + (h - im.naturalHeight * s) * 0.2, im.naturalWidth * s, im.naturalHeight * s); c.restore();
+      if (i){ c.strokeStyle = cpGold(c, y, y + h); c.lineWidth = 6; c.beginPath(); c.moveTo(x0 + 50, y); c.lineTo(x0 - 50, y + h); c.stroke(); } }
+    var f = c.createLinearGradient(0, y + h * 0.55, 0, y + h); f.addColorStop(0, "rgba(6,6,6,0)"); f.addColorStop(1, "rgba(6,6,6,1)"); c.fillStyle = f; c.fillRect(x, y + h * 0.55, w, h * 0.45 + 2);
+  } else {
+    var poses = [["run", false], ["kick", true], ["win", false]], sz = Math.min(h * 0.86, w / 3.2);
+    poses.forEach(function(q, i){ cpAthlete(c, x + w * (0.2 + i * 0.3), y + h * (i === 1 ? 0.96 : 0.9), i === 1 ? sz * 1.12 : sz, q[0], q[1]); });
+  }
+  c.restore();
 }
 function cpGold(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFF4C2"); g.addColorStop(0.35, "#F7D46A"); g.addColorStop(0.65, "#D9A63A"); g.addColorStop(1, "#8C5E14"); return g; }
 function cpSilver(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.5, "#E6E8EE"); g.addColorStop(1, "#9AA0AE"); return g; }
@@ -837,13 +884,12 @@ function cpCall(c, text, x, y, w, a){
 // The plans: as rows (name | old struck | new) or as cards.
 function cpRows(c, plans, x, y, w, h, gap, a){
   plans.forEach(function(p, i){
-    var yy = y + i * (h + gap); c.fillStyle = "rgba(12,12,12,.82)"; roundRect(x, c, yy, w, h, 26); c.fill(); c.lineWidth = 4; c.strokeStyle = cpGold(c, yy, yy + h); c.stroke();
-    c.textAlign = "right"; dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText(p.name, x + w - 34, yy + h / 2 + 20);
-    c.fillStyle = "rgba(247,212,106,.5)"; c.fillRect(x + w - 260, yy + 22, 3, h - 44);
-    c.textAlign = "left"; c.direction = "ltr"; dFont(c, 40, "800"); c.fillStyle = "#B9BCC6"; var o = p.old + " ريال"; c.fillText(o, x + 36, yy + h / 2 - 12);
-    var ow = c.measureText(o).width; c.strokeStyle = "#FF2D3D"; c.lineWidth = 5; c.beginPath(); c.moveTo(x + 30, yy + h / 2 - 18); c.lineTo(x + 42 + ow, yy + h / 2 - 34); c.stroke();
-    dFont(c, 84, "900"); c.fillStyle = cpGold(c, yy + h / 2, yy + h - 10); c.fillText(String(p.now), x + 36, yy + h - 22); var nw = c.measureText(String(p.now)).width;
-    dFont(c, 38, "800"); c.fillText("ريال", x + 50 + nw, yy + h - 28); c.direction = "rtl"; c.textAlign = "center";
+    var yy = y + i * (h + gap), k = h / 150; c.fillStyle = "rgba(12,12,12,.82)"; roundRect(x, c, yy, w, h, 26 * k); c.fill(); c.lineWidth = 4; c.strokeStyle = cpGold(c, yy, yy + h); c.stroke();
+    c.textAlign = "right"; dFont(c, Math.round(52 * k), "900"); c.fillStyle = "#FFFFFF"; fit(c, p.name, w * 0.5, Math.round(52 * k), "900"); c.fillText(p.name, x + w - 34, yy + h / 2 + 18 * k);
+    c.textAlign = "left"; c.direction = "ltr"; dFont(c, Math.round(40 * k), "800"); c.fillStyle = "#B9BCC6"; var o = p.old + " ريال"; c.fillText(o, x + 36, yy + h / 2 - 12 * k);
+    var ow = c.measureText(o).width; c.strokeStyle = "#FF2D3D"; c.lineWidth = 5; c.beginPath(); c.moveTo(x + 30, yy + h / 2 - 18 * k); c.lineTo(x + 42 + ow, yy + h / 2 - 34 * k); c.stroke();
+    dFont(c, Math.round(84 * k), "900"); c.fillStyle = cpGold(c, yy + h / 2, yy + h - 10); c.fillText(String(p.now), x + 36, yy + h - 22 * k); var nw = c.measureText(String(p.now)).width;
+    dFont(c, Math.round(38 * k), "800"); c.fillText("ريال", x + 50 + nw, yy + h - 28 * k); c.direction = "rtl"; c.textAlign = "center";
   });
   return y + plans.length * (h + gap);
 }
@@ -867,7 +913,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
   var pics = A.pics || [], crests = A.crests || [], sportFirst = M.pics === "sport", y, i;
-  var nRows = Math.max(1, plans.length), rowH = 150, gap = 18;
+  var nRows = Math.max(1, plans.length), rowH = nRows > 3 ? Math.max(84, Math.floor(470 / nRows) - 10) : 150, gap = nRows > 3 ? 10 : 18, players = A.players || [];
   cpBg(c, W, H, M.a);
   if (tpl === 0){ // stadium, diagonal slashes, crests or posters, the mood's head in gold
     cpStadium(c, W, H);
@@ -876,8 +922,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     cpSparks(c, W, H, seed, M.a);
     cpLogo(c, logo, W / 2, 50, 150);
     cpBig(c, M.head, W / 2, 500, 120, cpGold(c, 390, 500));
-    if (sportFirst && crests.length) ddCrests(c, crests, 570, W, 120, 6);
-    else for (i = 0; i < Math.min(4, pics.length); i++) dCover(c, pics[i], 90 + i * 232, 560, 210, 300, 16);
+    cpHero(c, 40, 520, W - 80, 380, players, seed);
     y = 940; c.save(); c.fillStyle = "rgba(0,0,0,.6)"; roundRect(140, c, y - 62, W - 280, 90, 45); c.fill(); c.restore();
     dFont(c, 54, "900"); c.fillStyle = "#FFFFFF"; c.fillText("خصم " + pc + "% على جميع الاشتراكات", W / 2, y);
     y = cpRows(c, plans, 90, 1000, W - 180, rowH, gap, M.a);
@@ -887,7 +932,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     c.save(); c.translate(260, 520); c.rotate(-0.22); c.fillStyle = "rgba(0,0,0,.8)"; c.fillRect(-330, -230, 760, 460);
     for (i = 0; i < 12; i++){ c.fillStyle = "rgba(255,255,255,.65)"; c.fillRect(-310 + i * 62, -215, 30, 18); c.fillRect(-310 + i * 62, 197, 30, 18); }
     for (i = 0; i < Math.min(3, pics.length); i++) dCover(c, pics[i], -300 + i * 245, -180, 230, 360, 6);
-    c.restore(); cpSparks(c, W, H, seed, "#FFB347");
+    c.restore(); cpHero(c, W / 2 - 20, 330, W / 2 + 20, 470, players.length ? [players[seed % players.length]] : [], seed); cpSparks(c, W, H, seed, "#FFB347");
     cpLogo(c, logo, W - 230, 70, 140);
     dFont(c, 66, "900"); c.fillStyle = cpGold(c, 820, 900); c.fillText("خصومات تصل إلى", W / 2, 900);
     cpPct(c, pc, W / 2, 1170, 300); cpRibbon(c, "على جميع الاشتراكات", W / 2, 1260, 760, seed, -0.03);
@@ -895,11 +940,12 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText(M.sub, W / 2, Math.min(H - 200, y + 80));
     cpCall(c, "اشترك الآن", W / 2, H - 90, 480, M.a);
   } else if (tpl === 2){ // series: posters in slanted panels with gold dividers, silver head, gold badge
-    var np = Math.min(4, Math.max(1, pics.length)), pw = W / np;
+    pics = players.concat(pics); var np = Math.min(4, Math.max(1, pics.length)), pw = W / np;
     for (i = 0; i < np && pics.length; i++){ c.save(); c.beginPath(); c.moveTo(i * pw + 60, 0); c.lineTo((i + 1) * pw + 60, 0); c.lineTo((i + 1) * pw - 60, 820); c.lineTo(i * pw - 60, 820); c.closePath(); c.clip();
       var im = pics[i], s = Math.max((pw + 120) / im.naturalWidth, 820 / im.naturalHeight); c.drawImage(im, i * pw - 60 + (pw + 120 - im.naturalWidth * s) / 2, (820 - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s); c.restore();
       if (i){ c.strokeStyle = cpGold(c, 0, 820); c.lineWidth = 8; c.beginPath(); c.moveTo(i * pw + 60, 0); c.lineTo(i * pw - 60, 820); c.stroke(); } }
     var f = c.createLinearGradient(0, 520, 0, 860); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#060606"); c.fillStyle = f; c.fillRect(0, 520, W, 340);
+    if (!players.length) cpHero(c, 60, 260, W - 120, 440, [], seed);
     cpSparks(c, W, H, seed, M.a); cpLogo(c, logo, W / 2, 700, 120);
     cpBig(c, M.head, W / 2, 1080, 128, cpSilver(c, 960, 1080));
     c.save(); c.translate(W / 2, 1170); c.rotate(-0.03); c.fillStyle = cpGold(c, -55, 55); roundRect(-360, c, -55, 720, 100, 18); c.fill(); dFont(c, 50, "900"); c.fillStyle = "#1A1000"; c.fillText("خصومات تصل إلى " + pc + "%", 0, 16); c.restore();
@@ -908,6 +954,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     c.lineWidth = 5; c.strokeStyle = cpGold(c, H - 160, H - 50); roundRect(W / 2 - 250, c, H - 160, 500, 110, 55); c.stroke(); dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText("اشترك الآن", W / 2, H - 86);
   } else if (tpl === 3){ // the gold ribbon classic, a faint wall of posters, features
     ddHype(c, W, H, { a: "#F7D46A" }, pics, seed);
+    cpHero(c, 0, 300, W, 700, players, seed, players.length ? 0.75 : 0.45);
     cpLogo(c, logo, W / 2, 60, 170);
     c.save(); c.translate(W / 2, 520); c.rotate(-0.04); c.fillStyle = cpGold(c, -55, 55); roundRect(-300, c, -55, 600, 100, 20); c.fill(); dFont(c, 56, "900"); c.fillStyle = "#1A1000"; c.fillText(M.k === "فرصة لا تتكرر" ? "فرصة لا تتكرر" : "خصم حتى", 0, 18); c.restore();
     cpPct(c, pc, W / 2, 860, 330); cpRibbon(c, "على جميع الاشتراكات", W / 2, 950, 840, seed + 2, 0.03);
@@ -915,7 +962,9 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     dFont(c, 40, "800"); c.fillStyle = "#F2E2B0"; c.fillText("⚡ " + M.sub + "    ✔ جودة عالية    ✔ سيرفرات متعددة", W / 2, Math.min(H - 220, y + 90));
     cpCall(c, "لا تفوّت الفرصة", W / 2, H - 110, 560, M.a);
   } else { // splash: a picture band, the mood's colour splashed behind a white %, rows, a brush note
-    if (sportFirst && crests.length){ cpStadium(c, W, H); ddCrests(c, crests, 360, W, 120, 6); } else ddStrip(c, pics, 0, 560, W, { g: ["#000", "#060606"] }, 3);
+    cpStadium(c, W, H);
+    if (players.length) cpHero(c, 0, 0, W, 540, players, seed, 0.95);
+    else { cpAthlete(c, 170, 520, 380, "run", false); cpAthlete(c, W - 170, 520, 380, "win", false); }
     cpLogo(c, logo, W / 2, 60, 130);
     dFont(c, 44, "800"); c.fillStyle = "#FFFFFF"; c.fillText("كل قنواتك ومحتواك في مكان واحد", W / 2, 560);
     cpRibbon(c, "خصومات تصل إلى", W / 2, 650, 640, seed, -0.03);
@@ -940,11 +989,14 @@ function campaignCard(){
   return '<div class="card" style="margin-top:12px;border-color:var(--acc)"><b>🦅 RAJA TV DISCOUNT CAMPAIGN</b>' +
     '<div class="small muted">كل سيرفر بسعره الأساسي، والخصم ينحسب من السعر الأساسي فقط. الأسعار الأساسية ما تتغير.</div>' +
     '<div class="small muted" style="margin-top:10px">الأسعار الأساسية لكل سيرفر (سنة · 6 أشهر · 3 أشهر — فاضي = ما عنده هالاشتراك)</div>' +
+    '<label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="radio" name="cpsrv" value="-1"' + (sel === -1 ? ' checked' : '') + '>كل السيرفرات (كل سيرفر بسعره)</label>' +
     list.map(function(s){ return '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><label style="flex:1;display:flex;gap:6px;align-items:center"><input type="radio" name="cpsrv" value="' + s.id + '"' + (s.id === sel ? ' checked' : '') + '>' + esc(s.name) + '</label>' +
       CP_PLANS.map(function(p){ return '<input data-cp="' + s.id + ':' + p[0] + '" type="number" min="1" value="' + (s[p[0]] === "" ? "" : s[p[0]]) + '" placeholder="—" style="width:70px;text-align:center">'; }).join("") + '</div>'; }).join("") +
     '<div class="small muted" style="margin-top:10px">الاشتراكات في البوستر</div><div class="row" id="cpPlans" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_PLANS.map(function(p){ return chip("data-p", p[0], p[1], on.indexOf(p[0]) >= 0); }).join("") + '</div>' +
     '<div class="small muted" style="margin-top:10px">نسبة الخصم</div><div class="row" style="gap:8px;align-items:center;margin-top:6px">' + chip("data-r", 1, "🎲 عشوائي 1–88%", rnd) +
     '<input id="cpPc" type="range" min="1" max="88" step="1" value="' + pc + '" style="flex:1"' + (rnd ? ' disabled' : '') + '><b id="cpPcV">' + (rnd ? "؟" : pc + "%") + '</b></div>' +
+    '<div class="small muted" style="margin-top:10px">صور اللاعبين (ارفع صورك، تنحفظ في هذا الجهاز؛ بدونها تطلع رسومات لاعبين ذهبية)</div>' +
+    '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><button class="btn" id="cpUp">📷 أضف صور (' + cpGet("players", []).length + ')</button><button class="btn" id="cpClr">🗑️ حذف الصور</button><input type="file" id="cpFile" accept="image/*" multiple style="display:none"></div>' +
     '<div class="small muted" style="margin-top:10px">النوع</div><div class="row" id="cpMood" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_MOODS.map(function(m, i){ return chip("data-m", i, m.k, i === mood); }).join("") + '</div>' +
     '<div class="small muted" style="margin-top:10px">القالب</div><div class="row" id="cpTpl" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chip("data-t", -1, "الخمسة كلها", tpl === -1) + CP_TPL.map(function(t, i){ return chip("data-t", i, t, i === tpl); }).join("") + '</div>' +
     '<div id="cpPrev" class="small" style="margin-top:8px"></div>' +
@@ -953,9 +1005,9 @@ function campaignCard(){
 function wireCampaign(){
   if (!document.getElementById("cpMake")) return;
   var prev = function(){
-    var list = cpPrices(), sel = cpGet("srv", list[0] && list[0].id), s = list.filter(function(x){ return x.id === sel; })[0] || list[0], rnd = cpGet("rnd", true), pc = cpGet("pc", 50);
+    var s = cpServer(), rnd = cpGet("rnd", true), pc = cpGet("pc", 50);
     var box = document.getElementById("cpPrev"); if (!s){ box.textContent = "أضف سيرفر أولاً من «السيرفرات»."; return; }
-    box.innerHTML = rnd ? '<span class="muted">كل بوستر بنسبة عشوائية من 1% إلى 88%، محسوبة من أسعار ' + esc(s.name) + ' الأساسية.</span>' :
+    box.innerHTML = rnd ? '<span class="muted">كل بوستر بنسبة عشوائية من 1% إلى 88%، محسوبة من أسعار ' + esc(s.name) + ' الأساسية (كل سيرفر من سعره).</span>' :
       cpPlans(s, pc).map(function(p){ return '<div>📦 ' + esc(p.name) + ': <s class="muted">' + p.old + '</s> ← <b style="color:var(--acc)">' + p.now + ' ريال</b></div>'; }).join("");
   };
   document.querySelectorAll('input[name="cpsrv"]').forEach(function(r){ r.onchange = function(){ cpSet("srv", +r.value); prev(); }; });
@@ -971,12 +1023,24 @@ function wireCampaign(){
   rb.onclick = function(){ var r = !cpGet("rnd", true); cpSet("rnd", r); rb.classList.toggle("acc", r); rg.disabled = r; rv.textContent = r ? "؟" : cpGet("pc", 50) + "%"; prev(); };
   rg.oninput = function(){ cpSet("pc", +rg.value); rv.textContent = rg.value + "%"; prev(); };
   prev();
+  var file = document.getElementById("cpFile"), up = document.getElementById("cpUp");
+  up.onclick = function(){ file.click(); };
+  document.getElementById("cpClr").onclick = function(){ cpSet("players", []); up.textContent = "📷 أضف صور (0)"; };
+  file.onchange = function(){
+    var fs = [].slice.call(file.files || []).slice(0, 6);
+    Promise.all(fs.map(function(f){ return new Promise(function(done){ var im = new Image(); im.onload = function(){
+      var sc = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * sc); cv.height = Math.round(im.naturalHeight * sc);
+      cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(im.src); done(cv.toDataURL("image/jpeg", 0.85)); }; im.onerror = function(){ done(null); }; im.src = URL.createObjectURL(f); }); }))
+    .then(function(l){ var all = cpGet("players", []).concat(l.filter(Boolean)).slice(-6); cpSet("players", all);
+      if (cpGet("players", []).length !== all.length) alert("الصور كبيرة على ذاكرة المتصفح، جرّب صور أقل");
+      up.textContent = "📷 أضف صور (" + cpGet("players", []).length + ")"; file.value = ""; });
+  };
   document.getElementById("cpMake").onclick = function(){
-    var list = cpPrices(), sel = cpGet("srv", list[0] && list[0].id), s = list.filter(function(x){ return x.id === sel; })[0] || list[0];
+    var s = cpServer();
     if (!s){ alert("أضف سيرفر أولاً"); return; }
     var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز الصور وتصميم بوسترات الحملة…</div>';
     var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : [0, 1, 2, 3, 4];
-    ddAssets().then(function(A){
+    Promise.all([ddAssets(), cpPlayerImgs()]).then(function(r){ var A = r[0]; A.players = r[1];
       var logo = new Image();
       logo.onload = logo.onerror = function(){
         try {
