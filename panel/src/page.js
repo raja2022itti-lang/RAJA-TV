@@ -456,7 +456,7 @@ function discountCard(){
     '<div class="row" id="dpMood" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + DD_MOODS.map(function(m){
       return '<button class="btn' + (m === ddMood() ? ' acc' : '') + '" data-m="' + m + '" style="padding:6px 12px;font-size:13px">' + m + '</button>'; }).join("") + '</div>' +
     '<div id="dpList" class="small" style="margin-top:8px"></div>' +
-    '<div class="row" style="gap:8px;margin-top:10px"><button class="btn acc" style="flex:1" id="dpMake">🎨 صمّم 3 بوسترات خصم</button><button class="btn" id="dpCopy">📋 نسخ الرسالة</button></div></div>';
+    '<div class="row" style="gap:8px;margin-top:10px"><button class="btn acc" style="flex:1" id="dpMake">🎨 صمّم 6 بوسترات خصم</button><button class="btn" id="dpCopy">📋 نسخ الرسالة</button></div></div>';
 }
 function discountText(pc){
   var L = ["🔥 خصم " + pc + "٪ على جميع اشتراكات RAJA TV 🔥", ""];
@@ -509,7 +509,7 @@ function wireDiscount(){
         matches.forEach(function(m){ [m.home, m.away].forEach(function(t){ var im = t && t.logo && CRESTS[t.logo]; if (im && im.ok && !seenC[t.logo]){ seenC[t.logo] = 1; crests.push(im); } }); });
         return { pics: got[0].filter(Boolean), crests: crests.slice(0, 12), leagues: leagues.slice(0, 6) };
       });
-    }).then(function(A){
+    }).then(function(A){ return cpArt().then(function(art){ A.pics = art.filter(Boolean).concat(A.pics || []); return A; }); }).then(function(A){
       var logo = new Image();
       logo.onload = logo.onerror = function(){
         try {
@@ -801,6 +801,17 @@ function cpServer(){
   return list.filter(function(x){ return x.id === sel; })[0] || list[0];
 }
 // Players: the pictures the owner uploads (kept on this device). Without them, gold athlete figures drawn here.
+// The owner's own campaign pictures (players, players celebrating, an epic scene, a series cast), served by the panel.
+var CP_ART = null;
+function cpArt(){
+  if (!CP_ART) CP_ART = Promise.all([1, 2, 3, 4].map(function(n){ return new Promise(function(d){ var i = new Image(); i.onload = function(){ d(i); }; i.onerror = function(){ d(null); }; i.src = "/art/" + n + ".jpg"; }); }));
+  return CP_ART;
+}
+// Which of them lead for a mood: players for sport, the cast for drama and family, the epic scene for excitement.
+function cpArtFor(art, k){
+  var order = k === "رياضي" ? [0, 1, 2, 3] : (k === "ترفيه" || k === "عاطفي" || k === "عائلي") ? [3, 2, 0, 1] : [2, 0, 1, 3];
+  return order.map(function(i){ return art[i]; }).filter(Boolean);
+}
 function cpPlayerImgs(){
   return Promise.all(cpGet("players", []).map(function(u){ return new Promise(function(d){ var i = new Image(); i.onload = function(){ d(i); }; i.onerror = function(){ d(null); }; i.src = u; }); }))
     .then(function(l){ return l.filter(Boolean); });
@@ -1044,7 +1055,8 @@ function wireCampaign(){
     if (!s){ alert("أضف سيرفر أولاً"); return; }
     var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز الصور وتصميم بوسترات الحملة…</div>';
     var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : [0, 1, 2, 3, 4];
-    Promise.all([ddAssets(), cpPlayerImgs()]).then(function(r){ var A = r[0]; A.players = r[1];
+    Promise.all([ddAssets(), cpPlayerImgs(), cpArt()]).then(function(r){ var A = r[0], art = cpArtFor(r[2], M.k);
+      A.players = r[1].length ? r[1] : art; A.pics = art.slice().reverse().concat(A.pics || []);
       var logo = new Image();
       logo.onload = logo.onerror = function(){
         try {

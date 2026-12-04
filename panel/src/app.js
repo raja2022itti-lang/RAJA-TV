@@ -13,6 +13,7 @@ import { FOUR_PAGE } from "./four-page.js";
 import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
 import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
+import { ART_JPG_B64 } from "./art.js";
 import { smartFetch } from "./sockfetch.js";
 import { blockedMatch } from "./blocked.js";
 
@@ -280,6 +281,11 @@ export class PanelApp {
       if (path === "/icon.png" || path === "/favicon.ico") return this.icon();
       // A team logo from ESPN's image host, kept at the edge (the shared match pictures need it from here).
       if (path === "/crest") return await this.crest(url.searchParams.get("u"));
+      const art = path.match(/^\/art\/([1-9])\.jpg$/);
+      if (art && ART_JPG_B64[+art[1] - 1]) {
+        const bytes = Uint8Array.from(atob(ART_JPG_B64[+art[1] - 1]), (c) => c.charCodeAt(0));
+        return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" } });
+      }
       if (path === "/logo.webp" || path === "/mark.webp") {
         const bytes = Uint8Array.from(atob(path === "/logo.webp" ? LOGO_WEBP_B64 : MARK_WEBP_B64), (c) => c.charCodeAt(0));
         return new Response(bytes, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
