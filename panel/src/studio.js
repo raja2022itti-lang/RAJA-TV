@@ -41,6 +41,7 @@ h1{font-size:22px;color:#F2C14E;margin:8px 0}
 <b style="display:block;margin-top:12px">المدة</b><div class="row" id="plans"></div>
 <b style="display:block;margin-top:12px">الخصم</b><div class="row"><button class="btn" id="rnd">🎲 عشوائي 1–88%</button><input id="pc" type="range" min="1" max="88" value="50" style="flex:1"><b id="pcv"></b></div></div>
 <div class="card"><b>القالب</b><div class="row" id="tpl"></div><b style="display:block;margin-top:12px">النوع</b><div class="row" id="mood"></div>
+<b style="display:block;margin-top:12px">وضعية اللاعبين (قالب «لاعبين بوجوهكم»)</b><div class="row" id="pose"></div>
 <b style="display:block;margin-top:12px">قمصان اللاعبين (فريق، أو فريقين للمواجهة)</b><div class="row" id="kit"></div></div>
 <button class="btn acc full" id="make">🎨 صمّم البوسترات</button>
 <div class="grid" id="out"></div>
@@ -62,6 +63,7 @@ function draw(){
     function(v){ var on = cpGet("plans", ["y", "h", "q"]); on = on.indexOf(v) >= 0 ? on.filter(function(x){ return x !== v; }) : on.concat([v]); if (on.length) cpSet("plans", on); });
   chips("tpl", [{ v: -1, t: "كل القوالب" }].concat(CP_TPL.map(function(t, i){ return { v: i, t: t }; })), function(v){ return cpGet("tpl", -1) === v; }, function(v){ cpSet("tpl", v); });
   chips("mood", CP_MOODS.map(function(m, i){ return { v: i, t: m.k }; }), function(v){ return cpGet("mood", 2) === v; }, function(v){ cpSet("mood", v); });
+  chips("pose", [{ v: -1, t: "منوّعة" }].concat(CP_BODY_POSES.map(function(o, i){ return { v: i, t: o }; })), function(v){ return cpGet("pose", -1) === v; }, function(v){ cpSet("pose", v); });
   chips("kit", [{ v: -1, t: "بدون" }].concat(CP_KITS.map(function(k, i){ return { v: i, t: k.n }; })), function(v){ var on = cpGet("kits", []); return v < 0 ? !on.length : on.indexOf(v) >= 0; },
     function(v){ var on = cpGet("kits", []); on = v < 0 ? [] : on.indexOf(v) >= 0 ? on.filter(function(x){ return x !== v; }) : on.concat([v]).slice(-2); cpSet("kits", on); });
   var rnd = cpGet("rnd", true), pc = document.getElementById("pc");
@@ -89,7 +91,7 @@ document.getElementById("make").onclick = function(){
     var sel = cpGet("srv", 1), srv = sel === -1 ? { all: true, name: "كل السيرفرات" } : STUDIO_SERVERS.filter(function(s){ return s.id === sel; })[0] || STUDIO_SERVERS[0];
     var M = CP_MOODS[cpGet("mood", 2)] || CP_MOODS[2], art = cpArtFor(r[1], M.k), tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : CP_TPL.map(function(t, i){ return i; });
     var ks = cpGet("kits", []), A = { pics: art.slice().reverse(), crests: [], players: r[0].length ? r[0] : art, cast: [r[1][3], r[1][2]].filter(Boolean),
-      kit: ks.length ? CP_KITS[ks[0]] : null, kit2: ks.length > 1 ? CP_KITS[ks[1]] : ks.length ? CP_KITS[(ks[0] + 7) % CP_KITS.length] : null };
+      faces: r[0], pose: cpGet("pose", -1), kit: ks.length ? CP_KITS[ks[0]] : null, kit2: ks.length > 1 ? CP_KITS[ks[1]] : ks.length ? CP_KITS[(ks[0] + 7) % CP_KITS.length] : null };
     out.innerHTML = "";
     tpls.forEach(function(t, k){
       var pc = cpGet("rnd", true) ? 1 + Math.floor(Math.random() * 88) : cpGet("pc", 50), plans = cpPlans(srv, pc);
