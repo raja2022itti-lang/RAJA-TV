@@ -21,6 +21,14 @@ android {
         val panelUrl = System.getenv("RAJA_PANEL_URL") ?: "https://raja-tv.ctcnvzw6kj.workers.dev"
         manifestPlaceholders["appLabel"] = "@string/app_name"
         buildConfigField("String", "PANEL_URL", "\"$panelUrl\"")
+        // RAJA TV LITE (RAJA_LITE=1, only the lite workflow): a separate app with its own name and the v3.0 home.
+        val lite = System.getenv("RAJA_LITE") == "1"
+        buildConfigField("boolean", "LITE", "$lite")
+        if (lite) {
+            applicationId = "com.raja.tv.lite"
+            versionName = "3.0.$buildNumber"
+            manifestPlaceholders["appLabel"] = "RAJA TV LITE"
+        }
         // Test build (RAJA_EXPERIMENTAL=1, only the test workflow): installs next to the real app, never replaces it,
         // and never offers itself an update (its version code is above every release).
         if (System.getenv("RAJA_EXPERIMENTAL") == "1") {

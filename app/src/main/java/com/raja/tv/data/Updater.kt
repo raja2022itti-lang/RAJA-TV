@@ -39,7 +39,7 @@ object Updater {
     private var checked = false
 
     /** Asks once per run (again when [force]); a newer version lands in [available]. */
-    suspend fun check(force: Boolean = false): Version? = withContext(Dispatchers.IO) {
+    suspend fun check(force: Boolean = false): Version? = if (com.raja.tv.BuildConfig.LITE) null else withContext(Dispatchers.IO) {
         if (checked && !force) return@withContext available.value
         checked = true
         val req = Request.Builder().url("${Panel.url}/api/version").build()
