@@ -35,8 +35,8 @@ h1{font-size:22px;color:#F2C14E;margin:8px 0}
 </style></head><body><main>
 <h1>🎨 استوديو تصميم الحملة</h1>
 <div class="muted">ارفع صورك، اختر القالب والنوع وألوان الفريق، والأسعار تنحسب تلقائياً من سعر كل سيرفر.</div>
-<div class="card"><b>صورك</b><div class="muted">صور طولية من فوق الخصر بخلفية بسيطة تعطي أحسن نتيجة. تبقى في جهازك فقط.</div>
-<div class="row"><button class="btn" id="up">📷 أضف صور (<span id="nup">0</span>)</button><button class="btn" id="clr">🗑️ حذف الصور</button><input type="file" id="file" accept="image/*" multiple hidden></div></div>
+<div class="card"><b>صورك</b><div class="muted">ارفع أي صورة أو تصميم، وحدّد الوجه بالإطار: هذا الجزء بس اللي يطلع في البوسترات. الصور تبقى في جهازك فقط.</div>
+<div class="row"><button class="btn" id="up">📷 أضف صور (<span id="nup">0</span>)</button><button class="btn" id="clr">🗑️ حذف الصور</button><input type="file" id="file" accept="image/*" multiple hidden></div><div class="row" id="thumbs"></div></div>
 <div class="card"><b>السيرفر</b><div class="row" id="srv"></div>
 <b style="display:block;margin-top:12px">المدة</b><div class="row" id="plans"></div>
 <b style="display:block;margin-top:12px">الخصم</b><div class="row"><button class="btn" id="rnd">🎲 عشوائي 1–88%</button><input id="pc" type="range" min="1" max="88" value="50" style="flex:1"><b id="pcv"></b></div></div>
@@ -73,20 +73,21 @@ document.getElementById("rnd").onclick = function(){ cpSet("rnd", !cpGet("rnd", 
 document.getElementById("pc").oninput = function(){ cpSet("pc", +this.value); draw(); };
 var file = document.getElementById("file");
 document.getElementById("up").onclick = function(){ file.click(); };
-document.getElementById("clr").onclick = function(){ cpSet("players", []); draw(); };
+document.getElementById("clr").onclick = function(){ cpSet("players", []); cpSet("faces", []); draw(); thumbs(); };
+function thumbs(){ cpThumbs(document.getElementById("thumbs"), draw); }
 file.onchange = function(){
   var fs = [].slice.call(file.files || []).slice(0, 6);
   Promise.all(fs.map(function(f){ return new Promise(function(done){ var im = new Image(); im.onload = function(){
     var sc = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * sc); cv.height = Math.round(im.naturalHeight * sc);
     cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(im.src); done(cv.toDataURL("image/jpeg", 0.85)); }; im.onerror = function(){ done(null); }; im.src = URL.createObjectURL(f); }); }))
-  .then(function(l){ cpSet("players", cpGet("players", []).concat(l.filter(Boolean)).slice(-6)); file.value = ""; draw(); });
+  .then(function(l){ var old = cpGet("players", []).length, fs0 = cpGet("faces", []).slice(0, old); while (fs0.length < old) fs0.push(null); cpSet("faces", fs0.concat(l.filter(Boolean).map(function(){ return null; })).slice(-6)); cpSet("players", cpGet("players", []).concat(l.filter(Boolean)).slice(-6)); file.value = ""; draw(); thumbs(); });
 };
 function load(u){ return new Promise(function(d){ var i = new Image(); i.onload = function(){ d(i); }; i.onerror = function(){ d(null); }; i.src = u; }); }
 document.getElementById("make").onclick = function(){
   var out = document.getElementById("out"); out.innerHTML = '<div class="muted">جاري التصميم…</div>';
   Promise.all([cpPlayerImgs(), cpArt(), load("/mark.webp")]).then(function(r){
     var sel = cpGet("srv", 1), srv = sel === -1 ? { all: true, name: "كل السيرفرات" } : STUDIO_SERVERS.filter(function(s){ return s.id === sel; })[0] || STUDIO_SERVERS[0];
-    var M = CP_MOODS[cpGet("mood", 2)] || CP_MOODS[2], art = cpArtFor(r[1], M.k), tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    var M = CP_MOODS[cpGet("mood", 2)] || CP_MOODS[2], art = cpArtFor(r[1], M.k), tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : CP_TPL.map(function(t, i){ return i; });
     var ks = cpGet("kits", []), A = { pics: art.slice().reverse(), crests: [], players: r[0].length ? r[0] : art, cast: [r[1][3], r[1][2]].filter(Boolean),
       kit: ks.length ? CP_KITS[ks[0]] : null, kit2: ks.length > 1 ? CP_KITS[ks[1]] : ks.length ? CP_KITS[(ks[0] + 7) % CP_KITS.length] : null };
     out.innerHTML = "";
@@ -97,5 +98,5 @@ document.getElementById("make").onclick = function(){
     });
   });
 };
-draw();
+draw(); thumbs();
 </script></body></html>`;

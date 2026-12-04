@@ -769,7 +769,7 @@ var CP_MOODS = [
   { k: "عائلي", head: "عرض العائلة", sub: "محتوى لكل أفراد البيت", a: "#2EC4B6", pics: "series" },
   { k: "فرصة لا تتكرر", head: "فرصة لا تتكرر", sub: "العرض لفترة محدودة جداً", a: "#E3001B", pics: "mix" }
 ];
-var CP_TPL = ["الملعب", "البرق", "المسلسلات", "الشريط الذهبي", "البقعة", "المواجهة", "Match Day", "النهائي", "السينما"];
+var CP_TPL = ["الملعب", "البرق", "المسلسلات", "الشريط الذهبي", "البقعة", "المواجهة", "Match Day", "النهائي", "السينما", "بطاقات اللاعبين"];
 // Kit colours of clubs and national teams (colours only, no badges): the players' shirts take them.
 var CP_KITS = [
   { n: "الهلال", a: "#1450B4", b: "#FFFFFF" }, { n: "النصر", a: "#FFD100", b: "#1B2F8F" }, { n: "الاتحاد", a: "#FFD100", b: "#111111" }, { n: "الأهلي", a: "#00813F", b: "#FFFFFF" },
@@ -819,9 +819,55 @@ function cpArtFor(art, k){
   var order = k === "رياضي" ? [0, 1, 2, 3] : (k === "ترفيه" || k === "عاطفي" || k === "عائلي") ? [3, 2, 0, 1] : [2, 0, 1, 3];
   return order.map(function(i){ return art[i]; }).filter(Boolean);
 }
+// Only the face (and shoulders) of each uploaded picture is used, not the whole picture: a 4:5 frame the owner places
+// over it (centre cx, cy and width w, as parts of the picture). Without one, a guess: the top middle.
+function cpFaceBox(i, im){ var f = cpGet("faces", [])[i]; return f || { cx: 0.5, cy: im && im.naturalHeight > im.naturalWidth ? 0.3 : 0.38, w: 0.62 }; }
+function cpFaceCanvas(im, f){
+  var W0 = im.naturalWidth, H0 = im.naturalHeight, w = Math.min(W0, f.w * W0), h = Math.min(H0, w * 1.25); w = h / 1.25;
+  var x = Math.max(0, Math.min(W0 - w, f.cx * W0 - w / 2)), y = Math.max(0, Math.min(H0 - h, f.cy * H0 - h / 2));
+  var cv = document.createElement("canvas"); cv.width = 640; cv.height = 800; cv.getContext("2d").drawImage(im, x, y, w, h, 0, 0, 640, 800); return cv;
+}
+function cpLoadImgs(){
+  return Promise.all(cpGet("players", []).map(function(u){ return new Promise(function(d){ var i = new Image(); i.onload = function(){ d(i); }; i.onerror = function(){ d(null); }; i.src = u; }); }));
+}
 function cpPlayerImgs(){
-  return Promise.all(cpGet("players", []).map(function(u){ return new Promise(function(d){ var i = new Image(); i.onload = function(){ d(i); }; i.onerror = function(){ d(null); }; i.src = u; }); }))
-    .then(function(l){ return l.filter(Boolean); });
+  return cpLoadImgs().then(function(l){ return l.map(function(im, i){ if (!im) return null; var cv = cpFaceCanvas(im, cpFaceBox(i, im)); cv.naturalWidth = cv.width; cv.naturalHeight = cv.height; return cv; }).filter(Boolean); });
+}
+// The uploaded pictures as small cards; a tap opens the frame to place over the face (drag it, size it).
+function cpThumbs(box, onChange){
+  if (!box) return;
+  cpLoadImgs().then(function(list){
+    box.innerHTML = "";
+    list.forEach(function(im, i){ if (!im) return;
+      var cv = cpFaceCanvas(im, cpFaceBox(i, im)); cv.style.cssText = "width:64px;height:80px;border-radius:10px;border:2px solid #F2C14E;cursor:pointer";
+      cv.title = "اضغط لتحديد الوجه"; cv.onclick = function(){ cpFaceEditor(im, i, function(){ cpThumbs(box, onChange); if (onChange) onChange(); }); }; box.appendChild(cv); });
+    if (list.length){ var n = document.createElement("div"); n.style.cssText = "font-size:12px;color:#9a9a9a;width:100%"; n.textContent = "اضغط على أي صورة لتحديد الوجه، وهذا الجزء بس اللي يطلع في التصاميم."; box.appendChild(n); }
+  });
+}
+function cpFaceEditor(im, i, done){
+  var wrap = document.createElement("div"); wrap.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px";
+  var sc = Math.min((window.innerWidth - 24) / im.naturalWidth, (window.innerHeight - 200) / im.naturalHeight), cw = Math.round(im.naturalWidth * sc), ch = Math.round(im.naturalHeight * sc);
+  var cv = document.createElement("canvas"); cv.width = cw; cv.height = ch; cv.style.cssText = "touch-action:none;border-radius:8px;max-width:100%"; var c = cv.getContext("2d"), f = JSON.parse(JSON.stringify(cpFaceBox(i, im)));
+  var rng = document.createElement("input"); rng.type = "range"; rng.min = 10; rng.max = 100; rng.value = Math.round(f.w * 100); rng.style.width = Math.min(cw, 320) + "px";
+  var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px";
+  var mk = function(t, acc){ var b = document.createElement("button"); b.textContent = t; b.style.cssText = "padding:10px 16px;border-radius:10px;border:1px solid #444;font-size:15px;" + (acc ? "background:#F2C14E;color:#1A1200;border-color:#F2C14E;font-weight:700" : "background:#1f1f1f;color:#eee"); row.appendChild(b); return b; };
+  var save = mk("حفظ", true), del = mk("حذف الصورة"), cancel = mk("إلغاء");
+  var tip = document.createElement("div"); tip.style.cssText = "color:#ddd;font-size:14px"; tip.textContent = "حرّك الإطار على الوجه، وكبّره أو صغّره من الشريط";
+  function paint(){
+    c.drawImage(im, 0, 0, cw, ch); var w = f.w * cw, h = w * 1.25, x = f.cx * cw - w / 2, y = f.cy * ch - h / 2;
+    c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(0, 0, cw, y); c.fillRect(0, y + h, cw, ch - y - h); c.fillRect(0, y, x, h); c.fillRect(x + w, y, cw - x - w, h);
+    c.strokeStyle = "#F2C14E"; c.lineWidth = 3; c.strokeRect(x, y, w, h);
+  }
+  var drag = null;
+  cv.onpointerdown = function(e){ var r = cv.getBoundingClientRect(); drag = { x: e.clientX, y: e.clientY, cx: f.cx, cy: f.cy, k: cw / r.width }; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = function(e){ if (!drag) return; f.cx = Math.max(0, Math.min(1, drag.cx + (e.clientX - drag.x) * drag.k / cw)); f.cy = Math.max(0, Math.min(1, drag.cy + (e.clientY - drag.y) * drag.k / ch)); paint(); };
+  cv.onpointerup = cv.onpointercancel = function(){ drag = null; };
+  rng.oninput = function(){ f.w = +rng.value / 100; paint(); };
+  var close = function(){ wrap.remove(); };
+  save.onclick = function(){ var fs = cpGet("faces", []); fs[i] = f; cpSet("faces", fs); close(); done(); };
+  del.onclick = function(){ var ps = cpGet("players", []), fs = cpGet("faces", []); ps.splice(i, 1); fs.splice(i, 1); cpSet("players", ps); cpSet("faces", fs); close(); done(); };
+  cancel.onclick = close;
+  wrap.appendChild(tip); wrap.appendChild(cv); wrap.appendChild(rng); wrap.appendChild(row); document.body.appendChild(wrap); paint();
 }
 var CP_POSES = {
   run: { h: [0.05, 0.92], s: [0.03, 0.8], p: [-0.02, 0.5], l: [[[0.16, 0.66], [0.27, 0.75]], [[-0.1, 0.67], [-0.21, 0.57]], [[0.15, 0.32], [0.09, 0.03]], [[-0.13, 0.3], [-0.32, 0.2]]] },
@@ -865,6 +911,19 @@ function cpTint(c, x, y, w, h, kit){
   if (!kit) return;
   var g = c.createLinearGradient(0, y + h * 0.35, 0, y + h * 0.6); g.addColorStop(0, hexA(kit.a, 0)); g.addColorStop(1, hexA(kit.a, 0.85));
   c.save(); c.globalCompositeOperation = "color"; c.fillStyle = g; c.fillRect(x, y + h * 0.35, w, h * 0.65); c.restore();
+}
+// A player card (shield shape): the kit's colours, a gold edge, the face inside; empty, a silhouette and «صورة اللاعب».
+function cpCard(c, x, y, w, h, face, kit, big){
+  var path = function(){ c.beginPath(); c.moveTo(x + w * 0.5, y); c.lineTo(x + w, y + h * 0.08); c.lineTo(x + w, y + h * 0.82); c.lineTo(x + w * 0.5, y + h); c.lineTo(x, y + h * 0.82); c.lineTo(x, y + h * 0.08); c.closePath(); };
+  var k = kit || { a: "#2A2418", b: "#E2B24C" }, g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, k.a); g.addColorStop(1, "#0B0B0B");
+  c.save(); c.shadowColor = "rgba(247,212,106,.6)"; c.shadowBlur = big ? 40 : 24; path(); c.fillStyle = g; c.fill(); c.restore();
+  c.save(); path(); c.clip();
+  if (face){ var s = Math.max(w / face.naturalWidth, (h * 0.86) / face.naturalHeight); c.drawImage(face, x + (w - face.naturalWidth * s) / 2, y + h * 0.04, face.naturalWidth * s, face.naturalHeight * s);
+    var f = c.createLinearGradient(0, y + h * 0.6, 0, y + h); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, hexA(k.a, 0.95)); c.fillStyle = f; c.fillRect(x, y + h * 0.6, w, h * 0.4); }
+  else { c.fillStyle = "rgba(255,255,255,.18)"; c.beginPath(); c.arc(x + w / 2, y + h * 0.36, w * 0.17, 0, 7); c.fill(); c.beginPath(); c.ellipse(x + w / 2, y + h * 0.78, w * 0.34, h * 0.22, 0, Math.PI, 0); c.fill();
+    c.setLineDash([12, 10]); c.strokeStyle = "rgba(255,255,255,.45)"; c.lineWidth = 3; c.strokeRect(x + w * 0.12, y + h * 0.12, w * 0.76, h * 0.66); c.setLineDash([]);
+    dFont(c, Math.round(w * 0.11), "800"); c.fillStyle = "rgba(255,255,255,.75)"; c.textAlign = "center"; c.fillText("صورة اللاعب", x + w / 2, y + h * 0.9); }
+  c.restore(); path(); c.lineWidth = big ? 8 : 6; c.strokeStyle = cpGold(c, y, y + h); c.stroke();
 }
 function cpGold(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFF4C2"); g.addColorStop(0.35, "#F7D46A"); g.addColorStop(0.65, "#D9A63A"); g.addColorStop(1, "#8C5E14"); return g; }
 function cpSilver(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.5, "#E6E8EE"); g.addColorStop(1, "#9AA0AE"); return g; }
@@ -1044,6 +1103,13 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     cpBig(c, M.k === "رياضي" ? "أقوى الأفلام والمسلسلات" : M.head, W / 2, 1060, 96, cpSilver(c, 970, 1060));
     c.save(); c.translate(W / 2, 1150); c.fillStyle = cpGold(c, -50, 50); roundRect(-320, c, -50, 640, 92, 46); c.fill(); dFont(c, 48, "900"); c.fillStyle = "#1A1000"; c.fillText("خصومات تصل إلى " + pc + "%", 0, 16); c.restore();
     y = cpRows(c, plans, 90, 1230, W - 180, rowH, gap, M.a, H - 190); cpCall(c, "اشترك الآن", W / 2, H - 95, 460, M.a);
+  } else if (tpl === 9){ // player cards: shield-shaped frames in the kit's colours; each takes a face, the rest wait empty
+    cpStadium(c, W, H); cpSparks(c, W, H, seed, M.a);
+    cpLogo(c, logo, W / 2, 30, 110); cpBig(c, M.head, W / 2, 300, 84, cpGold(c, 230, 300));
+    var slots = [[70, 340, 290, 400], [395, 320, 290, 420], [720, 340, 290, 400], [215, 770, 270, 360], [595, 770, 270, 360]];
+    slots.forEach(function(sl, i){ cpCard(c, sl[0], sl[1], sl[2], sl[3], players.length ? players[(i + seed) % players.length] : null, i % 2 && kit2 ? kit2 : kit, i === 1); });
+    c.save(); c.translate(W / 2, 1200); c.fillStyle = cpGold(c, -50, 50); roundRect(-330, c, -50, 660, 92, 46); c.fill(); dFont(c, 48, "900"); c.fillStyle = "#1A1000"; c.fillText("خصم " + pc + "% على الاشتراكات", 0, 16); c.restore();
+    y = cpRows(c, plans, 90, 1270, W - 180, rowH, gap, M.a, H - 190); cpCall(c, "اشترك الآن", W / 2, H - 95, 460, M.a);
   } else { // splash: a picture band, the mood's colour splashed behind a white %, rows, a brush note
     cpStadium(c, W, H);
     if (players.length) cpHero(c, 0, 0, W, 540, players, seed, 0.95, kit);
@@ -1079,7 +1145,7 @@ function campaignCard(){
     '<div class="small muted" style="margin-top:10px">نسبة الخصم</div><div class="row" style="gap:8px;align-items:center;margin-top:6px">' + chip("data-r", 1, "🎲 عشوائي 1–88%", rnd) +
     '<input id="cpPc" type="range" min="1" max="88" step="1" value="' + pc + '" style="flex:1"' + (rnd ? ' disabled' : '') + '><b id="cpPcV">' + (rnd ? "؟" : pc + "%") + '</b></div>' +
     '<div class="small muted" style="margin-top:10px">صور اللاعبين (ارفع صورك، تنحفظ في هذا الجهاز؛ بدونها تطلع رسومات لاعبين ذهبية)</div>' +
-    '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><button class="btn" id="cpUp">📷 أضف صور (' + cpGet("players", []).length + ')</button><button class="btn" id="cpClr">🗑️ حذف الصور</button><input type="file" id="cpFile" accept="image/*" multiple style="display:none"></div>' +
+    '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><button class="btn" id="cpUp">📷 أضف صور (' + cpGet("players", []).length + ')</button><button class="btn" id="cpClr">🗑️ حذف الصور</button><input type="file" id="cpFile" accept="image/*" multiple style="display:none"></div><div class="row" id="cpThumbs" style="gap:6px;flex-wrap:wrap;margin-top:6px"></div>' +
     '<div class="small muted" style="margin-top:10px">قمصان اللاعبين (اختر فريق أو فريقين للمواجهة)</div><div class="row" id="cpKit" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
       chip("data-k", -1, "بدون", !cpGet("kits", []).length) + CP_KITS.map(function(k, i){ return chip("data-k", i, k.n, cpGet("kits", []).indexOf(i) >= 0); }).join("") + '</div>' +
     '<div class="small muted" style="margin-top:10px">النوع</div><div class="row" id="cpMood" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_MOODS.map(function(m, i){ return chip("data-m", i, m.k, i === mood); }).join("") + '</div>' +
@@ -1115,21 +1181,23 @@ function wireCampaign(){
   prev();
   var file = document.getElementById("cpFile"), up = document.getElementById("cpUp");
   up.onclick = function(){ file.click(); };
-  document.getElementById("cpClr").onclick = function(){ cpSet("players", []); up.textContent = "📷 أضف صور (0)"; };
+  var thumbs = function(){ up.textContent = "📷 أضف صور (" + cpGet("players", []).length + ")"; cpThumbs(document.getElementById("cpThumbs"), function(){ up.textContent = "📷 أضف صور (" + cpGet("players", []).length + ")"; }); };
+  thumbs();
+  document.getElementById("cpClr").onclick = function(){ cpSet("players", []); cpSet("faces", []); thumbs(); };
   file.onchange = function(){
     var fs = [].slice.call(file.files || []).slice(0, 6);
     Promise.all(fs.map(function(f){ return new Promise(function(done){ var im = new Image(); im.onload = function(){
       var sc = Math.min(1, 1000 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * sc); cv.height = Math.round(im.naturalHeight * sc);
       cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(im.src); done(cv.toDataURL("image/jpeg", 0.85)); }; im.onerror = function(){ done(null); }; im.src = URL.createObjectURL(f); }); }))
-    .then(function(l){ var all = cpGet("players", []).concat(l.filter(Boolean)).slice(-6); cpSet("players", all);
+    .then(function(l){ var old = cpGet("players", []).length, fs0 = cpGet("faces", []).slice(0, old); while (fs0.length < old) fs0.push(null); cpSet("faces", fs0.concat(l.filter(Boolean).map(function(){ return null; })).slice(-6)); var all = cpGet("players", []).concat(l.filter(Boolean)).slice(-6); cpSet("players", all);
       if (cpGet("players", []).length !== all.length) alert("الصور كبيرة على ذاكرة المتصفح، جرّب صور أقل");
-      up.textContent = "📷 أضف صور (" + cpGet("players", []).length + ")"; file.value = ""; });
+      file.value = ""; thumbs(); });
   };
   document.getElementById("cpMake").onclick = function(){
     var s = cpServer();
     if (!s){ alert("أضف سيرفر أولاً"); return; }
     var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز الصور وتصميم بوسترات الحملة…</div>';
-    var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : CP_TPL.map(function(t, i){ return i; });
     Promise.all([ddAssets(), cpPlayerImgs(), cpArt()]).then(function(r){ var A = r[0], art = cpArtFor(r[2], M.k);
       A.players = r[1].length ? r[1] : art; A.pics = art.slice().reverse().concat(A.pics || []);
       A.cast = [r[2][3], r[2][2]].filter(Boolean);
