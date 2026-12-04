@@ -137,3 +137,8 @@ jobs:
             exit 1
           fi
           echo "::notice::Published $TAG to $REPO"
+          # The same link every time: release "lite" always holds the newest LITE APK.
+          gh release view lite --repo "$REPO" >/dev/null 2>&1 || gh release create lite --repo "$REPO" \
+            --title "RAJA TV LITE (latest)" --notes "Newest RAJA TV LITE" --latest=false --prerelease
+          gh release upload lite RAJA-TV-LITE.apk --repo "$REPO" --clobber
+          echo "::notice::Fixed link updated: https://github.com/$REPO/releases/download/lite/RAJA-TV-LITE.apk"
