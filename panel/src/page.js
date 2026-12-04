@@ -501,7 +501,7 @@ function wireDiscount(){
       var items = [];
       ((r[0] && r[0].servers) || []).forEach(function(s){ (s.items || []).forEach(function(x){ if (x.p) items.push(x); }); });
       items.sort(function(a, b){ return (b.k === "series") - (a.k === "series") || b.at - a.at; });
-      var seenN = {}; items = items.filter(function(x){ if (seenN[x.n]) return false; seenN[x.n] = 1; return true; }).slice(0, 10);
+      var seenN = {}; items = items.filter(function(x){ if (seenN[x.n]) return false; seenN[x.n] = 1; return true; }).slice(0, 16);
       var matches = [].concat((r[1] && r[1].matches) || [], (r[2] && r[2].matches) || []).filter(function(m){ return m.state !== "post"; });
       var leagues = []; matches.forEach(function(m){ var n = m.league_ar || m.league; if (n && leagues.indexOf(n) < 0) leagues.push(n); });
       return Promise.all([Promise.all(items.map(function(x){ return loadImg(x.p); })), loadCrests(matches.slice(0, 24))]).then(function(got){
@@ -628,12 +628,32 @@ function ddStrip(c, pics, y, h, W, T, n){
   var f = c.createLinearGradient(0, y + h * 0.4, 0, y + h); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, T.g[1]); c.fillStyle = f; c.fillRect(0, y, W, h);
   return true;
 }
+// Excitement over the background: a tilted wall of the newest series and films, stadium light beams,
+// speed lines and sparks (each design picks its own mix).
+function ddHype(c, W, H, T, pics, n){
+  var r = ddRng(n + 31), i;
+  if (pics.length){
+    c.save(); c.globalAlpha = 0.22; c.translate(W / 2, H / 2); c.rotate(-0.18);
+    for (i = 0; i < 30; i++){ var col = i % 5, row = Math.floor(i / 5); dCover(c, pics[(i + n) % pics.length], -720 + col * 300 + (row % 2) * 150, -1250 + row * 430, 270, 400, 18); }
+    c.restore();
+    var v = c.createLinearGradient(0, 0, 0, H); v.addColorStop(0, "rgba(0,0,0,.05)"); v.addColorStop(0.5, "rgba(0,0,0,.35)"); v.addColorStop(1, "rgba(0,0,0,.55)");
+    c.fillStyle = v; c.fillRect(0, 0, W, H);
+  }
+  c.save(); c.globalCompositeOperation = "lighter";
+  [[0, -40], [W, -40]].forEach(function(o, k){
+    var g = c.createRadialGradient(o[0], o[1], 10, o[0], o[1], 1100); g.addColorStop(0, "rgba(255,255,255,.55)"); g.addColorStop(0.25, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.beginPath(); c.moveTo(o[0], o[1]); var a = k ? 1.95 : 0.55; c.arc(o[0], o[1], 1300, a, a + 0.65); c.closePath(); c.fill();
+  });
+  if (n % 2 === 0){ c.strokeStyle = "rgba(255,255,255,.18)"; c.lineWidth = 3; for (i = 0; i < 22; i++){ var y = r() * H, x = r() * W, l = 120 + r() * 260; c.beginPath(); c.moveTo(x, y); c.lineTo(x - l, y + l * 0.35); c.stroke(); } }
+  for (i = 0; i < 70; i++){ var sx = r() * W, sy = r() * H, sr = 1.5 + r() * 4.5; c.fillStyle = r() < 0.5 ? "rgba(255,255,255,.8)" : T.a; c.globalAlpha = 0.35 + r() * 0.6; c.beginPath(); c.arc(sx, sy, sr, 0, 7); c.fill(); }
+  c.restore();
+}
 function discountDesign(logo, n, pc, plans, when, A){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
   var T = DD_THEMES[Math.floor(n / 10) % DD_THEMES.length], L = n % 10, pics = A.pics || [], crests = A.crests || [];
   var head = DD_HEADS[(n + Math.floor(n / 10)) % DD_HEADS.length], call = DD_CALLS[(n * 3) % DD_CALLS.length];
   if (head === "خصم من 1٪ إلى") head = "خصم من 1٪ إلى " + pc + "٪";
-  ddBg(c, W, H, T, (n + L) % 4);
+  ddBg(c, W, H, T, (n + L) % 4); ddHype(c, W, H, T, pics, n);
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
   var y, i, hot = 0;
   if (L === 0){ // logo and % side by side, three plan cards, features, call
