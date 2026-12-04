@@ -32,6 +32,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
@@ -138,8 +141,11 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
             Text(S.LoginHint.t, style = txt(16, color = K.Text2))
             // A saved account could not be opened safely (lost key or damaged data): nothing of it is shown.
             if (Repo.store.signInAgain) Text(S.SignInAgain.t, style = txt(15, true, K.Accent))
-            Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
-            PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
+            val fm = androidx.compose.ui.platform.LocalFocusManager.current
+            Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first).remoteArrows(fm),
+                ime = androidx.compose.ui.text.input.ImeAction.Next,
+                onIme = { fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }) { user = it }
+            PasswordField(pass, showPass, { pass = it }, Modifier.remoteArrows(fm), onIme = { fm.clearFocus(); submit() }) { showPass = !showPass }
             ShowPasswordBox(showPass) { showPass = !showPass }
             Text(
                 if (busy) S.SigningIn.t else S.SignIn.t,
@@ -177,13 +183,14 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
 }
 
 @Composable
-private fun PasswordField(value: String, visible: Boolean, onChange: (String) -> Unit, onToggle: () -> Unit) {
+private fun PasswordField(value: String, visible: Boolean, onChange: (String) -> Unit, modifier: Modifier = Modifier, onIme: () -> Unit = {}, onToggle: () -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(S.Password.t) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { onIme() }),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
             // The eye: shows or hides the password (the check box below does the same).
@@ -197,7 +204,7 @@ private fun PasswordField(value: String, visible: Boolean, onChange: (String) ->
         },
         colors = fieldColors(),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
     )
 }
 
@@ -230,6 +237,8 @@ private fun Field(
     value: String,
     type: KeyboardType,
     modifier: Modifier = Modifier,
+    ime: androidx.compose.ui.text.input.ImeAction = androidx.compose.ui.text.input.ImeAction.Default,
+    onIme: () -> Unit = {},
     onChange: (String) -> Unit
 ) {
     OutlinedTextField(
@@ -237,9 +246,20 @@ private fun Field(
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = type),
+        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ime),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onNext = { onIme() }, onDone = { onIme() }),
         colors = fieldColors(),
         shape = RoundedCornerShape(14.dp),
         modifier = modifier.fillMaxWidth()
     )
+}
+
+/** On a TV remote, up/down leave a text field (the field would otherwise keep the arrows). */
+private fun Modifier.remoteArrows(fm: androidx.compose.ui.focus.FocusManager): Modifier = this.onPreviewKeyEvent { e ->
+    if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+    when (e.key) {
+        androidx.compose.ui.input.key.Key.DirectionDown -> fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
+        androidx.compose.ui.input.key.Key.DirectionUp -> fm.moveFocus(androidx.compose.ui.focus.FocusDirection.Up)
+        else -> false
+    }
 }
