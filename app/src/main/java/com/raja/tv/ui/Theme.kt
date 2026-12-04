@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,13 +60,15 @@ object K {
     val Bg = if (lite) Color(0xFF0B0D12) else Color(0xFF070708)
     val Surface = if (lite) Color(0xFF161A23) else Color(0xFF171719)
     val Surface2 = if (lite) Color(0xFF202533) else Color(0xFF292725)
-    val Accent = if (lite) Color(0xFFE8B54A) else Color(0xFFFFD000)
+    val Accent = if (lite) Color(0xFFF2C14E) else Color(0xFFFFD000)
     val OnAccent = if (lite) Color(0xFF1A1200) else Color(0xFF171300)
     val Text = Color(0xFFF2F4FA)
-    val Text2 = Color(0xFFCBCBCB)
+    val Text2 = if (lite) Color(0xFFDADDE6) else Color(0xFFCBCBCB)
     val Text3 = Color(0xFF999999)
     val Live = if (lite) Color(0xFFE50914) else Color(0xFFFF5470)
-    val Gold = if (lite) Color(0xFFE8B54A) else Color(0xFFFFC94A)
+    val Gold = if (lite) Color(0xFFF2C14E) else Color(0xFFFFC94A)
+    /** LITE: the gold of buttons and the selected tab, light at the top and deeper below. */
+    val GoldFill = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFFFE08A), Color(0xFFF2C14E), Color(0xFFC8932C)))
 }
 
 fun txt(size: Int, bold: Boolean = false, color: Color = K.Text) = TextStyle(
@@ -97,6 +100,11 @@ fun Modifier.tvClick(shape: Shape, lift: Boolean = true, onClick: () -> Unit): M
             scaleX = s
             scaleY = s
         }
+        // LITE: a calm gold light around the selected item.
+        .then(
+            if (com.raja.tv.BuildConfig.LITE && focused) Modifier.shadow(22.dp, shape, clip = false, ambientColor = K.Gold, spotColor = K.Gold)
+            else Modifier
+        )
         .clip(shape)
         .border(BorderStroke(3.dp, if (focused) K.Accent else Color.Transparent), shape)
         .clickable(interactionSource = source, indication = null, onClick = onClick)

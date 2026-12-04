@@ -98,10 +98,14 @@ private fun LiteFrame(tab: Tab, state: HomeState, content: @Composable () -> Uni
             Tab.KIDS -> openLive(nav, state, catalog.liveCats.matching(*KIDS).firstOrNull())
         }
     }
-    Row(Modifier.fillMaxSize().background(K.Bg)) {
+    Row(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF111522), K.Bg, Color(0xFF07080C))))
+            .background(Brush.radialGradient(listOf(Color(0x26F2C14E), Color.Transparent), center = androidx.compose.ui.geometry.Offset(1600f, 0f), radius = 1400f))
+    ) {
         // Side rail (on the right in Arabic).
         Column(
-            Modifier.width(132.dp).fillMaxHeight().background(Color(0xFF07080B)).padding(vertical = SAFE_V, horizontal = 14.dp),
+            Modifier.width(132.dp).fillMaxHeight().background(Brush.horizontalGradient(listOf(Color(0xFF05060A), Color(0xEE0B0D14)))).padding(vertical = SAFE_V, horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -152,11 +156,11 @@ private fun RailItem(icon: Int, label: String, on: Boolean, onClick: () -> Unit)
     Column(
         Modifier.fillMaxWidth()
             .tvClick(shape, lift = false, onClick = onClick)
-            .then(if (on) Modifier.border(1.5.dp, K.Gold, shape).background(Color(0x22E8B54A)) else Modifier)
+            .then(if (on) Modifier.border(2.dp, K.GoldFill, shape).background(Brush.verticalGradient(listOf(Color(0x40F2C14E), Color(0x14F2C14E)))) else Modifier)
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AppIcon(icon, if (on) K.Gold else K.Text, 28.dp)
+        AppIcon(icon, K.Gold, 30.dp)
         Spacer(Modifier.height(6.dp))
         Text(label, style = txt(15, on, K.Text), maxLines = 1)
     }
@@ -168,13 +172,13 @@ private fun TopTab(icon: Int, label: String, on: Boolean, onClick: () -> Unit) {
     Row(
         Modifier
             .tvClick(shape, lift = false, onClick = onClick)
-            .background(if (on) K.Gold else Color.Transparent)
-            .padding(horizontal = 18.dp, vertical = 9.dp),
+            .then(if (on) Modifier.background(K.GoldFill) else Modifier)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AppIcon(icon, if (on) K.OnAccent else K.Text2, 20.dp)
+        AppIcon(icon, if (on) K.OnAccent else K.Gold, 22.dp)
         Spacer(Modifier.width(8.dp))
-        Text(label, style = txt(17, on, if (on) K.OnAccent else K.Text), maxLines = 1)
+        Text(label, style = txt(18, true, if (on) K.OnAccent else K.Text), maxLines = 1)
     }
 }
 
@@ -199,14 +203,14 @@ private fun Banner(items: List<Feature>, focus: FocusRequester? = null) {
     val f = items[i.coerceIn(0, items.lastIndex)]
     val shape = RoundedCornerShape(20.dp)
     Box(
-        Modifier.fillMaxWidth().height(300.dp).clip(shape).border(1.dp, Color(0x33E8B54A), shape).background(K.Surface)
+        Modifier.fillMaxWidth().height(330.dp).clip(shape).border(1.5.dp, Color(0x80F2C14E), shape).background(K.Surface)
     ) {
         Picture(f.image, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF00B0D12), Color(0x990B0D12), Color.Transparent))))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0xE60B0D12), 0.38f to Color(0x990B0D12), 0.62f to Color.Transparent)))
         Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 44.dp).width(560.dp)) {
-            Text(f.title, style = txt(42, true), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(f.title, style = txt(46, true, Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!f.sub.isNullOrBlank()) {
-                Text(f.sub, style = txt(18, color = K.Text2), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                Text(f.sub, style = txt(20, true, K.Gold), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
             }
             Text(
                 "▶  " + l("شاهد الآن", "Watch now"),
@@ -214,7 +218,7 @@ private fun Banner(items: List<Feature>, focus: FocusRequester? = null) {
                 modifier = Modifier.padding(top = 18.dp)
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     .tvClick(RoundedCornerShape(26.dp), onClick = f.open)
-                    .background(K.Gold)
+                    .background(K.GoldFill)
                     .padding(horizontal = 30.dp, vertical = 11.dp)
             )
         }
@@ -238,7 +242,7 @@ private fun SectionTitle(title: String, onAll: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(4.dp, 22.dp).clip(RoundedCornerShape(2.dp)).background(K.Gold))
         Spacer(Modifier.width(10.dp))
-        Text(title, style = txt(22, true), modifier = Modifier.weight(1f))
+        Text(title, style = txt(24, true, Color.White), modifier = Modifier.weight(1f))
         if (onAll != null) {
             Text(
                 l("عرض الكل  ←", "See all  →"), style = txt(15, color = K.Text2),
@@ -255,14 +259,14 @@ private fun SectionTile(icon: Int, label: String, on: Boolean, width: Dp, onClic
     Column(
         Modifier.width(width).height(92.dp)
             .tvClick(shape, onClick = onClick)
-            .background(if (on) Color(0xFF1E1A10) else K.Surface)
-            .border(if (on) 2.dp else 1.dp, if (on) K.Gold else Line, shape),
+            .background(Brush.verticalGradient(if (on) listOf(Color(0xFF3A2F14), Color(0xFF1A160C)) else listOf(Color(0xFF262C3D), Color(0xFF141824))))
+            .border(if (on) 2.dp else 1.dp, if (on) K.GoldFill else Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x10FFFFFF))), shape),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        AppIcon(icon, K.Gold, 30.dp)
+        AppIcon(icon, K.Gold, 34.dp)
         Spacer(Modifier.height(8.dp))
-        Text(label, style = txt(16, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = txt(17, true, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -287,13 +291,13 @@ private fun PosterCard(title: String, image: String?, onClick: () -> Unit) {
 private fun ChannelLogoCard(ch: Channel, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Column(
-        Modifier.width(214.dp).height(112.dp).tvClick(shape, onClick = onClick).background(K.Surface).border(1.dp, Line, shape).padding(10.dp),
+        Modifier.width(214.dp).height(112.dp).tvClick(shape, onClick = onClick).background(Brush.verticalGradient(listOf(Color(0xFF2A3145), Color(0xFF161A26)))).border(1.dp, Brush.verticalGradient(listOf(Color(0x50FFFFFF), Color(0x10FFFFFF))), shape).padding(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Picture(ch.logo, Modifier.fillMaxSize().background(Color.Transparent), crop = false)
         }
-        Text(ch.name, style = txt(14, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(ch.name, style = txt(15, true, Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
