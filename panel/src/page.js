@@ -427,6 +427,15 @@ function viewOffers(main){
 }
 // ---- «خصم على جميع الاشتراكات»: one percentage (50 to 88) taken off every plan's price, with its posters and message.
 function discountPct(){ var v = 70; try { v = +localStorage.getItem("discountPct") || 70; } catch (e) {} return Math.min(88, Math.max(50, Math.round(v))); }
+var DISCOUNT_FOR = [["24", "24 ساعة"], ["48", "48 ساعة"], ["72", "3 أيام"], ["168", "أسبوع"], ["336", "أسبوعين"], ["720", "شهر"]];
+function discountFor(){ var v = "24"; try { v = localStorage.getItem("discountFor") || "24"; } catch (e) {} return DISCOUNT_FOR.some(function(d){ return d[0] === v; }) ? v : "24"; }
+// «العرض لمدة 24 ساعة فقط» and when it ends, counted from now («ينتهي الأحد 4:30 م»).
+function discountWhen(){
+  var h = +discountFor(), name = DISCOUNT_FOR.filter(function(d){ return d[0] === String(h); })[0][1];
+  var end = new Date(Date.now() + h * 3600000), at = "";
+  try { at = end.toLocaleString("ar-EG", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" }); } catch (e) {}
+  return { span: "العرض لمدة " + name + " فقط", end: at ? "ينتهي " + at : "" };
+}
 function discountPlans(pc){
   var P = S.data.prices || {};
   return [["سنة", +P.year || 150], ["6 شهور", +P.half || 100], ["3 شهور", +P.quarter || 65]].map(function(p){
@@ -440,13 +449,19 @@ function discountCard(){
     '<div class="row" style="gap:10px;align-items:center;margin-top:10px">' +
     '<input id="dpRange" type="range" min="50" max="88" step="1" value="' + pc + '" style="flex:1">' +
     '<input id="dpNum" type="number" min="50" max="88" step="1" value="' + pc + '" style="width:72px;text-align:center"><b>٪</b></div>' +
+    '<div class="small muted" style="margin-top:10px">مدة العرض</div>' +
+    '<div class="row" id="dpFor" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + DISCOUNT_FOR.map(function(d){
+      return '<button class="btn' + (d[0] === discountFor() ? ' acc' : '') + '" data-h="' + d[0] + '" style="padding:6px 12px;font-size:13px">' + d[1] + '</button>'; }).join("") + '</div>' +
     '<div id="dpList" class="small" style="margin-top:8px"></div>' +
     '<div class="row" style="gap:8px;margin-top:10px"><button class="btn acc" style="flex:1" id="dpMake">🎨 صمّم بوسترات الخصم</button><button class="btn" id="dpCopy">📋 نسخ الرسالة</button></div></div>';
 }
 function discountText(pc){
   var L = ["🔥 خصم " + pc + "٪ على جميع اشتراكات RAJA TV 🔥", ""];
   discountPlans(pc).forEach(function(p){ L.push("📦 " + p.name + ": بدل " + p.old + " ريال صار بـ " + p.now + " ريال"); });
-  L.push("", "📺 قنوات ⚽ مباريات 🎬 أفلام 🍿 مسلسلات", "⏳ العرض لفترة محدودة", "📩 راسلنا الحين واحجز العرض");
+  var w = discountWhen();
+  L.push("", "📺 قنوات ⚽ مباريات 🎬 أفلام 🍿 مسلسلات", "⏳ " + w.span);
+  if (w.end) L.push("🕒 " + w.end);
+  L.push("📩 راسلنا الحين واحجز العرض");
   if (S.data.downloader_code) L.push("⬇️ كود التطبيق في Downloader: " + S.data.downloader_code);
   return L.join("\n");
 }
@@ -457,8 +472,15 @@ function wireDiscount(){
     v = Math.min(88, Math.max(50, Math.round(+v || 70)));
     if (from !== r) r.value = v; if (from !== n) n.value = v;
     try { localStorage.setItem("discountPct", v); } catch (e) {}
-    list.innerHTML = discountPlans(v).map(function(p){ return '<div>📦 ' + esc(p.name) + ': <s class="muted">' + p.old + '</s> ← <b style="color:var(--acc)">' + p.now + ' ريال</b></div>'; }).join("");
+    var w = discountWhen();
+    list.innerHTML = discountPlans(v).map(function(p){ return '<div>📦 ' + esc(p.name) + ': <s class="muted">' + p.old + '</s> ← <b style="color:var(--acc)">' + p.now + ' ريال</b></div>'; }).join("") +
+      '<div class="muted" style="margin-top:4px">⏳ ' + esc(w.span) + (w.end ? ' · ' + esc(w.end) : '') + '</div>';
   }
+  document.querySelectorAll("#dpFor button").forEach(function(b){ b.onclick = function(){
+    try { localStorage.setItem("discountFor", b.dataset.h); } catch (e) {}
+    document.querySelectorAll("#dpFor button").forEach(function(x){ x.classList.toggle("acc", x === b); });
+    set(r.value, null);
+  }; });
   r.oninput = function(){ set(r.value, r); };
   n.oninput = function(){ if (n.value !== "") set(n.value, n); };
   n.onchange = function(){ set(n.value, null); };
@@ -472,7 +494,7 @@ function wireDiscount(){
         var L = logo.complete && logo.naturalWidth ? logo : null, P = S.data.prices || {}, text = discountText(pc);
         var heads = ["خصم " + pc + "٪ على جميع الاشتراكات", "خصم " + pc + "٪", "وفّر " + pc + "٪"];
         OF.ads = discountPlans(pc).map(function(p, i){
-          return keep(adOffer(L, P, { kind: 0, head: heads[i], plan: "اشتراك " + p.name, old: p.old, now: p.now, note: "خصم " + pc + "٪ على جميع الاشتراكات", when: "العرض لفترة محدودة" }, i % 2, (i * 4) % 12));
+          return keep(adOffer(L, P, { kind: 0, head: heads[i], plan: "اشتراك " + p.name, old: p.old, now: p.now, note: "خصم " + pc + "٪ على جميع الاشتراكات", when: discountWhen().span }, i % 2, (i * 4) % 12));
         });
         OF.texts = OF.ads.map(function(){ return text; });
         OF.prices = keep(adPrices(L, P, isFriday()));
