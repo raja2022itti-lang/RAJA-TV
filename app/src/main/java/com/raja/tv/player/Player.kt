@@ -856,7 +856,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (live) {
             val ch = channels.getOrNull(index)
             if (ch != null && bannerOn && panel == Panel.NONE) {
-                LiveBanner(ch, index + 1, count, Modifier.align(Alignment.BottomCenter))
+                if (com.raja.tv.BuildConfig.LITE) Box(Modifier.fillMaxSize()) { LiteLiveOsd(ch, index + 1, count) }
+                else LiveBanner(ch, index + 1, count, Modifier.align(Alignment.BottomCenter))
             }
             if (digits.isNotEmpty()) {
                 Text(
@@ -885,7 +886,9 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         } else {
             val entry = items.getOrNull(index)
             if (entry != null && (panel == Panel.CONTROLS || !playing) && nextIn < 0 && panel != Panel.LIST && panel != Panel.TRACKS) {
-                VodControls(
+                if (com.raja.tv.BuildConfig.LITE) Box(Modifier.fillMaxSize()) {
+                    LiteVodOsd(entry.title, position, duration, buffered, playing, items.size > 1, items.getOrNull(index + 1)?.title)
+                } else VodControls(
                     entry.title, position, duration, buffered, playing,
                     hasList = items.size > 1,
                     nextTitle = items.getOrNull(index + 1)?.title,

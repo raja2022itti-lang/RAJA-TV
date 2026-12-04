@@ -77,8 +77,10 @@ class MainActivity : ComponentActivity() {
                         }
                         Screen.Home -> if (BuildConfig.LITE && !phone) com.raja.tv.ui.LiteHomeScreen(home) else if (phone) com.raja.tv.ui.PhoneShell(home) else HomeScreen(home)
                         Screen.Channels -> if (phone) ChannelsScreen(home) else com.raja.tv.ui.MatchHub { ChannelsScreen(home) }
-                        Screen.Movies -> MoviesScreen(home)
-                        Screen.Series -> SeriesScreen(home)
+                        Screen.Movies -> if (BuildConfig.LITE && !phone) com.raja.tv.ui.LiteVodScreen(home, series = false) else MoviesScreen(home)
+                        Screen.Series -> if (BuildConfig.LITE && !phone) com.raja.tv.ui.LiteVodScreen(home, series = true) else SeriesScreen(home)
+                        Screen.AllMovies -> MoviesScreen(home)
+                        Screen.AllSeries -> SeriesScreen(home)
                         Screen.Settings -> SettingsScreen()
                         Screen.Search -> SearchScreen(home)
                         Screen.AddUser -> LoginScreen(adding = true) { nav.reset(Screen.Splash) }

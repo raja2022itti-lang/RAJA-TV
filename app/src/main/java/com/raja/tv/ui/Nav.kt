@@ -22,6 +22,9 @@ sealed interface Screen {
     data object AddUser : Screen
     data object Matches : Screen
     data object Downloads : Screen
+    /** RAJA TV LITE: the full lists (search, sorting, every category) behind «المزيد». */
+    data object AllMovies : Screen
+    data object AllSeries : Screen
     data class Request(val kind: String, val title: String = "") : Screen
     data class MovieDetail(val movie: Movie) : Screen
     data class ShowDetail(val show: Show) : Screen

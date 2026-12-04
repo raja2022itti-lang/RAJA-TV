@@ -54,18 +54,18 @@ import coil.compose.AsyncImage
 
 /** RAJA TV's colours: black with a yellow accent. */
 object K {
-    // RAJA TV LITE: very dark background, card blue-grey, green accent, red live badge.
+    // RAJA TV V3.0 (LITE): the approved black and gold, on a deep blue-black.
     private val lite = com.raja.tv.BuildConfig.LITE
-    val Bg = if (lite) Color(0xFF08090C) else Color(0xFF070708)
-    val Surface = if (lite) Color(0xFF151821) else Color(0xFF171719)
-    val Surface2 = if (lite) Color(0xFF1E2230) else Color(0xFF292725)
-    val Accent = if (lite) Color(0xFF00D285) else Color(0xFFFFD000)
-    val OnAccent = if (lite) Color(0xFF00170E) else Color(0xFF171300)
+    val Bg = if (lite) Color(0xFF0B0D12) else Color(0xFF070708)
+    val Surface = if (lite) Color(0xFF161A23) else Color(0xFF171719)
+    val Surface2 = if (lite) Color(0xFF202533) else Color(0xFF292725)
+    val Accent = if (lite) Color(0xFFE8B54A) else Color(0xFFFFD000)
+    val OnAccent = if (lite) Color(0xFF1A1200) else Color(0xFF171300)
     val Text = Color(0xFFF2F4FA)
     val Text2 = Color(0xFFCBCBCB)
     val Text3 = Color(0xFF999999)
     val Live = if (lite) Color(0xFFE50914) else Color(0xFFFF5470)
-    val Gold = Color(0xFFFFC94A)
+    val Gold = if (lite) Color(0xFFE8B54A) else Color(0xFFFFC94A)
 }
 
 fun txt(size: Int, bold: Boolean = false, color: Color = K.Text) = TextStyle(
