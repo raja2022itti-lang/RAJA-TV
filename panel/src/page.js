@@ -420,9 +420,9 @@ function pick(list, hour){ return list[hour % list.length]; }
 var OF = { ads: [] };
 function viewOffers(main){
   main.innerHTML = '<h2>عروض خاصة</h2><div class="small muted">6 عروض كل مرة من أكثر من 1200 عرض، وما يتكرر عرض إلا بعد ما تطلع كلها. الأسعار من «أسعار الاشتراكات» في الإعدادات.</div>' +
-    discountCard() +
+    campaignCard() + discountCard() +
     '<div id="ores" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم العرض…</div></div>';
-  wireDiscount();
+  wireCampaign(); wireDiscount();
   if (OF.ads.length) showOffers(); else makeOffers();
 }
 // ---- «خصم على جميع الاشتراكات»: one percentage (50 to 88) taken off every plan's price, with its posters and message.
@@ -738,6 +738,261 @@ function ddNext(mood, count){
   return out;
 }
 function ddMood(){ var v = "الكل"; try { v = localStorage.getItem("ddMood") || "الكل"; } catch (e) {} return DD_MOODS.indexOf(v) >= 0 ? v : "الكل"; }
+// The pictures for the posters: the newest series and films of the servers, and today's and tomorrow's teams.
+function ddAssets(){
+  var wait = function(p){ return Promise.race([p.catch(function(){ return null; }), new Promise(function(d){ setTimeout(function(){ d(null); }, 30000); })]); };
+  return Promise.all([wait(api("fresh")), wait(api("matches?date=" + dayStr(0))), wait(api("matches?date=" + dayStr(1)))]).then(function(r){
+      // Series first (then films): the newest posters across the servers.
+      var items = [];
+      ((r[0] && r[0].servers) || []).forEach(function(s){ (s.items || []).forEach(function(x){ if (x.p) items.push(x); }); });
+      items.sort(function(a, b){ return (b.k === "series") - (a.k === "series") || b.at - a.at; });
+      var seenN = {}; items = items.filter(function(x){ if (seenN[x.n]) return false; seenN[x.n] = 1; return true; }).slice(0, 16);
+      var matches = [].concat((r[1] && r[1].matches) || [], (r[2] && r[2].matches) || []).filter(function(m){ return m.state !== "post"; });
+      var leagues = []; matches.forEach(function(m){ var n = m.league_ar || m.league; if (n && leagues.indexOf(n) < 0) leagues.push(n); });
+      return Promise.all([Promise.all(items.map(function(x){ return loadImg(x.p); })), loadCrests(matches.slice(0, 24))]).then(function(got){
+        var crests = [], seenC = {};
+        matches.forEach(function(m){ [m.home, m.away].forEach(function(t){ var im = t && t.logo && CRESTS[t.logo]; if (im && im.ok && !seenC[t.logo]){ seenC[t.logo] = 1; crests.push(im); } }); });
+        return { pics: got[0].filter(Boolean), crests: crests.slice(0, 12), leagues: leagues.slice(0, 6) };
+      });
+    }).catch(function(){ return { pics: [], crests: [], leagues: [] }; });
+}
+// ------------------------------------------------------------ RAJA TV DISCOUNT CAMPAIGN
+// Five poster templates (stadium, lightning, series, gold ribbon, splash) in RAJA TV's black and gold with the falcon,
+// each in six moods. Every server keeps its own base prices; a discount (chosen, or random from 1% to 88%) is taken
+// from that base price only — never from a price already lowered — and the poster shows the price before and after.
+// 1080×1920 (9:16) for TikTok, Snapchat and WhatsApp status.
+var CP_MOODS = [
+  { k: "حماسي", head: "عروض نارية", sub: "حماس بلا حدود", a: "#FF5A1F", pics: "mix" },
+  { k: "عاطفي", head: "لحظات تستاهل", sub: "شاركها مع اللي تحبهم", a: "#E2486B", pics: "series" },
+  { k: "رياضي", head: "عروض الاشتراكات", sub: "كل المباريات وكل الدوريات", a: "#18A957", pics: "sport" },
+  { k: "ترفيه", head: "أقوى المسلسلات", sub: "أفلام ومسلسلات بلا حدود", a: "#8E44FF", pics: "series" },
+  { k: "عائلي", head: "عرض العائلة", sub: "محتوى لكل أفراد البيت", a: "#2EC4B6", pics: "series" },
+  { k: "فرصة لا تتكرر", head: "فرصة لا تتكرر", sub: "العرض لفترة محدودة جداً", a: "#E3001B", pics: "mix" }
+];
+var CP_TPL = ["الملعب", "البرق", "المسلسلات", "الشريط الذهبي", "البقعة"];
+var CP_PLANS = [["y", "سنة"], ["h", "6 أشهر"], ["q", "3 أشهر"]];
+var CP_DEFAULT = [{ y: 300, h: 250, q: 120 }, { y: 150, h: 150, q: 80 }, { y: "", h: 100, q: 65 }];
+function cpGet(k, d){ try { var v = JSON.parse(localStorage.getItem("cp_" + k)); return v == null ? d : v; } catch (e) { return d; } }
+function cpSet(k, v){ try { localStorage.setItem("cp_" + k, JSON.stringify(v)); } catch (e) {} }
+// Each server's own base prices (an empty box: the server has no such plan).
+function cpPrices(){
+  var saved = cpGet("prices", {}), P = S.data.prices || {};
+  return (S.data.servers || []).map(function(s, i){
+    var d = saved[s.id] || CP_DEFAULT[i] || { y: +P.year || 150, h: +P.half || 100, q: +P.quarter || 65 };
+    return { id: s.id, name: s.name, y: d.y, h: d.h, q: d.q };
+  });
+}
+// The plans on a poster: the server's base price, and that price less the discount (rounded, at least 1 riyal).
+function cpPlans(srv, pc){
+  var on = cpGet("plans", ["y", "h", "q"]);
+  return CP_PLANS.filter(function(p){ return on.indexOf(p[0]) >= 0 && +srv[p[0]] > 0; }).map(function(p){
+    var base = +srv[p[0]]; return { name: p[1], old: base, now: Math.max(1, Math.round(base * (100 - pc) / 100)) };
+  });
+}
+function cpGold(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFF4C2"); g.addColorStop(0.35, "#F7D46A"); g.addColorStop(0.65, "#D9A63A"); g.addColorStop(1, "#8C5E14"); return g; }
+function cpSilver(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.5, "#E6E8EE"); g.addColorStop(1, "#9AA0AE"); return g; }
+// Big 3D-looking text: a dark extrusion, then the fill.
+function cpBig(c, text, x, y, size, fill, ltr){
+  c.save(); if (ltr) c.direction = "ltr"; dFont(c, size, "900"); c.lineJoin = "round";
+  for (var d = 8; d > 0; d -= 2){ c.fillStyle = "rgba(0,0,0,.55)"; c.fillText(text, x + d * 0.6, y + d); }
+  c.lineWidth = size * 0.035; c.strokeStyle = "#3A2606"; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); c.restore();
+}
+function cpBg(c, W, H, a){
+  var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#0E0C0A"); g.addColorStop(0.6, "#060606"); g.addColorStop(1, "#000"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  var r = c.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H * 0.4, 1100); r.addColorStop(0, hexA(a, 0.28)); r.addColorStop(1, hexA(a, 0)); c.fillStyle = r; c.fillRect(0, 0, W, H);
+}
+function hexA(h, al){ var n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + al + ")"; }
+// Stadium: banks of floodlights, beams, the crowd's glow and the pitch below.
+function cpStadium(c, W, H){
+  var p = c.createLinearGradient(0, H * 0.62, 0, H); p.addColorStop(0, "rgba(20,70,30,0)"); p.addColorStop(0.3, "rgba(24,90,40,.55)"); p.addColorStop(1, "rgba(10,40,18,.9)"); c.fillStyle = p; c.fillRect(0, H * 0.62, W, H * 0.38);
+  c.save(); c.globalCompositeOperation = "lighter";
+  [[110, 170], [W - 110, 170], [330, 90], [W - 330, 90]].forEach(function(o){
+    var b = c.createRadialGradient(o[0], o[1], 5, o[0], o[1], 520); b.addColorStop(0, "rgba(255,255,255,.95)"); b.addColorStop(0.08, "rgba(255,250,230,.45)"); b.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = b; c.fillRect(o[0] - 520, o[1] - 520, 1040, 1040);
+    c.fillStyle = "#fff"; for (var i = 0; i < 4; i++) for (var j = 0; j < 2; j++){ c.beginPath(); c.arc(o[0] - 45 + i * 30, o[1] - 12 + j * 24, 8, 0, 7); c.fill(); }
+  });
+  c.restore();
+}
+function cpSparks(c, W, H, seed, col){
+  var r = ddRng(seed); c.save(); c.globalCompositeOperation = "lighter";
+  for (var i = 0; i < 140; i++){ var x = r() * W, y = r() * H, l = 6 + r() * 26, a = -0.9 + r() * 0.5; c.strokeStyle = r() < 0.6 ? "rgba(255,190,80," + (0.4 + r() * 0.6) + ")" : col; c.lineWidth = 2 + r() * 3;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); c.stroke(); }
+  c.restore();
+}
+function cpBolt(c, x, y, len, ang, seed, col){
+  var r = ddRng(seed); c.save(); c.globalCompositeOperation = "lighter"; c.shadowColor = col; c.shadowBlur = 40;
+  [[9, col], [3, "#FFFFFF"]].forEach(function(s){ var rr = ddRng(seed); c.strokeStyle = s[1]; c.lineWidth = s[0]; c.beginPath(); c.moveTo(x, y); var px = x, py = y;
+    for (var i = 0; i < 14; i++){ px += Math.cos(ang) * len / 14 + (rr() - 0.5) * 90; py += Math.sin(ang) * len / 14 + (rr() - 0.5) * 40; c.lineTo(px, py); } c.stroke(); });
+  c.restore();
+}
+function cpLogo(c, logo, x, y, s){
+  if (logo){ var w = s * (logo.naturalWidth / logo.naturalHeight || 1); c.drawImage(logo, x - w / 2, y, w, s); }
+  c.textAlign = "center"; dFont(c, s * 0.48, "900"); c.fillStyle = cpGold(c, y + s, y + s * 1.6); c.direction = "ltr"; c.fillText("RAJA TV", x, y + s * 1.52); c.direction = "rtl";
+  dFont(c, s * 0.24, "800"); c.fillStyle = "#F2E2B0"; c.fillText("رجا تي في", x, y + s * 1.85);
+}
+function cpCall(c, text, x, y, w, a){
+  c.save(); c.shadowColor = "rgba(247,212,106,.7)"; c.shadowBlur = 30; c.fillStyle = "#0B0B0B"; roundRect(x - w / 2, c, y - 60, w, 112, 56); c.fill(); c.restore();
+  c.lineWidth = 6; c.strokeStyle = cpGold(c, y - 60, y + 52); roundRect(x - w / 2, c, y - 60, w, 112, 56); c.stroke();
+  dFont(c, 54, "900"); c.fillStyle = "#FFFFFF"; c.textAlign = "center"; c.fillText(text, x, y + 16);
+}
+// The plans: as rows (name | old struck | new) or as cards.
+function cpRows(c, plans, x, y, w, h, gap, a){
+  plans.forEach(function(p, i){
+    var yy = y + i * (h + gap); c.fillStyle = "rgba(12,12,12,.82)"; roundRect(x, c, yy, w, h, 26); c.fill(); c.lineWidth = 4; c.strokeStyle = cpGold(c, yy, yy + h); c.stroke();
+    c.textAlign = "right"; dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText(p.name, x + w - 34, yy + h / 2 + 20);
+    c.fillStyle = "rgba(247,212,106,.5)"; c.fillRect(x + w - 260, yy + 22, 3, h - 44);
+    c.textAlign = "left"; c.direction = "ltr"; dFont(c, 40, "800"); c.fillStyle = "#B9BCC6"; var o = p.old + " ريال"; c.fillText(o, x + 36, yy + h / 2 - 12);
+    var ow = c.measureText(o).width; c.strokeStyle = "#FF2D3D"; c.lineWidth = 5; c.beginPath(); c.moveTo(x + 30, yy + h / 2 - 18); c.lineTo(x + 42 + ow, yy + h / 2 - 34); c.stroke();
+    dFont(c, 84, "900"); c.fillStyle = cpGold(c, yy + h / 2, yy + h - 10); c.fillText(String(p.now), x + 36, yy + h - 22); var nw = c.measureText(String(p.now)).width;
+    dFont(c, 38, "800"); c.fillText("ريال", x + 50 + nw, yy + h - 28); c.direction = "rtl"; c.textAlign = "center";
+  });
+  return y + plans.length * (h + gap);
+}
+function cpCards(c, plans, y, W, a){
+  var n = plans.length, gap = 22, w = Math.min(310, (W - 140 - (n - 1) * gap) / n), x0 = (W + (n * w + (n - 1) * gap)) / 2;
+  plans.forEach(function(p, i){
+    var x = x0 - (i + 1) * w - i * gap, h = 330; c.fillStyle = "rgba(10,10,10,.85)"; roundRect(x, c, y, w, h, 28); c.fill(); c.lineWidth = 4; c.strokeStyle = cpGold(c, y, y + h); c.stroke();
+    var cx = x + w / 2; dFont(c, 50, "900"); c.fillStyle = "#FFFFFF"; c.fillText(p.name, cx, y + 70);
+    c.fillStyle = "rgba(247,212,106,.45)"; c.fillRect(x + 30, y + 96, w - 60, 2);
+    dFont(c, 40, "800"); c.fillStyle = "#B9BCC6"; var o = p.old + " ريال"; c.fillText(o, cx, y + 160); var ow = c.measureText(o).width;
+    c.strokeStyle = "#FF2D3D"; c.lineWidth = 5; c.beginPath(); c.moveTo(cx - ow / 2 - 6, y + 152); c.lineTo(cx + ow / 2 + 6, y + 134); c.stroke();
+    dFont(c, 96, "900"); c.fillStyle = cpGold(c, y + 180, y + 270); c.fillText(String(p.now), cx, y + 262); dFont(c, 36, "800"); c.fillText("ريال", cx, y + 306);
+  });
+  return y + 330;
+}
+function cpPct(c, pc, x, y, size){ cpBig(c, pc + "%", x, y, size, cpGold(c, y - size * 0.8, y), true); }
+function cpRibbon(c, text, x, y, w, seed, tilt){
+  ddBrush(c, x - w / 2, y - 60, w, 110, "#E2B24C", seed, tilt); c.save(); c.translate(x, y); c.rotate(tilt); dFont(c, 56, "900"); c.fillStyle = "#1A1000"; c.textAlign = "center"; c.fillText(text, 0, 18); c.restore();
+}
+function campaignPoster(tpl, logo, M, pc, plans, A, seed){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+  c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+  var pics = A.pics || [], crests = A.crests || [], sportFirst = M.pics === "sport", y, i;
+  var nRows = Math.max(1, plans.length), rowH = 150, gap = 18;
+  cpBg(c, W, H, M.a);
+  if (tpl === 0){ // stadium, diagonal slashes, crests or posters, the mood's head in gold
+    cpStadium(c, W, H);
+    [[M.a, 0, 170], ["#E2B24C", 120, 120], ["#14215C", 230, 100]].forEach(function(b, k){
+      c.save(); c.translate(W / 2 + b[1] - 60, 820); c.rotate(-1.05); ddBrush(c, -1300, -b[2] / 2, 2600, b[2], b[0], seed + k * 3, 0); c.restore(); });
+    cpSparks(c, W, H, seed, M.a);
+    cpLogo(c, logo, W / 2, 50, 150);
+    cpBig(c, M.head, W / 2, 500, 120, cpGold(c, 390, 500));
+    if (sportFirst && crests.length) ddCrests(c, crests, 570, W, 120, 6);
+    else for (i = 0; i < Math.min(4, pics.length); i++) dCover(c, pics[i], 90 + i * 232, 560, 210, 300, 16);
+    y = 940; c.save(); c.fillStyle = "rgba(0,0,0,.6)"; roundRect(140, c, y - 62, W - 280, 90, 45); c.fill(); c.restore();
+    dFont(c, 54, "900"); c.fillStyle = "#FFFFFF"; c.fillText("خصم " + pc + "% على جميع الاشتراكات", W / 2, y);
+    y = cpRows(c, plans, 90, 1000, W - 180, rowH, gap, M.a);
+    cpCall(c, "اشترك الآن", W / 2, Math.min(H - 120, y + 120), 520, M.a);
+  } else if (tpl === 1){ // lightning, a film strip of posters in flames, «خصومات تصل إلى» and a huge gold %
+    cpBolt(c, W + 40, 120, 1300, 2.2, seed, M.a); cpBolt(c, W - 60, 900, 900, 2.6, seed + 4, M.a); cpBolt(c, -40, 1300, 800, -0.4, seed + 8, M.a);
+    c.save(); c.translate(260, 520); c.rotate(-0.22); c.fillStyle = "rgba(0,0,0,.8)"; c.fillRect(-330, -230, 760, 460);
+    for (i = 0; i < 12; i++){ c.fillStyle = "rgba(255,255,255,.65)"; c.fillRect(-310 + i * 62, -215, 30, 18); c.fillRect(-310 + i * 62, 197, 30, 18); }
+    for (i = 0; i < Math.min(3, pics.length); i++) dCover(c, pics[i], -300 + i * 245, -180, 230, 360, 6);
+    c.restore(); cpSparks(c, W, H, seed, "#FFB347");
+    cpLogo(c, logo, W - 230, 70, 140);
+    dFont(c, 66, "900"); c.fillStyle = cpGold(c, 820, 900); c.fillText("خصومات تصل إلى", W / 2, 900);
+    cpPct(c, pc, W / 2, 1170, 300); cpRibbon(c, "على جميع الاشتراكات", W / 2, 1260, 760, seed, -0.03);
+    y = plans.length <= 3 && plans.length > 1 ? cpCards(c, plans, 1330, W, M.a) : cpRows(c, plans, 90, 1330, W - 180, rowH, gap, M.a);
+    dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText(M.sub, W / 2, Math.min(H - 200, y + 80));
+    cpCall(c, "اشترك الآن", W / 2, H - 90, 480, M.a);
+  } else if (tpl === 2){ // series: posters in slanted panels with gold dividers, silver head, gold badge
+    var np = Math.min(4, Math.max(1, pics.length)), pw = W / np;
+    for (i = 0; i < np && pics.length; i++){ c.save(); c.beginPath(); c.moveTo(i * pw + 60, 0); c.lineTo((i + 1) * pw + 60, 0); c.lineTo((i + 1) * pw - 60, 820); c.lineTo(i * pw - 60, 820); c.closePath(); c.clip();
+      var im = pics[i], s = Math.max((pw + 120) / im.naturalWidth, 820 / im.naturalHeight); c.drawImage(im, i * pw - 60 + (pw + 120 - im.naturalWidth * s) / 2, (820 - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s); c.restore();
+      if (i){ c.strokeStyle = cpGold(c, 0, 820); c.lineWidth = 8; c.beginPath(); c.moveTo(i * pw + 60, 0); c.lineTo(i * pw - 60, 820); c.stroke(); } }
+    var f = c.createLinearGradient(0, 520, 0, 860); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#060606"); c.fillStyle = f; c.fillRect(0, 520, W, 340);
+    cpSparks(c, W, H, seed, M.a); cpLogo(c, logo, W / 2, 700, 120);
+    cpBig(c, M.head, W / 2, 1080, 128, cpSilver(c, 960, 1080));
+    c.save(); c.translate(W / 2, 1170); c.rotate(-0.03); c.fillStyle = cpGold(c, -55, 55); roundRect(-360, c, -55, 720, 100, 18); c.fill(); dFont(c, 50, "900"); c.fillStyle = "#1A1000"; c.fillText("خصومات تصل إلى " + pc + "%", 0, 16); c.restore();
+    y = cpRows(c, plans, 90, 1260, W - 180, 140, 16, M.a);
+    c.save(); c.shadowColor = hexA(M.a, 0.8); c.shadowBlur = 30; c.fillStyle = M.a; roundRect(W / 2 - 250, c, H - 160, 500, 110, 55); c.fill(); c.restore();
+    c.lineWidth = 5; c.strokeStyle = cpGold(c, H - 160, H - 50); roundRect(W / 2 - 250, c, H - 160, 500, 110, 55); c.stroke(); dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText("اشترك الآن", W / 2, H - 86);
+  } else if (tpl === 3){ // the gold ribbon classic, a faint wall of posters, features
+    ddHype(c, W, H, { a: "#F7D46A" }, pics, seed);
+    cpLogo(c, logo, W / 2, 60, 170);
+    c.save(); c.translate(W / 2, 520); c.rotate(-0.04); c.fillStyle = cpGold(c, -55, 55); roundRect(-300, c, -55, 600, 100, 20); c.fill(); dFont(c, 56, "900"); c.fillStyle = "#1A1000"; c.fillText(M.k === "فرصة لا تتكرر" ? "فرصة لا تتكرر" : "خصم حتى", 0, 18); c.restore();
+    cpPct(c, pc, W / 2, 860, 330); cpRibbon(c, "على جميع الاشتراكات", W / 2, 950, 840, seed + 2, 0.03);
+    y = plans.length <= 3 && plans.length > 1 ? cpCards(c, plans, 1060, W, M.a) : cpRows(c, plans, 90, 1060, W - 180, rowH, gap, M.a);
+    dFont(c, 40, "800"); c.fillStyle = "#F2E2B0"; c.fillText("⚡ " + M.sub + "    ✔ جودة عالية    ✔ سيرفرات متعددة", W / 2, Math.min(H - 220, y + 90));
+    cpCall(c, "لا تفوّت الفرصة", W / 2, H - 110, 560, M.a);
+  } else { // splash: a picture band, the mood's colour splashed behind a white %, rows, a brush note
+    if (sportFirst && crests.length){ cpStadium(c, W, H); ddCrests(c, crests, 360, W, 120, 6); } else ddStrip(c, pics, 0, 560, W, { g: ["#000", "#060606"] }, 3);
+    cpLogo(c, logo, W / 2, 60, 130);
+    dFont(c, 44, "800"); c.fillStyle = "#FFFFFF"; c.fillText("كل قنواتك ومحتواك في مكان واحد", W / 2, 560);
+    cpRibbon(c, "خصومات تصل إلى", W / 2, 650, 640, seed, -0.03);
+    ddBrush(c, 70, 700, W - 140, 290, M.a, seed + 9, -0.02); cpBig(c, pc + "%", W / 2, 940, 260, "#FFFFFF", true);
+    y = cpRows(c, plans, 90, 1030, W - 180, rowH, gap, M.a);
+    cpRibbon(c, "الخصم يطبق على جميع الاشتراكات", W / 2, Math.min(H - 250, y + 80), 880, seed + 11, -0.03);
+    cpCall(c, "اشترك الآن", W / 2, H - 100, 460, M.a);
+  }
+  return cv;
+}
+// The message sent with a poster.
+function cpText(M, pc, srv, plans){
+  var L = ["🦅 RAJA TV — " + M.head, "🔥 خصم " + pc + "% على الاشتراكات", ""];
+  plans.forEach(function(p){ L.push("📦 " + p.name + ": بدل " + p.old + " ريال صار بـ " + p.now + " ريال"); });
+  L.push("", "✨ " + M.sub, "📺 قنوات ⚽ مباريات 🎬 أفلام 🍿 مسلسلات", "📩 راسلنا الحين واشترك");
+  if (S.data.downloader_code) L.push("⬇️ كود التطبيق في Downloader: " + S.data.downloader_code);
+  return L.join("\n");
+}
+function campaignCard(){
+  var list = cpPrices(), sel = cpGet("srv", list[0] ? list[0].id : 0), on = cpGet("plans", ["y", "h", "q"]), mood = cpGet("mood", 0), tpl = cpGet("tpl", -1), rnd = cpGet("rnd", true), pc = cpGet("pc", 50);
+  var chip = function(attr, v, label, act){ return '<button class="btn' + (act ? ' acc' : '') + '" ' + attr + '="' + v + '" style="padding:6px 12px;font-size:13px">' + esc(label) + '</button>'; };
+  return '<div class="card" style="margin-top:12px;border-color:var(--acc)"><b>🦅 RAJA TV DISCOUNT CAMPAIGN</b>' +
+    '<div class="small muted">كل سيرفر بسعره الأساسي، والخصم ينحسب من السعر الأساسي فقط. الأسعار الأساسية ما تتغير.</div>' +
+    '<div class="small muted" style="margin-top:10px">الأسعار الأساسية لكل سيرفر (سنة · 6 أشهر · 3 أشهر — فاضي = ما عنده هالاشتراك)</div>' +
+    list.map(function(s){ return '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><label style="flex:1;display:flex;gap:6px;align-items:center"><input type="radio" name="cpsrv" value="' + s.id + '"' + (s.id === sel ? ' checked' : '') + '>' + esc(s.name) + '</label>' +
+      CP_PLANS.map(function(p){ return '<input data-cp="' + s.id + ':' + p[0] + '" type="number" min="1" value="' + (s[p[0]] === "" ? "" : s[p[0]]) + '" placeholder="—" style="width:70px;text-align:center">'; }).join("") + '</div>'; }).join("") +
+    '<div class="small muted" style="margin-top:10px">الاشتراكات في البوستر</div><div class="row" id="cpPlans" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_PLANS.map(function(p){ return chip("data-p", p[0], p[1], on.indexOf(p[0]) >= 0); }).join("") + '</div>' +
+    '<div class="small muted" style="margin-top:10px">نسبة الخصم</div><div class="row" style="gap:8px;align-items:center;margin-top:6px">' + chip("data-r", 1, "🎲 عشوائي 1–88%", rnd) +
+    '<input id="cpPc" type="range" min="1" max="88" step="1" value="' + pc + '" style="flex:1"' + (rnd ? ' disabled' : '') + '><b id="cpPcV">' + (rnd ? "؟" : pc + "%") + '</b></div>' +
+    '<div class="small muted" style="margin-top:10px">النوع</div><div class="row" id="cpMood" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_MOODS.map(function(m, i){ return chip("data-m", i, m.k, i === mood); }).join("") + '</div>' +
+    '<div class="small muted" style="margin-top:10px">القالب</div><div class="row" id="cpTpl" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chip("data-t", -1, "الخمسة كلها", tpl === -1) + CP_TPL.map(function(t, i){ return chip("data-t", i, t, i === tpl); }).join("") + '</div>' +
+    '<div id="cpPrev" class="small" style="margin-top:8px"></div>' +
+    '<button class="btn acc full" id="cpMake" style="margin-top:10px">🎨 صمّم بوسترات الحملة (1080×1920)</button></div>';
+}
+function wireCampaign(){
+  if (!document.getElementById("cpMake")) return;
+  var prev = function(){
+    var list = cpPrices(), sel = cpGet("srv", list[0] && list[0].id), s = list.filter(function(x){ return x.id === sel; })[0] || list[0], rnd = cpGet("rnd", true), pc = cpGet("pc", 50);
+    var box = document.getElementById("cpPrev"); if (!s){ box.textContent = "أضف سيرفر أولاً من «السيرفرات»."; return; }
+    box.innerHTML = rnd ? '<span class="muted">كل بوستر بنسبة عشوائية من 1% إلى 88%، محسوبة من أسعار ' + esc(s.name) + ' الأساسية.</span>' :
+      cpPlans(s, pc).map(function(p){ return '<div>📦 ' + esc(p.name) + ': <s class="muted">' + p.old + '</s> ← <b style="color:var(--acc)">' + p.now + ' ريال</b></div>'; }).join("");
+  };
+  document.querySelectorAll('input[name="cpsrv"]').forEach(function(r){ r.onchange = function(){ cpSet("srv", +r.value); prev(); }; });
+  document.querySelectorAll("input[data-cp]").forEach(function(inp){ inp.oninput = function(){
+    var k = inp.dataset.cp.split(":"), all = cpGet("prices", {}), cur = cpPrices().filter(function(x){ return x.id === +k[0]; })[0];
+    all[k[0]] = all[k[0]] || { y: cur.y, h: cur.h, q: cur.q }; all[k[0]][k[1]] = inp.value === "" ? "" : Math.max(1, Math.round(+inp.value)); cpSet("prices", all); prev(); }; });
+  var group = function(id, attr, key, multi){ document.querySelectorAll("#" + id + " button").forEach(function(b){ b.onclick = function(){
+    if (multi){ var on = cpGet(key, []), v = b.dataset[attr]; on = on.indexOf(v) >= 0 ? on.filter(function(x){ return x !== v; }) : on.concat([v]); if (!on.length) return; cpSet(key, on); b.classList.toggle("acc", on.indexOf(v) >= 0); }
+    else { cpSet(key, +b.dataset[attr]); document.querySelectorAll("#" + id + " button").forEach(function(x){ x.classList.toggle("acc", x === b); }); }
+    prev(); }; }); };
+  group("cpPlans", "p", "plans", true); group("cpMood", "m", "mood"); group("cpTpl", "t", "tpl");
+  var rb = document.querySelector("button[data-r]"), rg = document.getElementById("cpPc"), rv = document.getElementById("cpPcV");
+  rb.onclick = function(){ var r = !cpGet("rnd", true); cpSet("rnd", r); rb.classList.toggle("acc", r); rg.disabled = r; rv.textContent = r ? "؟" : cpGet("pc", 50) + "%"; prev(); };
+  rg.oninput = function(){ cpSet("pc", +rg.value); rv.textContent = rg.value + "%"; prev(); };
+  prev();
+  document.getElementById("cpMake").onclick = function(){
+    var list = cpPrices(), sel = cpGet("srv", list[0] && list[0].id), s = list.filter(function(x){ return x.id === sel; })[0] || list[0];
+    if (!s){ alert("أضف سيرفر أولاً"); return; }
+    var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز الصور وتصميم بوسترات الحملة…</div>';
+    var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : [0, 1, 2, 3, 4];
+    ddAssets().then(function(A){
+      var logo = new Image();
+      logo.onload = logo.onerror = function(){
+        try {
+          var L = logo.complete && logo.naturalWidth ? logo : null, texts = [];
+          OF.ads = tpls.map(function(t, k){
+            var pc = cpGet("rnd", true) ? 1 + Math.floor(Math.random() * 88) : cpGet("pc", 50), plans = cpPlans(s, pc);
+            texts.push(cpText(M, pc, s, plans));
+            return keep(campaignPoster(t, L, M, pc, plans, A, Math.floor(Math.random() * 1000) + k));
+          });
+          OF.texts = texts; OF.prices = keep(adPrices(L, S.data.prices || {}, isFriday())); showOffers();
+        } catch (e) { if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم البوستر: ' + esc(e.message || e) + '</div>'; }
+      };
+      logo.src = "/mark.webp";
+    });
+  };
+}
 // ---- a discount poster (1080×1920, for the status): its own look, unlike the other ads. Black and gold, the
 // percentage huge, the three plans on cards (old price struck), how long it lasts on a red ribbon, and real
 // pictures: the newest series and films of the servers, and the teams and competitions of today and tomorrow.
