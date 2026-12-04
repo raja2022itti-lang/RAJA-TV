@@ -452,6 +452,9 @@ function discountCard(){
     '<div class="small muted" style="margin-top:10px">مدة العرض</div>' +
     '<div class="row" id="dpFor" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + DISCOUNT_FOR.map(function(d){
       return '<button class="btn' + (d[0] === discountFor() ? ' acc' : '') + '" data-h="' + d[0] + '" style="padding:6px 12px;font-size:13px">' + d[1] + '</button>'; }).join("") + '</div>' +
+    '<div class="small muted" style="margin-top:10px">طابع البوسترات (130 تصميم، ما يتكرر تصميم إلا بعد ما تطلع كلها)</div>' +
+    '<div class="row" id="dpMood" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + DD_MOODS.map(function(m){
+      return '<button class="btn' + (m === ddMood() ? ' acc' : '') + '" data-m="' + m + '" style="padding:6px 12px;font-size:13px">' + m + '</button>'; }).join("") + '</div>' +
     '<div id="dpList" class="small" style="margin-top:8px"></div>' +
     '<div class="row" style="gap:8px;margin-top:10px"><button class="btn acc" style="flex:1" id="dpMake">🎨 صمّم 3 بوسترات خصم</button><button class="btn" id="dpCopy">📋 نسخ الرسالة</button></div></div>';
 }
@@ -476,6 +479,10 @@ function wireDiscount(){
     list.innerHTML = discountPlans(v).map(function(p){ return '<div>📦 ' + esc(p.name) + ': <s class="muted">' + p.old + '</s> ← <b style="color:var(--acc)">' + p.now + ' ريال</b></div>'; }).join("") +
       '<div class="muted" style="margin-top:4px">⏳ ' + esc(w.span) + (w.end ? ' · ' + esc(w.end) : '') + '</div>';
   }
+  document.querySelectorAll("#dpMood button").forEach(function(b){ b.onclick = function(){
+    try { localStorage.setItem("ddMood", b.dataset.m); } catch (e) {}
+    document.querySelectorAll("#dpMood button").forEach(function(x){ x.classList.toggle("acc", x === b); });
+  }; });
   document.querySelectorAll("#dpFor button").forEach(function(b){ b.onclick = function(){
     try { localStorage.setItem("discountFor", b.dataset.h); } catch (e) {}
     document.querySelectorAll("#dpFor button").forEach(function(x){ x.classList.toggle("acc", x === b); });
@@ -507,7 +514,7 @@ function wireDiscount(){
       logo.onload = logo.onerror = function(){
         try {
           var L = logo.complete && logo.naturalWidth ? logo : null, text = discountText(pc), plans = discountPlans(pc), w = discountWhen();
-          OF.ads = [0, 1, 2].map(function(style){ return keep(discountPoster(L, pc, plans, w, A, style)); });
+          OF.ads = ddNext(ddMood(), 6).map(function(n){ return keep(discountDesign(L, n, pc, plans, w, A)); });
           OF.texts = OF.ads.map(function(){ return text; });
           OF.prices = keep(adPrices(L, S.data.prices || {}, isFriday()));
           showOffers();
@@ -517,6 +524,200 @@ function wireDiscount(){
     });
   };
 }
+// ---- 130 discount designs (13 colour themes × 10 layouts), in the spirit of the posters the owner chose:
+// the percentage huge, «خصومات تصل إلى» on a tag, the three plans with the old price struck, features, a call,
+// and real pictures (newest series and films, today's teams). Grouped by mood: حماسي، رياضي، ترفيه، تجاري.
+var DD_THEMES = [
+  { m: "حماسي", g: ["#E3001B", "#6E000E"], ink: "#FFFFFF", sub: "#FFD6D6", a: "#FFE600", on: "#2A0000", card: "rgba(0,0,0,.30)", line: "rgba(255,255,255,.35)" },
+  { m: "حماسي", g: ["#FF7A00", "#C2185B"], ink: "#FFFFFF", sub: "#FFE3CC", a: "#FFFFFF", on: "#7A1030", card: "rgba(0,0,0,.25)", line: "rgba(255,255,255,.45)" },
+  { m: "حماسي", g: ["#FF2E93", "#5B00D6"], ink: "#FFFFFF", sub: "#F6D4FF", a: "#FFF200", on: "#2E0060", card: "rgba(20,0,50,.35)", line: "rgba(0,240,255,.6)" },
+  { m: "حماسي", g: ["#C6FF00", "#00B248"], ink: "#062400", sub: "#0E3D07", a: "#062400", on: "#C6FF00", card: "rgba(255,255,255,.55)", line: "rgba(6,36,0,.35)" },
+  { m: "رياضي", g: ["#00A651", "#003D1F"], ink: "#FFFFFF", sub: "#C8F5DA", a: "#FFE600", on: "#003D1F", card: "rgba(0,0,0,.30)", line: "rgba(255,255,255,.4)" },
+  { m: "رياضي", g: ["#0057FF", "#00113D"], ink: "#FFFFFF", sub: "#CFE0FF", a: "#00E5FF", on: "#00113D", card: "rgba(0,10,40,.40)", line: "rgba(0,229,255,.55)" },
+  { m: "رياضي", g: ["#00B2FF", "#0039A6"], ink: "#FFFFFF", sub: "#D9F2FF", a: "#FF1744", on: "#FFFFFF", card: "rgba(0,20,70,.35)", line: "rgba(255,255,255,.5)" },
+  { m: "ترفيه", g: ["#7B2FF7", "#1E0646"], ink: "#FFFFFF", sub: "#E4D4FF", a: "#FF4FD8", on: "#FFFFFF", card: "rgba(10,0,30,.40)", line: "rgba(255,79,216,.6)" },
+  { m: "ترفيه", g: ["#00D1C1", "#002F45"], ink: "#FFFFFF", sub: "#D2FFFB", a: "#FFDD00", on: "#002F45", card: "rgba(0,20,35,.40)", line: "rgba(255,221,0,.55)" },
+  { m: "ترفيه", g: ["#FF5F6D", "#FFB347"], ink: "#FFFFFF", sub: "#FFF1E0", a: "#2B0040", on: "#FFFFFF", card: "rgba(60,0,40,.28)", line: "rgba(255,255,255,.55)" },
+  { m: "تجاري", g: ["#FFFFFF", "#E9EDF3"], ink: "#111418", sub: "#4A5260", a: "#E3001B", on: "#FFFFFF", card: "#FFFFFF", line: "rgba(17,20,24,.15)" },
+  { m: "تجاري", g: ["#123A82", "#0A1F4D"], ink: "#FFFFFF", sub: "#C9D6F2", a: "#FF6B4A", on: "#FFFFFF", card: "rgba(255,255,255,.08)", line: "rgba(255,107,74,.6)" },
+  { m: "تجاري", g: ["#E9FFF6", "#B6F2D8"], ink: "#063B2E", sub: "#2E6B58", a: "#00A86B", on: "#FFFFFF", card: "#FFFFFF", line: "rgba(6,59,46,.15)" }
+];
+var DD_MOODS = ["الكل", "حماسي", "رياضي", "ترفيه", "تجاري"];
+var DD_FEATS = [["مشاهدة بلا حدود", "جودة عالية", "سيرفرات متعددة"], ["قنوات ومباريات", "أفلام ومسلسلات", "تفعيل فوري"], ["كل الدوريات", "جودة 4K", "دعم سريع"], ["محتوى متنوع", "بدون تقطيع", "يشتغل على كل الأجهزة"]];
+var DD_HEADS = ["خصومات تصل إلى", "خصم حتى", "وفّر حتى", "عرض لا يتكرر", "خصم من 1٪ إلى"];
+var DD_CALLS = ["اشترك الآن", "لا تفوّت الفرصة", "احجز العرض الحين", "راسلنا واشترك", "الحق العرض"];
+function ddRng(seed){ var s = seed * 9301 + 49297; return function(){ s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+// A brush stroke (ragged edges), for tags and splashes.
+function ddBrush(c, x, y, w, h, color, seed, tilt){
+  var r = ddRng(seed + 7); c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(tilt || 0); c.fillStyle = color; c.beginPath();
+  var n = 26, i; c.moveTo(-w / 2, -h / 2 + r() * 14);
+  for (i = 1; i <= n; i++) c.lineTo(-w / 2 + w * i / n, -h / 2 + (r() - 0.5) * 22);
+  for (i = 0; i < 6; i++) c.lineTo(w / 2 + r() * 30, -h / 2 + h * (i + 0.5) / 6);
+  for (i = n; i >= 0; i--) c.lineTo(-w / 2 + w * i / n, h / 2 + (r() - 0.5) * 22);
+  for (i = 5; i >= 0; i--) c.lineTo(-w / 2 - r() * 30, -h / 2 + h * (i + 0.5) / 6);
+  c.closePath(); c.fill(); c.restore();
+}
+function ddBg(c, W, H, T, kind){
+  var g = c.createLinearGradient(0, 0, W * 0.4, H); g.addColorStop(0, T.g[0]); g.addColorStop(1, T.g[1]); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.save(); c.globalAlpha = 0.10; c.fillStyle = T.ink === "#FFFFFF" ? "#FFFFFF" : T.ink; var i;
+  if (kind === 0){ for (i = -H; i < W + H; i += 120){ c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 50, 0); c.lineTo(i + 50 - H, H); c.lineTo(i - H, H); c.fill(); } }
+  else if (kind === 1){ c.translate(W / 2, H * 0.32); for (i = 0; i < 24; i++){ c.rotate(Math.PI / 12); c.beginPath(); c.moveTo(0, 0); c.lineTo(1400, -60); c.lineTo(1400, 60); c.fill(); } }
+  else if (kind === 2){ for (var y = 30; y < H; y += 54) for (var x = 30 + (y / 54 % 2) * 27; x < W; x += 54){ c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); } }
+  else { c.globalAlpha = 0.14; c.beginPath(); c.arc(W * 0.85, H * 0.12, 420, 0, 7); c.fill(); c.beginPath(); c.arc(W * 0.1, H * 0.7, 300, 0, 7); c.fill(); }
+  c.restore();
+}
+function ddLogo(c, logo, x, y, h, T, align){
+  var w = logo ? h * (logo.naturalWidth / logo.naturalHeight || 1) : 0;
+  if (logo) c.drawImage(logo, align === "c" ? x - w / 2 : x - w, y, w, h);
+  c.textAlign = align === "c" ? "center" : "right"; dFont(c, Math.round(h * 0.42), "900"); c.fillStyle = T.ink;
+  c.fillText("RAJA TV", align === "c" ? x : x - w - 14, y + h * (align === "c" ? 1.45 : 0.55)); c.textAlign = "center";
+}
+// The percentage: huge, filled with the accent, with a deep outline so it reads on any picture.
+function ddPct(c, pc, x, y, size, T, fill){
+  c.save(); c.direction = "ltr"; c.textAlign = "center"; dFont(c, size, "900"); var t = pc + "%";
+  c.lineJoin = "round"; c.lineWidth = size * 0.07; c.strokeStyle = "rgba(0,0,0,.35)"; c.strokeText(t, x + size * 0.03, y + size * 0.04);
+  c.fillStyle = fill || T.a; c.fillText(t, x, y); c.restore();
+}
+function ddTag(c, text, x, y, T, seed, tilt){
+  dFont(c, 54, "900"); var w = c.measureText(text).width + 90; ddBrush(c, x - w / 2, y - 52, w, 92, T.a, seed, tilt || -0.04);
+  c.save(); c.translate(x, y); c.rotate(tilt || -0.04); c.fillStyle = T.on; c.textAlign = "center"; c.fillText(text, 0, 16); c.restore();
+}
+// One plan: a card (column) or a row, old price struck, new price large.
+function ddPlan(c, p, x, y, w, h, T, row, hot){
+  c.fillStyle = T.card; roundRect(x, c, y, w, h, 26); c.fill(); c.lineWidth = hot ? 5 : 2.5; c.strokeStyle = hot ? T.a : T.line; c.stroke();
+  if (row){
+    c.textAlign = "right"; dFont(c, 54, "900"); c.fillStyle = T.ink; c.fillText(p.name, x + w - 36, y + h / 2 + 18);
+    c.textAlign = "left"; dFont(c, 96, "900"); c.fillStyle = hot ? T.a : T.ink; c.direction = "ltr"; c.fillText(String(p.now), x + 34, y + h / 2 + 34);
+    var nw = c.measureText(String(p.now)).width; dFont(c, 34, "800"); c.fillText("ريال", x + 46 + nw, y + h / 2 + 28);
+    dFont(c, 44, "800"); c.fillStyle = T.sub; var o = String(p.old), ox = x + 76 + nw + c.measureText("ريال").width; c.fillText(o, ox, y + h / 2 + 28);
+    var ow = c.measureText(o).width; c.strokeStyle = "#FF1744"; c.lineWidth = 5; c.beginPath(); c.moveTo(ox - 4, y + h / 2 + 18); c.lineTo(ox + ow + 4, y + h / 2 + 4); c.stroke();
+    c.direction = "rtl";
+  } else {
+    var cx = x + w / 2; c.textAlign = "center"; dFont(c, 48, "900"); c.fillStyle = T.ink; c.fillText(p.name, cx, y + 70);
+    c.strokeStyle = T.line; c.lineWidth = 2; c.beginPath(); c.moveTo(x + 30, y + 98); c.lineTo(x + w - 30, y + 98); c.stroke();
+    dFont(c, 40, "800"); c.fillStyle = T.sub; var o2 = p.old + " ريال"; c.fillText(o2, cx, y + 158);
+    var ow2 = c.measureText(o2).width; c.strokeStyle = "#FF1744"; c.lineWidth = 5; c.beginPath(); c.moveTo(cx - ow2 / 2 - 6, y + 150); c.lineTo(cx + ow2 / 2 + 6, y + 132); c.stroke();
+    dFont(c, 92, "900"); c.fillStyle = hot ? T.a : T.ink; c.fillText(p.now + "", cx, y + 262); dFont(c, 34, "800"); c.fillText("ريال", cx, y + 306);
+  }
+  c.textAlign = "center";
+}
+function ddFeats(c, y, W, T, k){
+  var f = DD_FEATS[k % DD_FEATS.length]; dFont(c, 36, "800"); c.fillStyle = T.ink;
+  c.fillText("✔ " + f[0] + "      ✔ " + f[1] + "      ✔ " + f[2], W / 2, y);
+}
+function ddCall(c, text, y, W, T){
+  dFont(c, 52, "900"); var w = c.measureText(text).width + 140;
+  c.fillStyle = T.a; roundRect(W / 2 - w / 2, c, y - 62, w, 104, 52); c.fill(); c.fillStyle = T.on; c.fillText(text, W / 2, y + 8);
+}
+function ddWhen(c, when, y, W, T){
+  dFont(c, 40, "900"); var t = "⏳ " + when.span, w = c.measureText(t).width + 80;
+  c.fillStyle = "rgba(0,0,0,.32)"; roundRect(W / 2 - w / 2, c, y - 50, w, 84, 42); c.fill(); c.fillStyle = "#FFFFFF"; c.fillText(t, W / 2, y + 6);
+}
+function ddCrests(c, crests, y, W, size, n){
+  n = Math.min(n, crests.length); if (!n) return;
+  var gap = 22, x0 = (W - (n * size + (n - 1) * gap)) / 2;
+  for (var i = 0; i < n; i++){ var im = crests[i], s = size * 0.78 / Math.max(im.naturalWidth, im.naturalHeight), x = x0 + i * (size + gap);
+    c.fillStyle = "rgba(255,255,255,.92)"; c.beginPath(); c.arc(x + size / 2, y + size / 2, size / 2, 0, 7); c.fill();
+    c.drawImage(im, x + (size - im.naturalWidth * s) / 2, y + (size - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s); }
+}
+// The pictures across a band: posters side by side, cut on a slant, fading into the background.
+function ddStrip(c, pics, y, h, W, T, n){
+  n = Math.min(n, pics.length); if (!n) return false;
+  var w = W / n; for (var i = 0; i < n; i++){ c.save(); c.beginPath(); c.moveTo(i * w + 20, y); c.lineTo((i + 1) * w + 20, y); c.lineTo((i + 1) * w - 20, y + h); c.lineTo(i * w - 20, y + h); c.closePath(); c.clip();
+    var im = pics[i], s = Math.max((w + 40) / im.naturalWidth, h / im.naturalHeight); c.drawImage(im, i * w - 20 + (w + 40 - im.naturalWidth * s) / 2, y + (h - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s); c.restore(); }
+  var f = c.createLinearGradient(0, y + h * 0.4, 0, y + h); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, T.g[1]); c.fillStyle = f; c.fillRect(0, y, W, h);
+  return true;
+}
+function discountDesign(logo, n, pc, plans, when, A){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+  var T = DD_THEMES[Math.floor(n / 10) % DD_THEMES.length], L = n % 10, pics = A.pics || [], crests = A.crests || [];
+  var head = DD_HEADS[(n + Math.floor(n / 10)) % DD_HEADS.length], call = DD_CALLS[(n * 3) % DD_CALLS.length];
+  if (head === "خصم من 1٪ إلى") head = "خصم من 1٪ إلى " + pc + "٪";
+  ddBg(c, W, H, T, (n + L) % 4);
+  c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+  var y, i, hot = 0;
+  if (L === 0){ // logo and % side by side, three plan cards, features, call
+    ddLogo(c, logo, W - 90, 120, 150, T, "r"); ddTag(c, head, 330, 200, T, n, -0.05); ddPct(c, pc, 380, 520, 250, T);
+    dFont(c, 50, "900"); c.fillStyle = T.ink; c.fillText("على جميع الاشتراكات", W / 2, 680);
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], W - 90 - (i + 1) * 300 - i * 15 + 15, 760, 290, 340, T, false, i === hot);
+    ddWhen(c, when, 1200, W, T); ddCrests(c, crests, 1290, W, 120, 6); ddFeats(c, 1520, W, T, n); ddCall(c, call, 1700, W, T);
+  } else if (L === 1){ // posters across the top, logo, brush band with the %, cards
+    var has = ddStrip(c, pics, 0, 620, W, T, 4); ddLogo(c, logo, W / 2, has ? 470 : 140, 120, T, "c");
+    ddBrush(c, 60, 760, W - 120, 190, T.a, n, -0.04); c.save(); c.translate(W / 2, 880); c.rotate(-0.04); dFont(c, 110, "900"); c.fillStyle = T.on; c.fillText(head.indexOf("1٪") > 0 ? head : head + " " + pc + "٪", 0, 0); c.restore();
+    dFont(c, 52, "900"); c.fillStyle = T.ink; c.fillText("على جميع الاشتراكات", W / 2, 1050);
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], W - 70 - (i + 1) * 300 - i * 20 + 20, 1110, 300, 340, T, false, i === hot);
+    ddWhen(c, when, 1560, W, T); ddFeats(c, 1680, W, T, n + 1); ddCall(c, call, 1810, W, T);
+  } else if (L === 2){ // huge % with a ribbon, poster wall at the side, row plans
+    ddLogo(c, logo, W - 80, 90, 130, T, "r");
+    for (i = 0; i < Math.min(6, pics.length); i++) dCover(c, pics[i], 40 + (i % 2) * 170, 70 + Math.floor(i / 2) * 230, 155, 215, 14);
+    ddTag(c, head, W - 300, 420, T, n + 3, -0.06); ddPct(c, pc, W / 2 + 120, 760, 340, T);
+    ddBrush(c, 90, 830, W - 180, 120, T.ink === "#FFFFFF" ? "rgba(0,0,0,.45)" : "rgba(255,255,255,.7)", n + 5, 0.03);
+    c.save(); c.translate(W / 2, 908); c.rotate(0.03); dFont(c, 58, "900"); c.fillStyle = T.ink === "#FFFFFF" ? "#FFFFFF" : T.ink; c.fillText("على جميع الاشتراكات", 0, 0); c.restore();
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], 90, 1010 + i * 165, W - 180, 145, T, true, i === hot);
+    ddWhen(c, when, 1560, W, T); ddCall(c, call, 1730, W, T);
+  } else if (L === 3){ // a big picture down one side, the plans as rows on the other
+    var big = pics[0] || crests[0];
+    if (big) dCover(c, big, -40, 380, 520, 1120, 40);
+    ddLogo(c, logo, W - 80, 90, 140, T, "r"); ddTag(c, head, W - 300, 470, T, n, -0.04);
+    ddPct(c, pc, W - 300, 780, 250, T);
+    dFont(c, 46, "900"); c.fillStyle = T.ink; c.fillText("على جميع الاشتراكات", W - 300, 880);
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], 510, 950 + i * 170, W - 560, 150, T, true, i === hot);
+    ddWhen(c, when, 1560, W, T); ddFeats(c, 1680, W, T, n); ddCall(c, call, 1810, W, T);
+  } else if (L === 4){ // % in a slanted frame, stacked rows beside it
+    ddLogo(c, logo, W / 2, 80, 140, T, "c");
+    c.save(); c.translate(W / 2, 640); c.rotate(-0.06); c.fillStyle = T.card; roundRect(-440, c, -230, 880, 400, 40); c.fill(); c.lineWidth = 8; c.strokeStyle = T.a; c.stroke(); c.restore();
+    ddTag(c, head, W / 2, 440, T, n + 2, -0.06); ddPct(c, pc, W / 2, 760, 300, T, T.ink);
+    dFont(c, 50, "900"); c.fillStyle = T.a; c.fillText("على جميع الاشتراكات", W / 2, 920);
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], 120 + (i % 2) * 40, 1000 + i * 165, W - 280, 145, T, true, i === hot);
+    ddCrests(c, crests, 1510, W, 100, 7); ddCall(c, call, 1790, W, T);
+  } else if (L === 5){ // red splash behind the %, rows, a brush note
+    ddLogo(c, logo, W / 2, 70, 150, T, "c"); dFont(c, 40, "800"); c.fillStyle = T.sub; c.fillText("كل قنواتك ومحتواك في مكان واحد", W / 2, 345);
+    ddTag(c, head, W / 2, 450, T, n + 4, -0.03); ddBrush(c, 90, 520, W - 180, 300, "#E3001B", n + 9, -0.02); ddPct(c, pc, W / 2, 770, 280, T, "#FFFFFF");
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], 90, 890 + i * 165, W - 180, 145, T, true, i === hot);
+    ddBrush(c, 140, 1420, W - 280, 150, T.a, n + 11, -0.03); c.save(); c.translate(W / 2, 1510); c.rotate(-0.03); dFont(c, 52, "900"); c.fillStyle = T.on; c.fillText("الخصم يطبق على جميع الاشتراكات", 0, 0); c.restore();
+    ddWhen(c, when, 1660, W, T); ddCall(c, call, 1810, W, T);
+  } else if (L === 6){ // sports: crests on top, scoreboard of plans
+    ddLogo(c, logo, W / 2, 60, 120, T, "c"); ddCrests(c, crests, 290, W, 130, 6);
+    if (A.leagues && A.leagues.length){ dFont(c, 36, "800"); c.fillStyle = T.ink; c.fillText(A.leagues.slice(0, 3).join("  •  "), W / 2, 480); }
+    ddTag(c, head, W / 2, 580, T, n, 0.03); ddPct(c, pc, W / 2, 880, 300, T);
+    for (i = 0; i < 3; i++){ y = 960 + i * 165; c.fillStyle = "rgba(0,0,0,.45)"; roundRect(70, c, y, W - 140, 145, 12); c.fill(); c.fillStyle = T.a; c.fillRect(W - 90, y, 20, 145); ddPlan(c, plans[i], 90, y, W - 200, 145, { ink: "#FFFFFF", sub: "#BFC6D4", a: T.a, card: "rgba(0,0,0,0)", line: "rgba(0,0,0,0)" }, true, i === hot); }
+    ddWhen(c, when, 1550, W, T); ddFeats(c, 1670, W, T, 2); ddCall(c, call, 1810, W, T);
+  } else if (L === 7){ // entertainment: a film strip of posters, cards
+    c.fillStyle = "rgba(0,0,0,.55)"; c.fillRect(0, 70, W, 400);
+    for (i = 0; i < 20; i++){ c.fillStyle = "rgba(255,255,255,.7)"; c.fillRect(i * 56 + 14, 84, 28, 20); c.fillRect(i * 56 + 14, 436, 28, 20); }
+    for (i = 0; i < Math.min(5, pics.length); i++) dCover(c, pics[i], 30 + i * 206, 118, 196, 304, 8);
+    ddLogo(c, logo, W / 2, 520, 110, T, "c"); ddTag(c, head, W / 2, 760, T, n, -0.04); ddPct(c, pc, W / 2, 1040, 280, T);
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], W - 70 - (i + 1) * 300 - i * 20 + 20, 1090, 300, 340, T, false, i === hot);
+    ddWhen(c, when, 1550, W, T); ddFeats(c, 1670, W, T, 3); ddCall(c, call, 1810, W, T);
+  } else if (L === 8){ // tickets: each plan a ticket with a torn edge
+    ddLogo(c, logo, W / 2, 70, 140, T, "c"); ddTag(c, head, W / 2, 420, T, n + 1, 0.04); ddPct(c, pc, W / 2, 720, 320, T);
+    dFont(c, 50, "900"); c.fillStyle = T.ink; c.fillText("على جميع الاشتراكات", W / 2, 820);
+    for (i = 0; i < 3; i++){ y = 880 + i * 190; ddPlan(c, plans[i], 90, y, W - 180, 160, T, true, i === hot);
+      c.save(); c.globalCompositeOperation = "destination-out"; c.beginPath(); c.arc(90, y + 80, 26, 0, 7); c.arc(W - 90, y + 80, 26, 0, 7); c.fill(); c.restore();
+      c.setLineDash([12, 12]); c.strokeStyle = T.line; c.lineWidth = 3; c.beginPath(); c.moveTo(W - 330, y + 20); c.lineTo(W - 330, y + 140); c.stroke(); c.setLineDash([]); }
+    ddWhen(c, when, 1520, W, T); ddCrests(c, crests, 1580, W, 96, 6); ddCall(c, call, 1820, W, T);
+  } else { // L 9: diagonal split, the % turned, plans below
+    c.save(); c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.moveTo(0, 900); c.lineTo(W, 620); c.lineTo(W, H); c.lineTo(0, H); c.fill(); c.restore();
+    if (pics.length) ddStrip(c, pics, 0, 420, W, T, 3);
+    ddLogo(c, logo, W - 90, pics.length ? 330 : 90, 120, T, "r");
+    c.save(); c.translate(W / 2, 760); c.rotate(-0.12); ddPct(c, pc, 0, 0, 330, T); c.restore();
+    ddTag(c, head, 330, 470, T, n + 6, -0.12);
+    for (i = 0; i < 3; i++) ddPlan(c, plans[i], W - 70 - (i + 1) * 300 - i * 20 + 20, 1000, 300, 340, T, false, i === hot);
+    ddWhen(c, when, 1450, W, T); ddCrests(c, crests, 1520, W, 100, 6); ddCall(c, call, 1800, W, T);
+  }
+  return cv;
+}
+// Which designs come next: never the same one twice until all of that mood have come.
+function ddNext(mood, count){
+  var pool = []; for (var i = 0; i < 130; i++) if (mood === "الكل" || DD_THEMES[Math.floor(i / 10)].m === mood) pool.push(i);
+  var seen = []; try { seen = JSON.parse(localStorage.getItem("ddSeen") || "[]"); } catch (e) {}
+  var left = pool.filter(function(i){ return seen.indexOf(i) < 0; });
+  if (left.length < count){ seen = seen.filter(function(i){ return pool.indexOf(i) < 0; }); left = pool.slice(); }
+  left.sort(function(){ return Math.random() - 0.5; });
+  var out = left.slice(0, count); try { localStorage.setItem("ddSeen", JSON.stringify(seen.concat(out))); } catch (e) {}
+  return out;
+}
+function ddMood(){ var v = "الكل"; try { v = localStorage.getItem("ddMood") || "الكل"; } catch (e) {} return DD_MOODS.indexOf(v) >= 0 ? v : "الكل"; }
 // ---- a discount poster (1080×1920, for the status): its own look, unlike the other ads. Black and gold, the
 // percentage huge, the three plans on cards (old price struck), how long it lasts on a red ribbon, and real
 // pictures: the newest series and films of the servers, and the teams and competitions of today and tomorrow.
