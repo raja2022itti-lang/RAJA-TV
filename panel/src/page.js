@@ -420,8 +420,67 @@ function pick(list, hour){ return list[hour % list.length]; }
 var OF = { ads: [] };
 function viewOffers(main){
   main.innerHTML = '<h2>عروض خاصة</h2><div class="small muted">6 عروض كل مرة من أكثر من 1200 عرض، وما يتكرر عرض إلا بعد ما تطلع كلها. الأسعار من «أسعار الاشتراكات» في الإعدادات.</div>' +
+    discountCard() +
     '<div id="ores" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم العرض…</div></div>';
+  wireDiscount();
   if (OF.ads.length) showOffers(); else makeOffers();
+}
+// ---- «خصم على جميع الاشتراكات»: one percentage (50 to 88) taken off every plan's price, with its posters and message.
+function discountPct(){ var v = 70; try { v = +localStorage.getItem("discountPct") || 70; } catch (e) {} return Math.min(88, Math.max(50, Math.round(v))); }
+function discountPlans(pc){
+  var P = S.data.prices || {};
+  return [["سنة", +P.year || 150], ["6 شهور", +P.half || 100], ["3 شهور", +P.quarter || 65]].map(function(p){
+    return { name: p[0], old: p[1], now: Math.max(1, Math.round(p[1] * (100 - pc) / 100)) };
+  });
+}
+function discountCard(){
+  var pc = discountPct();
+  return '<div class="card" style="margin-top:12px"><b>🏷️ خصم على جميع الاشتراكات</b>' +
+    '<div class="small muted">اختر نسبة الخصم من 50٪ إلى 88٪، وتنطبق على السنة و6 شهور و3 شهور (من «أسعار الاشتراكات» في الإعدادات).</div>' +
+    '<div class="row" style="gap:10px;align-items:center;margin-top:10px">' +
+    '<input id="dpRange" type="range" min="50" max="88" step="1" value="' + pc + '" style="flex:1">' +
+    '<input id="dpNum" type="number" min="50" max="88" step="1" value="' + pc + '" style="width:72px;text-align:center"><b>٪</b></div>' +
+    '<div id="dpList" class="small" style="margin-top:8px"></div>' +
+    '<div class="row" style="gap:8px;margin-top:10px"><button class="btn acc" style="flex:1" id="dpMake">🎨 صمّم بوسترات الخصم</button><button class="btn" id="dpCopy">📋 نسخ الرسالة</button></div></div>';
+}
+function discountText(pc){
+  var L = ["🔥 خصم " + pc + "٪ على جميع اشتراكات RAJA TV 🔥", ""];
+  discountPlans(pc).forEach(function(p){ L.push("📦 " + p.name + ": بدل " + p.old + " ريال صار بـ " + p.now + " ريال"); });
+  L.push("", "📺 قنوات ⚽ مباريات 🎬 أفلام 🍿 مسلسلات", "⏳ العرض لفترة محدودة", "📩 راسلنا الحين واحجز العرض");
+  if (S.data.downloader_code) L.push("⬇️ كود التطبيق في Downloader: " + S.data.downloader_code);
+  return L.join("\n");
+}
+function wireDiscount(){
+  var r = document.getElementById("dpRange"), n = document.getElementById("dpNum"), list = document.getElementById("dpList");
+  if (!r) return;
+  function set(v, from){
+    v = Math.min(88, Math.max(50, Math.round(+v || 70)));
+    if (from !== r) r.value = v; if (from !== n) n.value = v;
+    try { localStorage.setItem("discountPct", v); } catch (e) {}
+    list.innerHTML = discountPlans(v).map(function(p){ return '<div>📦 ' + esc(p.name) + ': <s class="muted">' + p.old + '</s> ← <b style="color:var(--acc)">' + p.now + ' ريال</b></div>'; }).join("");
+  }
+  r.oninput = function(){ set(r.value, r); };
+  n.oninput = function(){ if (n.value !== "") set(n.value, n); };
+  n.onchange = function(){ set(n.value, null); };
+  set(discountPct(), null);
+  document.getElementById("dpCopy").onclick = function(){ copyText(discountText(discountPct()), this); };
+  document.getElementById("dpMake").onclick = function(){
+    var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تصميم بوسترات الخصم…</div>';
+    var pc = discountPct(), logo = new Image();
+    logo.onload = logo.onerror = function(){
+      try {
+        var L = logo.complete && logo.naturalWidth ? logo : null, P = S.data.prices || {}, text = discountText(pc);
+        var heads = ["خصم " + pc + "٪ على جميع الاشتراكات", "خصم " + pc + "٪", "وفّر " + pc + "٪"];
+        OF.ads = discountPlans(pc).map(function(p, i){
+          return keep(adOffer(L, P, { kind: 0, head: heads[i], plan: "اشتراك " + p.name, old: p.old, now: p.now, note: "خصم " + pc + "٪ على جميع الاشتراكات", when: "العرض لفترة محدودة" }, i % 2, (i * 4) % 12));
+        });
+        OF.texts = OF.ads.map(function(){ return text; });
+        OF.prices = keep(adPrices(L, P, isFriday()));
+        showOffers();
+      } catch (e) { if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>'; }
+    };
+    logo.src = "/mark.webp";
+  };
 }
 function makeOffers(){
   var logo = new Image();
