@@ -882,14 +882,18 @@ function cpCall(c, text, x, y, w, a){
   dFont(c, 54, "900"); c.fillStyle = "#FFFFFF"; c.textAlign = "center"; c.fillText(text, x, y + 16);
 }
 // The plans: as rows (name | old struck | new) or as cards.
-function cpRows(c, plans, x, y, w, h, gap, a){
+function cpRows(c, plans, x, y, w, h, gap, a, end){
+  if (end && plans.length) h = Math.max(56, Math.min(h, Math.floor((end - y) / plans.length) - gap));
   plans.forEach(function(p, i){
     var yy = y + i * (h + gap), k = h / 150; c.fillStyle = "rgba(12,12,12,.82)"; roundRect(x, c, yy, w, h, 26 * k); c.fill(); c.lineWidth = 4; c.strokeStyle = cpGold(c, yy, yy + h); c.stroke();
     c.textAlign = "right"; dFont(c, Math.round(52 * k), "900"); c.fillStyle = "#FFFFFF"; fit(c, p.name, w * 0.5, Math.round(52 * k), "900"); c.fillText(p.name, x + w - 34, yy + h / 2 + 18 * k);
-    c.textAlign = "left"; c.direction = "ltr"; dFont(c, Math.round(40 * k), "800"); c.fillStyle = "#B9BCC6"; var o = p.old + " ريال"; c.fillText(o, x + 36, yy + h / 2 - 12 * k);
-    var ow = c.measureText(o).width; c.strokeStyle = "#FF2D3D"; c.lineWidth = 5; c.beginPath(); c.moveTo(x + 30, yy + h / 2 - 18 * k); c.lineTo(x + 42 + ow, yy + h / 2 - 34 * k); c.stroke();
-    dFont(c, Math.round(84 * k), "900"); c.fillStyle = cpGold(c, yy + h / 2, yy + h - 10); c.fillText(String(p.now), x + 36, yy + h - 22 * k); var nw = c.measureText(String(p.now)).width;
-    dFont(c, Math.round(38 * k), "800"); c.fillText("ريال", x + 50 + nw, yy + h - 28 * k); c.direction = "rtl"; c.textAlign = "center";
+    // New price (big, gold) and «ريال», then the old price struck through, on one line.
+    var base = yy + h / 2 + 30 * k; c.textAlign = "left"; c.direction = "ltr";
+    dFont(c, Math.round(84 * k), "900"); c.fillStyle = cpGold(c, yy + 10, yy + h - 10); c.fillText(String(p.now), x + 36, base); var nw = c.measureText(String(p.now)).width;
+    dFont(c, Math.round(36 * k), "800"); c.fillText("ريال", x + 48 + nw, base - 4 * k); var rw = c.measureText("ريال").width;
+    dFont(c, Math.round(42 * k), "800"); c.fillStyle = "#B9BCC6"; var o = String(p.old), ox = x + 84 + nw + rw; c.fillText(o, ox, base - 6 * k);
+    var ow = c.measureText(o).width; c.strokeStyle = "#FF2D3D"; c.lineWidth = Math.max(3, 5 * k); c.beginPath(); c.moveTo(ox - 6, base - 14 * k); c.lineTo(ox + ow + 6, base - 34 * k); c.stroke();
+    c.direction = "rtl"; c.textAlign = "center";
   });
   return y + plans.length * (h + gap);
 }
@@ -925,7 +929,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     cpHero(c, 40, 520, W - 80, 380, players, seed);
     y = 940; c.save(); c.fillStyle = "rgba(0,0,0,.6)"; roundRect(140, c, y - 62, W - 280, 90, 45); c.fill(); c.restore();
     dFont(c, 54, "900"); c.fillStyle = "#FFFFFF"; c.fillText("خصم " + pc + "% على جميع الاشتراكات", W / 2, y);
-    y = cpRows(c, plans, 90, 1000, W - 180, rowH, gap, M.a);
+    y = cpRows(c, plans, 90, 1000, W - 180, rowH, gap, M.a, H - 200);
     cpCall(c, "اشترك الآن", W / 2, Math.min(H - 120, y + 120), 520, M.a);
   } else if (tpl === 1){ // lightning, a film strip of posters in flames, «خصومات تصل إلى» and a huge gold %
     cpBolt(c, W + 40, 120, 1300, 2.2, seed, M.a); cpBolt(c, W - 60, 900, 900, 2.6, seed + 4, M.a); cpBolt(c, -40, 1300, 800, -0.4, seed + 8, M.a);
@@ -936,7 +940,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     cpLogo(c, logo, W - 230, 70, 140);
     dFont(c, 66, "900"); c.fillStyle = cpGold(c, 820, 900); c.fillText("خصومات تصل إلى", W / 2, 900);
     cpPct(c, pc, W / 2, 1170, 300); cpRibbon(c, "على جميع الاشتراكات", W / 2, 1260, 760, seed, -0.03);
-    y = plans.length <= 3 && plans.length > 1 ? cpCards(c, plans, 1330, W, M.a) : cpRows(c, plans, 90, 1330, W - 180, rowH, gap, M.a);
+    y = plans.length <= 3 && plans.length > 1 ? cpCards(c, plans, 1330, W, M.a) : cpRows(c, plans, 90, 1330, W - 180, rowH, gap, M.a, H - 240);
     dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText(M.sub, W / 2, Math.min(H - 200, y + 80));
     cpCall(c, "اشترك الآن", W / 2, H - 90, 480, M.a);
   } else if (tpl === 2){ // series: posters in slanted panels with gold dividers, silver head, gold badge
@@ -949,7 +953,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     cpSparks(c, W, H, seed, M.a); cpLogo(c, logo, W / 2, 700, 120);
     cpBig(c, M.head, W / 2, 1080, 128, cpSilver(c, 960, 1080));
     c.save(); c.translate(W / 2, 1170); c.rotate(-0.03); c.fillStyle = cpGold(c, -55, 55); roundRect(-360, c, -55, 720, 100, 18); c.fill(); dFont(c, 50, "900"); c.fillStyle = "#1A1000"; c.fillText("خصومات تصل إلى " + pc + "%", 0, 16); c.restore();
-    y = cpRows(c, plans, 90, 1260, W - 180, 140, 16, M.a);
+    y = cpRows(c, plans, 90, 1260, W - 180, 140, 16, M.a, H - 190);
     c.save(); c.shadowColor = hexA(M.a, 0.8); c.shadowBlur = 30; c.fillStyle = M.a; roundRect(W / 2 - 250, c, H - 160, 500, 110, 55); c.fill(); c.restore();
     c.lineWidth = 5; c.strokeStyle = cpGold(c, H - 160, H - 50); roundRect(W / 2 - 250, c, H - 160, 500, 110, 55); c.stroke(); dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText("اشترك الآن", W / 2, H - 86);
   } else if (tpl === 3){ // the gold ribbon classic, a faint wall of posters, features
@@ -958,7 +962,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     cpLogo(c, logo, W / 2, 60, 170);
     c.save(); c.translate(W / 2, 520); c.rotate(-0.04); c.fillStyle = cpGold(c, -55, 55); roundRect(-300, c, -55, 600, 100, 20); c.fill(); dFont(c, 56, "900"); c.fillStyle = "#1A1000"; c.fillText(M.k === "فرصة لا تتكرر" ? "فرصة لا تتكرر" : "خصم حتى", 0, 18); c.restore();
     cpPct(c, pc, W / 2, 860, 330); cpRibbon(c, "على جميع الاشتراكات", W / 2, 950, 840, seed + 2, 0.03);
-    y = plans.length <= 3 && plans.length > 1 ? cpCards(c, plans, 1060, W, M.a) : cpRows(c, plans, 90, 1060, W - 180, rowH, gap, M.a);
+    y = plans.length <= 3 && plans.length > 1 ? cpCards(c, plans, 1060, W, M.a) : cpRows(c, plans, 90, 1060, W - 180, rowH, gap, M.a, H - 260);
     dFont(c, 40, "800"); c.fillStyle = "#F2E2B0"; c.fillText("⚡ " + M.sub + "    ✔ جودة عالية    ✔ سيرفرات متعددة", W / 2, Math.min(H - 220, y + 90));
     cpCall(c, "لا تفوّت الفرصة", W / 2, H - 110, 560, M.a);
   } else { // splash: a picture band, the mood's colour splashed behind a white %, rows, a brush note
@@ -969,7 +973,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     dFont(c, 44, "800"); c.fillStyle = "#FFFFFF"; c.fillText("كل قنواتك ومحتواك في مكان واحد", W / 2, 560);
     cpRibbon(c, "خصومات تصل إلى", W / 2, 650, 640, seed, -0.03);
     ddBrush(c, 70, 700, W - 140, 290, M.a, seed + 9, -0.02); cpBig(c, pc + "%", W / 2, 940, 260, "#FFFFFF", true);
-    y = cpRows(c, plans, 90, 1030, W - 180, rowH, gap, M.a);
+    y = cpRows(c, plans, 90, 1030, W - 180, rowH, gap, M.a, H - 330);
     cpRibbon(c, "الخصم يطبق على جميع الاشتراكات", W / 2, Math.min(H - 250, y + 80), 880, seed + 11, -0.03);
     cpCall(c, "اشترك الآن", W / 2, H - 100, 460, M.a);
   }
