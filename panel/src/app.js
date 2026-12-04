@@ -14,6 +14,7 @@ import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
 import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
 import { ART_JPG_B64 } from "./art.js";
+import { STUDIO_PAGE } from "./studio.js";
 import { smartFetch } from "./sockfetch.js";
 import { blockedMatch } from "./blocked.js";
 
@@ -281,6 +282,7 @@ export class PanelApp {
       if (path === "/icon.png" || path === "/favicon.ico") return this.icon();
       // A team logo from ESPN's image host, kept at the edge (the shared match pictures need it from here).
       if (path === "/crest") return await this.crest(url.searchParams.get("u"));
+      if (path === "/studio") return new Response(STUDIO_PAGE, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
       const art = path.match(/^\/art\/([1-9])\.jpg$/);
       if (art && ART_JPG_B64[+art[1] - 1]) {
         const bytes = Uint8Array.from(atob(ART_JPG_B64[+art[1] - 1]), (c) => c.charCodeAt(0));

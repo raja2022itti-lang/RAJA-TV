@@ -769,7 +769,14 @@ var CP_MOODS = [
   { k: "عائلي", head: "عرض العائلة", sub: "محتوى لكل أفراد البيت", a: "#2EC4B6", pics: "series" },
   { k: "فرصة لا تتكرر", head: "فرصة لا تتكرر", sub: "العرض لفترة محدودة جداً", a: "#E3001B", pics: "mix" }
 ];
-var CP_TPL = ["الملعب", "البرق", "المسلسلات", "الشريط الذهبي", "البقعة"];
+var CP_TPL = ["الملعب", "البرق", "المسلسلات", "الشريط الذهبي", "البقعة", "المواجهة", "Match Day", "النهائي", "السينما"];
+// Kit colours of clubs and national teams (colours only, no badges): the players' shirts take them.
+var CP_KITS = [
+  { n: "الهلال", a: "#1450B4", b: "#FFFFFF" }, { n: "النصر", a: "#FFD100", b: "#1B2F8F" }, { n: "الاتحاد", a: "#FFD100", b: "#111111" }, { n: "الأهلي", a: "#00813F", b: "#FFFFFF" },
+  { n: "الشباب", a: "#FFFFFF", b: "#D71920" }, { n: "ريال مدريد", a: "#F4F4F4", b: "#C9A227" }, { n: "برشلونة", a: "#A50044", b: "#004D98" }, { n: "ليفربول", a: "#C8102E", b: "#F2F2F2" },
+  { n: "مانشستر سيتي", a: "#6CABDD", b: "#FFFFFF" }, { n: "السعودية", a: "#006C35", b: "#FFFFFF" }, { n: "الأرجنتين", a: "#75AADB", b: "#FFFFFF" }, { n: "البرازيل", a: "#FFDC02", b: "#009C3B" },
+  { n: "إسبانيا", a: "#C60B1E", b: "#FFC400" }, { n: "فرنسا", a: "#0A2A66", b: "#FFFFFF" }, { n: "المغرب", a: "#C1272D", b: "#006233" }, { n: "مصر", a: "#CE1126", b: "#FFFFFF" }
+];
 var CP_PLANS = [["y", "سنة"], ["h", "6 أشهر"], ["q", "3 أشهر"]];
 var CP_DEFAULT = [{ y: 300, h: 250, q: 120 }, { y: 150, h: 150, q: 80 }, { y: "", h: 100, q: 65 }];
 function cpGet(k, d){ try { var v = JSON.parse(localStorage.getItem("cp_" + k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -821,31 +828,43 @@ var CP_POSES = {
   kick: { h: [0, 0.92], s: [0, 0.8], p: [0, 0.5], l: [[[-0.16, 0.78], [-0.31, 0.86]], [[0.15, 0.72], [0.29, 0.8]], [[-0.05, 0.27], [-0.06, 0.02]], [[0.19, 0.44], [0.39, 0.49]]], ball: [0.52, 0.5] },
   win: { h: [0, 0.9], s: [0, 0.79], p: [0, 0.5], l: [[[-0.15, 0.93], [-0.22, 1.08]], [[0.15, 0.93], [0.22, 1.08]], [[-0.08, 0.27], [-0.13, 0.02]], [[0.08, 0.27], [0.13, 0.02]]] }
 };
-function cpAthlete(c, cx, gy, s, pose, flip){
+function cpAthlete(c, cx, gy, s, pose, flip, kit){
   var P = CP_POSES[pose], X = function(v){ return cx + (flip ? -v[0] : v[0]) * s; }, Y = function(v){ return gy - v[1] * s; };
   var g = c.createLinearGradient(0, gy - s, 0, gy); g.addColorStop(0, "#FFF1B8"); g.addColorStop(0.5, "#E2B24C"); g.addColorStop(1, "#8C5E14");
   c.save(); c.lineCap = "round"; c.lineJoin = "round"; c.shadowColor = "rgba(247,212,106,.8)"; c.shadowBlur = s * 0.08; c.strokeStyle = g; c.fillStyle = g;
-  c.lineWidth = s * 0.13; c.beginPath(); c.moveTo(X(P.s), Y(P.s)); c.lineTo(X(P.p), Y(P.p)); c.stroke();
-  c.lineWidth = s * 0.08; P.l.forEach(function(l, i){ var from = i < 2 ? P.s : P.p; c.beginPath(); c.moveTo(X(from), Y(from)); c.lineTo(X(l[0]), Y(l[0])); c.lineTo(X(l[1]), Y(l[1])); c.stroke(); });
+  var limb = function(l, from, w, col){ c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.moveTo(X(from), Y(from)); c.lineTo(X(l[0]), Y(l[0])); c.lineTo(X(l[1]), Y(l[1])); c.stroke(); };
+  var body = function(w, col){ c.lineWidth = w; c.strokeStyle = col; c.beginPath(); c.moveTo(X(P.s), Y(P.s)); c.lineTo(X(P.p), Y(P.p)); c.stroke(); };
+  if (kit){ // a gold edge, then the shirt (body and arms) and the shorts and socks (legs) in the team's colours
+    body(s * 0.16, g); P.l.forEach(function(l, i){ limb(l, i < 2 ? P.s : P.p, s * 0.105, g); });
+    c.shadowBlur = 0; body(s * 0.13, kit.a); P.l.forEach(function(l, i){ limb(l, i < 2 ? P.s : P.p, s * 0.08, i < 2 ? kit.a : kit.b); }); c.fillStyle = g;
+  } else { body(s * 0.13, g); P.l.forEach(function(l, i){ limb(l, i < 2 ? P.s : P.p, s * 0.08, g); }); }
   c.beginPath(); c.arc(X(P.h), Y(P.h), s * 0.075, 0, 7); c.fill();
   if (P.ball){ c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(X(P.ball), Y(P.ball), s * 0.06, 0, 7); c.fill(); }
   c.restore();
 }
 // The players in a band of the poster: uploaded pictures side by side on a slant (fading at the foot), else three figures.
-function cpHero(c, x, y, w, h, players, seed, alpha){
+function cpHero(c, x, y, w, h, players, seed, alpha, kit){
   c.save(); c.globalAlpha = alpha || 1;
   if (players.length){
     var n = Math.min(3, players.length), pw = w / n;
     for (var i = 0; i < n; i++){ var im = players[(i + seed) % players.length], x0 = x + i * pw;
       c.save(); c.beginPath(); c.moveTo(x0 + 50, y); c.lineTo(x0 + pw + 50, y); c.lineTo(x0 + pw - 50, y + h); c.lineTo(x0 - 50, y + h); c.closePath(); c.clip();
-      var s = Math.max((pw + 100) / im.naturalWidth, h / im.naturalHeight); c.drawImage(im, x0 - 50 + (pw + 100 - im.naturalWidth * s) / 2, y + (h - im.naturalHeight * s) * 0.2, im.naturalWidth * s, im.naturalHeight * s); c.restore();
+      var s = Math.max((pw + 100) / im.naturalWidth, h / im.naturalHeight); c.drawImage(im, x0 - 50 + (pw + 100 - im.naturalWidth * s) / 2, y + (h - im.naturalHeight * s) * 0.2, im.naturalWidth * s, im.naturalHeight * s);
+      cpTint(c, x0 - 60, y, pw + 120, h, kit); c.restore();
       if (i){ c.strokeStyle = cpGold(c, y, y + h); c.lineWidth = 6; c.beginPath(); c.moveTo(x0 + 50, y); c.lineTo(x0 - 50, y + h); c.stroke(); } }
     var f = c.createLinearGradient(0, y + h * 0.55, 0, y + h); f.addColorStop(0, "rgba(6,6,6,0)"); f.addColorStop(1, "rgba(6,6,6,1)"); c.fillStyle = f; c.fillRect(x, y + h * 0.55, w, h * 0.45 + 2);
   } else {
     var poses = [["run", false], ["kick", true], ["win", false]], sz = Math.min(h * 0.86, w / 3.2);
-    poses.forEach(function(q, i){ cpAthlete(c, x + w * (0.2 + i * 0.3), y + h * (i === 1 ? 0.96 : 0.9), i === 1 ? sz * 1.12 : sz, q[0], q[1]); });
+    poses.forEach(function(q, i){ cpAthlete(c, x + w * (0.2 + i * 0.3), y + h * (i === 1 ? 0.96 : 0.9), i === 1 ? sz * 1.12 : sz, q[0], q[1], kit); });
   }
   c.restore();
+}
+// A team's colour laid over the lower part of a picture (where the shirt is), keeping its light and shade.
+// An approximation: the shirt takes the colour, and so does what is around it at that height.
+function cpTint(c, x, y, w, h, kit){
+  if (!kit) return;
+  var g = c.createLinearGradient(0, y + h * 0.35, 0, y + h * 0.6); g.addColorStop(0, hexA(kit.a, 0)); g.addColorStop(1, hexA(kit.a, 0.85));
+  c.save(); c.globalCompositeOperation = "color"; c.fillStyle = g; c.fillRect(x, y + h * 0.35, w, h * 0.65); c.restore();
 }
 function cpGold(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFF4C2"); g.addColorStop(0.35, "#F7D46A"); g.addColorStop(0.65, "#D9A63A"); g.addColorStop(1, "#8C5E14"); return g; }
 function cpSilver(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.5, "#E6E8EE"); g.addColorStop(1, "#9AA0AE"); return g; }
@@ -928,7 +947,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
   var pics = A.pics || [], crests = A.crests || [], sportFirst = M.pics === "sport", y, i;
-  var nRows = Math.max(1, plans.length), rowH = nRows > 3 ? Math.max(84, Math.floor(470 / nRows) - 10) : 150, gap = nRows > 3 ? 10 : 18, players = A.players || [];
+  var nRows = Math.max(1, plans.length), rowH = nRows > 3 ? Math.max(84, Math.floor(470 / nRows) - 10) : 150, gap = nRows > 3 ? 10 : 18, players = A.players || [], kit = A.kit || null, kit2 = A.kit2 || null, cast = A.cast || [];
   cpBg(c, W, H, M.a);
   if (tpl === 0){ // stadium, diagonal slashes, crests or posters, the mood's head in gold
     cpStadium(c, W, H);
@@ -937,7 +956,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     cpSparks(c, W, H, seed, M.a);
     cpLogo(c, logo, W / 2, 50, 150);
     cpBig(c, M.head, W / 2, 500, 120, cpGold(c, 390, 500));
-    cpHero(c, 40, 520, W - 80, 380, players, seed);
+    cpHero(c, 40, 520, W - 80, 380, players, seed, 1, kit);
     y = 940; c.save(); c.fillStyle = "rgba(0,0,0,.6)"; roundRect(140, c, y - 62, W - 280, 90, 45); c.fill(); c.restore();
     dFont(c, 54, "900"); c.fillStyle = "#FFFFFF"; c.fillText("خصم " + pc + "% على جميع الاشتراكات", W / 2, y);
     y = cpRows(c, plans, 90, 1000, W - 180, rowH, gap, M.a, H - 200);
@@ -947,7 +966,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     c.save(); c.translate(260, 520); c.rotate(-0.22); c.fillStyle = "rgba(0,0,0,.8)"; c.fillRect(-330, -230, 760, 460);
     for (i = 0; i < 12; i++){ c.fillStyle = "rgba(255,255,255,.65)"; c.fillRect(-310 + i * 62, -215, 30, 18); c.fillRect(-310 + i * 62, 197, 30, 18); }
     for (i = 0; i < Math.min(3, pics.length); i++) dCover(c, pics[i], -300 + i * 245, -180, 230, 360, 6);
-    c.restore(); cpHero(c, W / 2 - 20, 330, W / 2 + 20, 470, players.length ? [players[seed % players.length]] : [], seed); cpSparks(c, W, H, seed, "#FFB347");
+    c.restore(); cpHero(c, W / 2 - 20, 330, W / 2 + 20, 470, players.length ? [players[seed % players.length]] : [], seed, 1, kit); cpSparks(c, W, H, seed, "#FFB347");
     cpLogo(c, logo, W - 230, 70, 140);
     dFont(c, 66, "900"); c.fillStyle = cpGold(c, 820, 900); c.fillText("خصومات تصل إلى", W / 2, 900);
     cpPct(c, pc, W / 2, 1170, 300); cpRibbon(c, "على جميع الاشتراكات", W / 2, 1260, 760, seed, -0.03);
@@ -960,7 +979,7 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
       var im = pics[i], s = Math.max((pw + 120) / im.naturalWidth, 820 / im.naturalHeight); c.drawImage(im, i * pw - 60 + (pw + 120 - im.naturalWidth * s) / 2, (820 - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s); c.restore();
       if (i){ c.strokeStyle = cpGold(c, 0, 820); c.lineWidth = 8; c.beginPath(); c.moveTo(i * pw + 60, 0); c.lineTo(i * pw - 60, 820); c.stroke(); } }
     var f = c.createLinearGradient(0, 520, 0, 860); f.addColorStop(0, "rgba(0,0,0,0)"); f.addColorStop(1, "#060606"); c.fillStyle = f; c.fillRect(0, 520, W, 340);
-    if (!players.length) cpHero(c, 60, 260, W - 120, 440, [], seed);
+    if (!players.length) cpHero(c, 60, 260, W - 120, 440, [], seed, 1, kit);
     cpSparks(c, W, H, seed, M.a); cpLogo(c, logo, W / 2, 700, 120);
     cpBig(c, M.head, W / 2, 1080, 128, cpSilver(c, 960, 1080));
     c.save(); c.translate(W / 2, 1170); c.rotate(-0.03); c.fillStyle = cpGold(c, -55, 55); roundRect(-360, c, -55, 720, 100, 18); c.fill(); dFont(c, 50, "900"); c.fillStyle = "#1A1000"; c.fillText("خصومات تصل إلى " + pc + "%", 0, 16); c.restore();
@@ -969,17 +988,66 @@ function campaignPoster(tpl, logo, M, pc, plans, A, seed){
     c.lineWidth = 5; c.strokeStyle = cpGold(c, H - 160, H - 50); roundRect(W / 2 - 250, c, H - 160, 500, 110, 55); c.stroke(); dFont(c, 56, "900"); c.fillStyle = "#FFFFFF"; c.fillText("اشترك الآن", W / 2, H - 86);
   } else if (tpl === 3){ // the gold ribbon classic, a faint wall of posters, features
     ddHype(c, W, H, { a: "#F7D46A" }, pics, seed);
-    cpHero(c, 0, 300, W, 700, players, seed, players.length ? 0.75 : 0.45);
+    cpHero(c, 0, 300, W, 700, players, seed, players.length ? 0.75 : 0.45, kit);
     cpLogo(c, logo, W / 2, 60, 170);
     c.save(); c.translate(W / 2, 520); c.rotate(-0.04); c.fillStyle = cpGold(c, -55, 55); roundRect(-300, c, -55, 600, 100, 20); c.fill(); dFont(c, 56, "900"); c.fillStyle = "#1A1000"; c.fillText(M.k === "فرصة لا تتكرر" ? "فرصة لا تتكرر" : "خصم حتى", 0, 18); c.restore();
     cpPct(c, pc, W / 2, 860, 330); cpRibbon(c, "على جميع الاشتراكات", W / 2, 950, 840, seed + 2, 0.03);
     y = plans.length <= 3 && plans.length > 1 ? cpCards(c, plans, 1060, W, M.a) : cpRows(c, plans, 90, 1060, W - 180, rowH, gap, M.a, H - 260);
     dFont(c, 40, "800"); c.fillStyle = "#F2E2B0"; c.fillText("⚡ " + M.sub + "    ✔ جودة عالية    ✔ سيرفرات متعددة", W / 2, Math.min(H - 220, y + 90));
     cpCall(c, "لا تفوّت الفرصة", W / 2, H - 110, 560, M.a);
+  } else if (tpl === 5){ // face-off: two slanted panels in the two teams' colours, a player in each, VS between
+    var k1 = kit || { a: "#1450B4", b: "#FFFFFF" }, k2 = kit2 || { a: "#C8102E", b: "#FFFFFF" };
+    [[k1, 0], [k2, 1]].forEach(function(q){ var right = q[1] === 0;
+      c.save(); c.beginPath(); if (right){ c.moveTo(W / 2 + 40, 300); c.lineTo(W, 300); c.lineTo(W, 1060); c.lineTo(W / 2 - 40, 1060); } else { c.moveTo(0, 300); c.lineTo(W / 2 + 30, 300); c.lineTo(W / 2 - 50, 1060); c.lineTo(0, 1060); } c.closePath(); c.clip();
+      var bg = c.createLinearGradient(0, 300, 0, 1060); bg.addColorStop(0, hexA(q[0].a, 0.95)); bg.addColorStop(1, hexA(q[0].a, 0.35)); c.fillStyle = bg; c.fillRect(0, 300, W, 760);
+      var im = players[(seed + q[1]) % Math.max(1, players.length)];
+      if (players.length && im){ var sc = Math.max(560 / im.naturalWidth, 760 / im.naturalHeight); c.drawImage(im, (right ? W / 2 : 0) + (560 - im.naturalWidth * sc) / 2 - (right ? 0 : 20), 300 + (760 - im.naturalHeight * sc) * 0.15, im.naturalWidth * sc, im.naturalHeight * sc); cpTint(c, right ? W / 2 - 40 : 0, 300, W / 2 + 40, 760, q[0]); }
+      else cpAthlete(c, right ? W * 0.75 : W * 0.25, 1040, 640, right ? "win" : "run", right, q[0]);
+      c.restore(); });
+    var fd = c.createLinearGradient(0, 860, 0, 1080); fd.addColorStop(0, "rgba(6,6,6,0)"); fd.addColorStop(1, "#060606"); c.fillStyle = fd; c.fillRect(0, 860, W, 220);
+    cpLogo(c, logo, W / 2, 40, 110); dFont(c, 54, "900"); c.fillStyle = "#FFFFFF"; c.fillText(M.head, W / 2, 270);
+    cpBig(c, "VS", W / 2, 760, 200, cpSilver(c, 600, 760), true);
+    c.save(); c.translate(W / 2, 1110); c.fillStyle = cpGold(c, -55, 55); roundRect(-330, c, -55, 660, 100, 50); c.fill(); dFont(c, 52, "900"); c.fillStyle = "#1A1000"; c.fillText("خصم " + pc + "% على الاشتراكات", 0, 16); c.restore();
+    y = cpRows(c, plans, 90, 1200, W - 180, rowH, gap, M.a, H - 190); cpCall(c, "اشترك الآن", W / 2, H - 95, 460, M.a);
+  } else if (tpl === 6){ // match day: team-coloured brush streaks, a player, MATCH in big letters with «Day» written over it
+    var kk = kit || { a: M.a, b: "#E2B24C" };
+    ddBrush(c, -150, 200, W + 300, 260, hexA(kk.a, 0.75), seed, -0.5); ddBrush(c, -150, 520, W + 300, 200, hexA(kk.b === "#FFFFFF" ? "#E2B24C" : kk.b, 0.6), seed + 4, 0.45);
+    cpSparks(c, W, H, seed, kk.a); cpHero(c, 80, 140, W - 160, 640, players.slice(0, 1).length ? [players[seed % players.length]] : [], seed, 1, kit);
+    cpLogo(c, logo, W - 150, 40, 90);
+    c.save(); c.direction = "ltr"; dFont(c, 230, "900"); c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.9)"; c.fillStyle = "rgba(255,255,255,.92)"; c.fillText("MATCH", W / 2, 960);
+    c.font = "italic 700 190px \"Snell Roundhand\", \"Brush Script MT\", \"Segoe Script\", cursive"; c.fillStyle = "#E2B24C"; c.fillText("Day", W / 2 + 90, 1010); c.restore();
+    dFont(c, 50, "900"); c.fillStyle = "#FFFFFF"; c.fillText(M.head + " · خصم " + pc + "%", W / 2, 1110);
+    y = cpRows(c, plans, 90, 1170, W - 180, rowH, gap, M.a, H - 190); cpCall(c, "اشترك الآن", W / 2, H - 95, 460, M.a);
+  } else if (tpl === 7){ // the final: paper ground, huge black letters, two team blocks with a player each, the % in a gold medal
+    c.fillStyle = "#EFEDE8"; c.fillRect(0, 0, W, H); var tx = c.createLinearGradient(0, 0, W, H); tx.addColorStop(0, "rgba(0,0,0,.03)"); tx.addColorStop(1, "rgba(0,0,0,.08)"); c.fillStyle = tx; c.fillRect(0, 0, W, H);
+    if (logo){ var lw2 = 120 * (logo.naturalWidth / logo.naturalHeight || 1); c.drawImage(logo, W / 2 - lw2 / 2, 40, lw2, 120); }
+    c.save(); c.direction = "ltr"; c.font = "italic 700 110px \"Snell Roundhand\", \"Brush Script MT\", cursive"; c.fillStyle = "#C8102E"; c.fillText("The", W / 2 - 120, 260);
+    dFont(c, 300, "900"); c.fillStyle = "#1A1A1A"; c.fillText("FINAL", W / 2, 520); c.restore();
+    var f1 = kit || { a: "#75AADB", n: "" }, f2 = kit2 || { a: "#C60B1E", n: "" };
+    [[f1, 60], [f2, W / 2 + 20]].forEach(function(q, i){ c.fillStyle = q[0].a; c.fillRect(q[1], 620, W / 2 - 80, 560);
+      var im = players[(seed + i) % Math.max(1, players.length)];
+      if (players.length && im){ c.save(); c.beginPath(); c.rect(q[1], 580, W / 2 - 80, 600); c.clip(); var sc = Math.max((W / 2 - 80) / im.naturalWidth, 600 / im.naturalHeight); c.drawImage(im, q[1] + (W / 2 - 80 - im.naturalWidth * sc) / 2, 580, im.naturalWidth * sc, im.naturalHeight * sc); cpTint(c, q[1], 580, W / 2 - 80, 600, q[0]); c.restore(); }
+      else cpAthlete(c, q[1] + (W / 2 - 80) / 2, 1160, 520, i ? "win" : "kick", !!i, q[0]); });
+    c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 30; c.fillStyle = "#1A1A1A"; c.beginPath(); c.arc(W / 2, 900, 150, 0, 7); c.fill(); c.restore();
+    c.lineWidth = 10; c.strokeStyle = cpGold(c, 750, 1050); c.beginPath(); c.arc(W / 2, 900, 150, 0, 7); c.stroke(); cpBig(c, pc + "%", W / 2, 945, 110, cpGold(c, 860, 945), true);
+    dFont(c, 46, "900"); c.fillStyle = "#1A1A1A"; c.fillText(M.head + " · على جميع الاشتراكات", W / 2, 1250);
+    y = cpRows(c, plans, 90, 1290, W - 180, rowH, gap, M.a, H - 170);
+    c.direction = "ltr"; dFont(c, 30, "700"); c.fillStyle = "#555"; c.fillText("O N E   D R E A M .   O N E   C H A M P I O N .", W / 2, H - 60); c.direction = "rtl";
+  } else if (tpl === 8){ // cinema: a dark smoky room, a light from above, the cast of the series and films
+    var beam = c.createRadialGradient(W / 2, 0, 10, W / 2, 0, 1100); beam.addColorStop(0, "rgba(255,255,240,.55)"); beam.addColorStop(0.3, "rgba(255,240,200,.12)"); beam.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = beam; c.beginPath(); c.moveTo(W / 2 - 60, 0); c.lineTo(W / 2 + 60, 0); c.lineTo(W, 1100); c.lineTo(0, 1100); c.closePath(); c.fill();
+    var room = cast.length ? cast : pics;
+    if (room.length){ var im8 = room[seed % room.length], sc8 = Math.max(W / im8.naturalWidth, 980 / im8.naturalHeight); c.save(); c.globalAlpha = 0.95; c.drawImage(im8, (W - im8.naturalWidth * sc8) / 2, 120, im8.naturalWidth * sc8, im8.naturalHeight * sc8); c.restore(); }
+    var r8 = ddRng(seed + 2); for (var q8 = 0; q8 < 14; q8++){ var sm = c.createRadialGradient(r8() * W, 200 + r8() * 900, 10, r8() * W, 200 + r8() * 900, 260); sm.addColorStop(0, "rgba(200,200,210,.10)"); sm.addColorStop(1, "rgba(200,200,210,0)"); c.fillStyle = sm; c.fillRect(0, 0, W, H); }
+    var fd8 = c.createLinearGradient(0, 760, 0, 1120); fd8.addColorStop(0, "rgba(6,6,6,0)"); fd8.addColorStop(1, "#060606"); c.fillStyle = fd8; c.fillRect(0, 760, W, 360);
+    cpLogo(c, logo, W / 2, 30, 100);
+    cpBig(c, M.k === "رياضي" ? "أقوى الأفلام والمسلسلات" : M.head, W / 2, 1060, 96, cpSilver(c, 970, 1060));
+    c.save(); c.translate(W / 2, 1150); c.fillStyle = cpGold(c, -50, 50); roundRect(-320, c, -50, 640, 92, 46); c.fill(); dFont(c, 48, "900"); c.fillStyle = "#1A1000"; c.fillText("خصومات تصل إلى " + pc + "%", 0, 16); c.restore();
+    y = cpRows(c, plans, 90, 1230, W - 180, rowH, gap, M.a, H - 190); cpCall(c, "اشترك الآن", W / 2, H - 95, 460, M.a);
   } else { // splash: a picture band, the mood's colour splashed behind a white %, rows, a brush note
     cpStadium(c, W, H);
-    if (players.length) cpHero(c, 0, 0, W, 540, players, seed, 0.95);
-    else { cpAthlete(c, 170, 520, 380, "run", false); cpAthlete(c, W - 170, 520, 380, "win", false); }
+    if (players.length) cpHero(c, 0, 0, W, 540, players, seed, 0.95, kit);
+    else { cpAthlete(c, 170, 520, 380, "run", false, kit); cpAthlete(c, W - 170, 520, 380, "win", false, kit); }
     cpLogo(c, logo, W / 2, 60, 130);
     dFont(c, 44, "800"); c.fillStyle = "#FFFFFF"; c.fillText("كل قنواتك ومحتواك في مكان واحد", W / 2, 560);
     cpRibbon(c, "خصومات تصل إلى", W / 2, 650, 640, seed, -0.03);
@@ -1012,8 +1080,10 @@ function campaignCard(){
     '<input id="cpPc" type="range" min="1" max="88" step="1" value="' + pc + '" style="flex:1"' + (rnd ? ' disabled' : '') + '><b id="cpPcV">' + (rnd ? "؟" : pc + "%") + '</b></div>' +
     '<div class="small muted" style="margin-top:10px">صور اللاعبين (ارفع صورك، تنحفظ في هذا الجهاز؛ بدونها تطلع رسومات لاعبين ذهبية)</div>' +
     '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><button class="btn" id="cpUp">📷 أضف صور (' + cpGet("players", []).length + ')</button><button class="btn" id="cpClr">🗑️ حذف الصور</button><input type="file" id="cpFile" accept="image/*" multiple style="display:none"></div>' +
+    '<div class="small muted" style="margin-top:10px">قمصان اللاعبين (اختر فريق أو فريقين للمواجهة)</div><div class="row" id="cpKit" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
+      chip("data-k", -1, "بدون", !cpGet("kits", []).length) + CP_KITS.map(function(k, i){ return chip("data-k", i, k.n, cpGet("kits", []).indexOf(i) >= 0); }).join("") + '</div>' +
     '<div class="small muted" style="margin-top:10px">النوع</div><div class="row" id="cpMood" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_MOODS.map(function(m, i){ return chip("data-m", i, m.k, i === mood); }).join("") + '</div>' +
-    '<div class="small muted" style="margin-top:10px">القالب</div><div class="row" id="cpTpl" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chip("data-t", -1, "الخمسة كلها", tpl === -1) + CP_TPL.map(function(t, i){ return chip("data-t", i, t, i === tpl); }).join("") + '</div>' +
+    '<div class="small muted" style="margin-top:10px">القالب</div><div class="row" id="cpTpl" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chip("data-t", -1, "كل القوالب", tpl === -1) + CP_TPL.map(function(t, i){ return chip("data-t", i, t, i === tpl); }).join("") + '</div>' +
     '<div id="cpPrev" class="small" style="margin-top:8px"></div>' +
     '<button class="btn acc full" id="cpMake" style="margin-top:10px">🎨 صمّم بوسترات الحملة (1080×1920)</button></div>';
 }
@@ -1033,6 +1103,11 @@ function wireCampaign(){
     if (multi){ var on = cpGet(key, []), v = b.dataset[attr]; on = on.indexOf(v) >= 0 ? on.filter(function(x){ return x !== v; }) : on.concat([v]); if (!on.length) return; cpSet(key, on); b.classList.toggle("acc", on.indexOf(v) >= 0); }
     else { cpSet(key, +b.dataset[attr]); document.querySelectorAll("#" + id + " button").forEach(function(x){ x.classList.toggle("acc", x === b); }); }
     prev(); }; }); };
+  document.querySelectorAll("#cpKit button").forEach(function(b){ b.onclick = function(){
+    var v = +b.dataset.k, on = cpGet("kits", []);
+    on = v < 0 ? [] : on.indexOf(v) >= 0 ? on.filter(function(x){ return x !== v; }) : on.concat([v]).slice(-2);
+    cpSet("kits", on); document.querySelectorAll("#cpKit button").forEach(function(x){ var k = +x.dataset.k; x.classList.toggle("acc", k < 0 ? !on.length : on.indexOf(k) >= 0); });
+  }; });
   group("cpPlans", "p", "plans", true); group("cpMood", "m", "mood"); group("cpTpl", "t", "tpl");
   var rb = document.querySelector("button[data-r]"), rg = document.getElementById("cpPc"), rv = document.getElementById("cpPcV");
   rb.onclick = function(){ var r = !cpGet("rnd", true); cpSet("rnd", r); rb.classList.toggle("acc", r); rg.disabled = r; rv.textContent = r ? "؟" : cpGet("pc", 50) + "%"; prev(); };
@@ -1054,9 +1129,11 @@ function wireCampaign(){
     var s = cpServer();
     if (!s){ alert("أضف سيرفر أولاً"); return; }
     var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز الصور وتصميم بوسترات الحملة…</div>';
-    var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : [0, 1, 2, 3, 4];
+    var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
     Promise.all([ddAssets(), cpPlayerImgs(), cpArt()]).then(function(r){ var A = r[0], art = cpArtFor(r[2], M.k);
       A.players = r[1].length ? r[1] : art; A.pics = art.slice().reverse().concat(A.pics || []);
+      A.cast = [r[2][3], r[2][2]].filter(Boolean);
+      var ks = cpGet("kits", []); A.kit = ks.length ? CP_KITS[ks[0]] : null; A.kit2 = ks.length > 1 ? CP_KITS[ks[1]] : ks.length ? CP_KITS[(ks[0] + 7) % CP_KITS.length] : null;
       var logo = new Image();
       logo.onload = logo.onerror = function(){
         try {
