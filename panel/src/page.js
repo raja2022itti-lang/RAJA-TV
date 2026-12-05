@@ -3003,7 +3003,7 @@ function loadReleases(){
   });
 }
 
-var OS_APPROVED_REFERENCES = [{"name": "مباراة القمة", "data": "/offer-art-4k/0.webp"}, {"name": "الأفلام والمسلسلات", "data": "/offer-art-4k/1.webp"}, {"name": "الفورمولا 1", "data": "/offer-art-4k/2.webp"}, {"name": "اليوم الوطني", "data": "/offer-art-4k/3.webp"}, {"name": "رمضان", "data": "/offer-art-4k/4.webp"}, {"name": "توتنهام", "data": "/offer-art-4k/5.webp"}, {"name": "العائلة", "data": "/offer-art-4k/6.webp"}, {"name": "ليلة الديربي", "data": "/offer-art-4k/7.webp"}, {"name": "ليلة السينما", "data": "/offer-art-4k/8.webp"}, {"name": "سهرة المسلسلات", "data": "/offer-art-4k/9.webp"}, {"name": "سباق السرعة", "data": "/offer-art-4k/10.webp"}, {"name": "هوية السعودية", "data": "/offer-art-4k/11.webp"}, {"name": "ليالي رمضان", "data": "/offer-art-4k/12.webp"}, {"name": "ليلة توتنهام", "data": "/offer-art-4k/13.webp"}, {"name": "سهرة العائلة", "data": "/offer-art-4k/14.webp"}, {"name": "ليالي الأبطال", "data": "/offer-art-4k/15.webp"}, {"name": "فرحة العيد", "data": "/offer-art-4k/16.webp"}, {"name": "قمة الدوري السعودي", "data": "/offer-art-4k/17.webp"}];
+var OS_APPROVED_REFERENCES = [{"name": "مباراة القمة", "data": "/offer-art-4k/0.webp?v=studio2"}, {"name": "الأفلام والمسلسلات", "data": "/offer-art-4k/1.webp?v=studio2"}, {"name": "الفورمولا 1", "data": "/offer-art-4k/2.webp?v=studio2"}, {"name": "اليوم الوطني", "data": "/offer-art-4k/3.webp?v=studio2"}, {"name": "رمضان", "data": "/offer-art-4k/4.webp?v=studio2"}, {"name": "توتنهام", "data": "/offer-art-4k/5.webp?v=studio2"}, {"name": "العائلة", "data": "/offer-art-4k/6.webp?v=studio2"}, {"name": "ليلة الديربي", "data": "/offer-art-4k/7.webp?v=studio2"}, {"name": "ليلة السينما", "data": "/offer-art-4k/8.webp?v=studio2"}, {"name": "سهرة المسلسلات", "data": "/offer-art-4k/9.webp?v=studio2"}, {"name": "سباق السرعة", "data": "/offer-art-4k/10.webp?v=studio2"}, {"name": "هوية السعودية", "data": "/offer-art-4k/11.webp?v=studio2"}, {"name": "ليالي رمضان", "data": "/offer-art-4k/12.webp?v=studio2"}, {"name": "ليلة توتنهام", "data": "/offer-art-4k/13.webp?v=studio2"}, {"name": "سهرة العائلة", "data": "/offer-art-4k/14.webp?v=studio2"}, {"name": "ليالي الأبطال", "data": "/offer-art-4k/15.webp?v=studio2"}, {"name": "فرحة العيد", "data": "/offer-art-4k/16.webp?v=studio2"}, {"name": "قمة الدوري السعودي", "data": "/offer-art-4k/17.webp?v=studio2"}];
 // ------------------------------------------------------------ «استوديو العروض والخصومات»
 // 18 templates (6 layouts in 18 colour schemes), each editable: server and plan, discount 1–88%, title, texts, colours
 // and a picture the owner has the right to use. The price after the discount is the server's base price × (1 − %/100),
@@ -3092,43 +3092,34 @@ function osDraw(cv, d, mark, img, scale){
   var note = function(y){ if (d.note) osText(c, d.note, W / 2, y, W - 160, 32, "500", dark ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.65)"); };
   var gap = story ? 1 : 0.72;
   if (!base){ osBrand(c, mark, W / 2, 120, 90, T.i, "center"); osText(c, "هذا السيرفر ما عنده اشتراك بهذي المدة", W / 2, H / 2, W - 120, 44, "700", T.i); return; }
-  if (d.approved >= 0 && img){
-    // Artwork and editable typography share ONE canvas. No stacked photo/price panel.
-    // Never stretch the upper slice of an older poster to fill the entire page.
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
-    osCover(c, img, 0, 0, W, H);
-    // Older seven images have baked-in labels/prices. Hide their lower typography
-    // with a smooth transparent-to-dark fade, preserving the top scene in place.
-    var oldArt = d.approved < 7 && !d.img;
-    var fadeStart = oldArt ? 0.25 : 0.35;
-    var grad = c.createLinearGradient(0, H * fadeStart, 0, H);
-    grad.addColorStop(0, "rgba(4,8,18,0)");
-    grad.addColorStop(0.25, "rgba(4,8,18,.72)");
-    grad.addColorStop(0.52, "rgba(4,8,18,.96)");
-    grad.addColorStop(1, "rgba(4,8,18,.99)");
-    c.fillStyle = grad; c.fillRect(0, H * fadeStart, W, H * (1-fadeStart));
-    var accent = d.a || "#f4c65b", white = "#ffffff";
-    // All positions scale with the selected aspect ratio and remain within bounds.
-    osBrand(c, mark, W / 2, H * .405, 62, white, "center");
-    osText(c, d.title, W / 2, H * .505, W - 130, story ? 54 : 48, "800", white);
-    osText(c, d.sub, W / 2, H * .555, W - 130, 31, "600", "#e5e7eb");
-    pctText(W / 2, H * .665, story ? 138 : 112, accent);
-    osText(c, "خصم", W / 2, H * .705, 320, 34, "800", white);
-    var plan = OS_PLANS.filter(function(p){ return p[0] === d.plan; })[0][1];
-    osText(c, "اشتراك " + plan, W / 2, H * .756, W - 170, 39, "800", white);
-    var before = "قبل: " + osMoney(base) + " ريال";
-    osFont(c, 32, "500"); var bw = c.measureText(before).width;
-    c.textAlign = "center"; c.fillStyle = "#cbd5e1";
-    c.fillText(before, W / 2, H * .802);
-    c.strokeStyle = accent; c.lineWidth = 3; c.beginPath();
-    c.moveTo(W/2-bw/2, H*.791); c.lineTo(W/2+bw/2, H*.791); c.stroke();
-    osText(c, osMoney(now) + " ريال", W / 2, H * .872, W - 140, story ? 88 : 72, "900", accent);
-    if (d.note) osText(c, d.note, W / 2, H * .905, W - 160, 25, "600", white);
-    osFont(c, 29, "800");
-    var cw = Math.min(W - 150, c.measureText(d.cta).width + 110);
-    var cy = H * .95, ch = story ? 70 : 60;
-    c.fillStyle = accent; c.beginPath(); c.roundRect((W-cw)/2, cy-ch/2, cw, ch, ch/2); c.fill();
-    osText(c, d.cta, W/2, cy+10, cw-30, 29, "800", "#111827");
+  if (d.approved >= 0){
+    if (!img) { osText(c, "تعذر تحميل خلفية القالب", W/2,H/2,W-100,48,"800",T.i); return; }
+    // Keep the entire clean artwork visible; never cover-crop or reuse baked-in ads.
+    var f = Math.min(W/img.naturalWidth,H/img.naturalHeight), aw=img.naturalWidth*f, ah=img.naturalHeight*f;
+    var ax=(W-aw)/2, ay=(H-ah)/2;
+    c.fillStyle=d.bg || "#080d17"; c.fillRect(0,0,W,H);
+    if (ah < H-2 || aw < W-2) { c.save(); c.filter="blur(45px)"; osCover(c,img,-60,-60,W+120,H+120); c.restore(); c.fillStyle="rgba(7,12,22,.55)"; c.fillRect(0,0,W,H); }
+    c.drawImage(img,ax,ay,aw,ah);
+    // Each theme owns its own composition, relative to the actual artwork bounds.
+    var layouts=[[.50,.43,.90],[.50,.50,.88],[.50,.20,.88],[.50,.45,.90],[.64,.48,.66],[.50,.24,.88],[.50,.50,.90],[.50,.38,.90],[.50,.48,.88],[.50,.50,.88],[.50,.23,.88],[.50,.43,.90],[.64,.48,.66],[.50,.24,.88],[.50,.50,.90],[.63,.43,.68],[.57,.48,.80],[.50,.38,.90]];
+    var q=layouts[d.approved] || layouts[0], x=ax+aw*q[0], y=ay+ah*q[1], bw=aw*q[2], bh=ah*.45;
+    var accent=d.a || "#f4c65b", white=d.i || "#ffffff";
+    // Compact local contrast plate, not a full-image dark gradient or appended panel.
+    c.fillStyle="rgba(7,12,22,.86)"; c.beginPath(); c.roundRect(x-bw/2,y,bw,bh,24); c.fill();
+    var textW=bw-44;
+    if (d.img) osBrand(c,mark,x,y+bh*.035,Math.min(50,bh*.09),white,"center");
+    else osText(c,"RAJA TV",x,y+bh*.105,textW,Math.min(40,bh*.075),"800",accent);
+    osText(c,d.title,x,y+bh*.235,textW,Math.min(58,bh*.105),"900",white);
+    osText(c,d.sub,x,y+bh*.32,textW,Math.min(32,bh*.065),"600",white);
+    pctText(x,y+bh*.52,Math.min(130,bh*.19,bw*.30),accent);
+    var plan=OS_PLANS.filter(function(p){return p[0]===d.plan;})[0][1];
+    osText(c,"خصم · اشتراك "+plan,x,y+bh*.60,textW,Math.min(34,bh*.07),"800",white);
+    var before="قبل: "+osMoney(base)+" ريال", by=y+bh*.69;
+    osText(c,before,x,by,textW,Math.min(32,bh*.06),"500",white);
+    var tw=c.measureText(before).width; c.strokeStyle=accent; c.lineWidth=3; c.beginPath(); c.moveTo(x-tw/2,by-9);c.lineTo(x+tw/2,by-9);c.stroke();
+    osText(c,osMoney(now)+" ريال",x,y+bh*.81,textW,Math.min(86,bh*.13),"900",accent);
+    osText(c,d.cta,x,y+bh*.92,textW,Math.min(32,bh*.06),"800",white);
+    if(d.note) osText(c,d.note,x,y+bh*.97,textW,Math.min(22,bh*.045),"500",white);
     return;
   }
   if (L === 0){ // side band with the brand, picture and price block
@@ -3204,9 +3195,10 @@ function viewDiscountStudio(main){
   if (!OS.loaded){ main.innerHTML = '<div class="card muted">جاري التحميل…</div>'; osLoad().then(function(){ viewDiscountStudio(main); }).catch(function(e){ main.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }); return; }
   if (!OS.d){ try { OS.d = JSON.parse(localStorage.getItem("os_current") || "null"); } catch (e) {} OS.d = Object.assign(osNew(), OS.d || {}); }
   var d = OS.d, servers = osServers();
+  main.style.minWidth = "0";
   if (!servers.some(function(s){ return s.id === d.server; })) d.server = servers.length ? servers[0].id : null;
   var opt = function(v, t, sel){ return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + '>' + esc(t) + '</option>'; };
-  main.innerHTML = '<h2>🎨 استوديو العروض والخصومات</h2><div class="small muted">36 قالب قابل للتعديل (18 أصلي + 18 تصميم معتمد). السعر بعد الخصم = السعر الأساسي للسيرفر × (1 − النسبة ÷ 100).</div>' +
+  main.innerHTML = '<h2>🎨 استوديو العروض والخصومات</h2><div class="small muted">36 خيارًا للتصميم (18 أصلي + 18 خيارًا بخلفيات نظيفة، بعضها مشترك). السعر بعد الخصم = السعر الأساسي للسيرفر × (1 − النسبة ÷ 100).</div>' +
     '<div class="card stack" style="margin-top:10px"><b>الأسعار الأساسية لكل سيرفر</b><div class="small muted">سنة · 6 أشهر · 3 أشهر (فاضي = السيرفر ما عنده هالمدة). تنحفظ في اللوحة.</div>' +
     (servers.length ? servers.map(function(s){ return '<div class="row" style="gap:6px;align-items:center"><span style="flex:1">' + esc(s.name) + '</span>' + OS_PLANS.map(function(p){ return '<input data-osp="' + s.id + ':' + p[0] + '" type="number" min="0" step="0.01" value="' + (s[p[0]] === "" ? "" : s[p[0]]) + '" placeholder="—" style="width:76px;text-align:center">'; }).join("") + '</div>'; }).join("") : '<div class="muted">أضف سيرفر من «السيرفرات» أولاً.</div>') +
     '<button class="btn" id="osPricesSave">💾 حفظ الأسعار</button></div>' +
@@ -3214,7 +3206,7 @@ function viewDiscountStudio(main){
     '<label style="flex:1">المدة<select id="osPlan">' + OS_PLANS.map(function(p){ return opt(p[0], p[1], p[0] === d.plan); }).join("") + '</select></label></div>' +
     '<label>نسبة الخصم (1–88)<div class="row" style="gap:8px;align-items:center"><input id="osPctR" type="range" min="1" max="88" step="1" value="' + d.pct + '" style="flex:1"><input id="osPct" type="number" min="1" max="88" step="1" value="' + d.pct + '" style="width:76px;text-align:center"><b>%</b></div></label>' +
     '<div id="osCalc" style="font-size:17px;font-weight:700"></div></div>' +
-    '<div class="card stack"><b>🎨 18 تصميمًا معتمدًا — إعلانات قابلة للتعديل</b><div class="small muted">اختر قالبًا معتمدًا ثم عدّل العنوان والخصم والسعر والألوان وصدّر الإعلان النهائي بصيغة PNG. تُحسب الأسعار من بيانات السيرفر تلقائيًا. 11 تصميمًا جديدًا بالإضافة إلى 7 تصاميم سابقة. جميع النصوص والأسعار تُرسم داخل التصميم نفسه دون شريط منفصل.</div><div id="osApproved" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div></div>' +
+    '<div class="card stack"><b>🎨 18 تصميمًا معتمدًا — إعلانات قابلة للتعديل</b><div class="small muted">اختر قالبًا معتمدًا ثم عدّل العنوان والخصم والسعر والألوان وصدّر الإعلان النهائي بصيغة PNG. تُحسب الأسعار من بيانات السيرفر تلقائيًا. تم استبدال الخلفيات ذات النصوص المدمجة بخلفيات نظيفة. جميع النصوص والأسعار تُرسم داخل التصميم نفسه دون شريط منفصل.</div><div id="osApproved" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div></div>' +
     '<div class="card stack"><b>القالب</b><div id="osGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"></div></div>' +
     '<div class="card stack"><b>النصوص والألوان</b>' +
     '<label>نوع الخط<select id="osFont">' + OS_FONTS.map(function(f){return opt(f[0],f[1],(d.font || "kufi") === f[0]);}).join("") + '</select></label>' +
@@ -3228,17 +3220,19 @@ function viewDiscountStudio(main){
     '<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="osLic" style="width:22px;height:22px;flex:none;margin:0"> أقرّ أن لدي حق استخدام الصورة في الإعلان</label>' +
     '<div class="row" style="gap:6px"><select id="osKind" style="flex:1">' + opt("player", "صورة لاعب") + opt("show", "عمل ترفيهي") + '</select><button class="btn" id="osUp">📷 رفع صورة</button><input type="file" id="osFile" accept="image/*" style="display:none"></div>' +
     '<div id="osImgs" class="row" style="gap:6px;flex-wrap:wrap"></div></div>' +
-    '<div class="card stack"><canvas id="osCv" style="display:block;width:100%;max-width:420px;height:auto;margin:auto;border-radius:10px;border:1px solid var(--line)"></canvas>' +
+    '<div class="card stack"><canvas id="osCv" style="display:block;width:100%;max-width:420px;max-height:65vh;object-fit:contain;height:auto;margin:auto;border-radius:10px;border:1px solid var(--line)"></canvas>' +
     '<button class="btn acc full" id="osPng">⬇️ تحميل PNG بدقة 4K</button>' +
     '<div class="row" style="gap:6px"><input id="osName" placeholder="اسم التصميم" style="flex:1"><button class="btn" id="osKeep">💾 حفظ التصميم</button></div>' +
     '<div id="osSaved" class="stack"></div></div>';
   var $ = function(id){ return document.getElementById(id); };
+  var renderVersion = 0;
   var redraw = function(){
+    var version = ++renderVersion, snapshot = Object.assign({},d);
     try { localStorage.setItem("os_current", JSON.stringify(d)); } catch (e) {}
     var base = osBase(d), T = OS_T[d.tpl];
     $("osCalc").innerHTML = base ? 'قبل: <s>' + osMoney(base) + '</s> ريال ← بعد خصم ' + d.pct + '%: <b style="color:var(--acc)">' + osMoney(osPrice(base, d.pct)) + ' ريال</b>' : '<span class="muted">هذا السيرفر ما عنده اشتراك بهذي المدة.</span>';
     $("osBg").value = d.bg || T.bg; $("osA").value = d.a || T.a; $("osI").value = d.i || T.i;
-    Promise.all([osMark(), d.approved >= 0 && !d.img ? osReference(d.approved) : osImg(d.img), osFontReady(d)]).then(function(r){ if ($("osCv")) osDraw($("osCv"), d, r[0], r[1], 0.5); }).catch(function(e){toast(e.message);});
+    Promise.all([osMark(), d.approved >= 0 && !d.img ? osReference(d.approved) : osImg(d.img), osFontReady(d)]).then(function(r){ if (version === renderVersion && $("osCv")) osDraw($("osCv"), snapshot, r[0], r[1], 0.5); }).catch(function(e){toast(e.message);});
     [].forEach.call($("osGrid").children, function(b, i){ b.style.outline = i === d.tpl ? "3px solid var(--acc)" : "none"; });
   };
   OS_T.forEach(function(t, i){ var b = document.createElement("button"); b.className = "btn"; b.style.cssText = "min-height:64px;padding:6px;font-size:12px;background:" + t.bg + ";color:" + t.i + ";border:2px solid " + t.a;
@@ -3249,7 +3243,7 @@ function viewDiscountStudio(main){
     var name = document.createElement("div"); name.textContent = ref.name; name.style.cssText = "font-weight:700;margin:7px 0";
     
     var use = document.createElement("button"); use.className = "btn acc"; use.textContent = "اختيار القالب وتعديله";
-    use.onclick = function(){ d.approved = i; d.img = ""; d.title = "عرض " + ref.name + " من RAJA TV"; $("osTitle").value = d.title; redraw(); toast("تم اختيار قالب معتمد — عدّل بياناته ثم صدّر الإعلان النهائي"); };
+    use.onclick = function(){ d.approved = i; d.img = ""; d.title = "عرض " + ref.name; $("osTitle").value = d.title; redraw(); toast("تم اختيار قالب معتمد — عدّل بياناته ثم صدّر الإعلان النهائي"); };
     card.appendChild(pic);card.appendChild(name);card.appendChild(use); $("osApproved").appendChild(card);
   });
   var imgs = function(){
@@ -3296,7 +3290,7 @@ function viewDiscountStudio(main){
   };
   $("osPng").onclick = function(){
     if (!osBase(d)){ toast("اختر سيرفر عنده اشتراك بهذي المدة"); return; }
-    Promise.all([osMark(), d.approved >= 0 && !d.img ? osReference(d.approved) : osImg(d.img), osFontReady(d)]).then(function(r){ var cv = document.createElement("canvas"); osDraw(cv, d, r[0], r[1], d.size === "post" ? 3840 / 1350 : 2);
+    Promise.all([osMark(), d.approved >= 0 && !d.img ? osReference(d.approved) : osImg(d.img), osFontReady(d)]).then(function(r){ if (d.approved >= 0 && !r[1]) throw Error("تعذر تحميل الخلفية"); var cv = document.createElement("canvas"); osDraw(cv, d, r[0], r[1], d.size === "post" ? 3840 / 1350 : 2);
       cv.toBlob(function(blob){ if (!blob){ toast("تعذر حفظ الصورة"); return; }
         var url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = "RAJA-TV-offer-" + (d.tpl + 1) + "-" + d.pct + "pct.png"; document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function(){ URL.revokeObjectURL(url); }, 20000); }, "image/png"); }).catch(function(e){toast(e.message);});
