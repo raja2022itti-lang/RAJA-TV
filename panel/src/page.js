@@ -3086,34 +3086,42 @@ function osDraw(cv, d, mark, img, scale){
   var gap = story ? 1 : 0.72;
   if (!base){ osBrand(c, mark, W / 2, 120, 90, T.i, "center"); osText(c, "هذا السيرفر ما عنده اشتراك بهذي المدة", W / 2, H / 2, W - 120, 44, "700", T.i); return; }
   if (d.approved >= 0 && img){
-    // Single full-bleed artwork: all editable text and live prices are rendered ON the artwork.
-    // Older approved reference images contain baked-in text: only use their clean upper scene.
-    var oldArt = d.approved < 7 && !d.img;
+    // Artwork and editable typography share ONE canvas. No stacked photo/price panel.
+    // Never stretch the upper slice of an older poster to fill the entire page.
     c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
-    if (oldArt){
-      var sw = img.naturalWidth, sh = img.naturalHeight * 0.43;
-      c.drawImage(img, 0, 0, sw, sh, 0, 0, W, H);
-    } else osCover(c, img, 0, 0, W, H);
-    // Seamless fade within the same artwork, not a separate rectangular offer panel.
-    var grad = c.createLinearGradient(0, H * 0.24, 0, H);
-    grad.addColorStop(0, "rgba(3,8,19,0)");
-    grad.addColorStop(0.33, "rgba(3,8,19,.55)");
-    grad.addColorStop(0.66, "rgba(3,8,19,.91)");
-    grad.addColorStop(1, "rgba(3,8,19,.98)");
-    c.fillStyle = grad; c.fillRect(0, H * 0.24, W, H * 0.76);
+    osCover(c, img, 0, 0, W, H);
+    // Older seven images have baked-in labels/prices. Hide their lower typography
+    // with a smooth transparent-to-dark fade, preserving the top scene in place.
+    var oldArt = d.approved < 7 && !d.img;
+    var fadeStart = oldArt ? 0.25 : 0.35;
+    var grad = c.createLinearGradient(0, H * fadeStart, 0, H);
+    grad.addColorStop(0, "rgba(4,8,18,0)");
+    grad.addColorStop(0.25, "rgba(4,8,18,.72)");
+    grad.addColorStop(0.52, "rgba(4,8,18,.96)");
+    grad.addColorStop(1, "rgba(4,8,18,.99)");
+    c.fillStyle = grad; c.fillRect(0, H * fadeStart, W, H * (1-fadeStart));
     var accent = d.a || "#f4c65b", white = "#ffffff";
-    osBrand(c, mark, W / 2, H * 0.40, 72, white, "center");
-    osText(c, d.title, W / 2, H * 0.51, W - 110, 60, "800", white);
-    osText(c, d.sub, W / 2, H * 0.565, W - 130, 34, "600", "#e5e7eb");
-    pctText(W / 2, H * 0.685, story ? 160 : 130, accent);
-    osText(c, "خصم", W / 2, H * 0.72, 320, 40, "800", white);
-    osPrices(c, 95, H * 0.775, W - 190, d, {i:white,a:accent}, base, now, true);
-    if (d.note) osText(c, d.note, W / 2, H * 0.925, W - 140, 27, "600", white);
-    // Compact CTA that never falls below the image bounds.
-    var ctaY = H - 45; osFont(c, 30, "800");
+    // All positions scale with the selected aspect ratio and remain within bounds.
+    osBrand(c, mark, W / 2, H * .405, 62, white, "center");
+    osText(c, d.title, W / 2, H * .505, W - 130, story ? 54 : 48, "800", white);
+    osText(c, d.sub, W / 2, H * .555, W - 130, 31, "600", "#e5e7eb");
+    pctText(W / 2, H * .665, story ? 138 : 112, accent);
+    osText(c, "خصم", W / 2, H * .705, 320, 34, "800", white);
+    var plan = OS_PLANS.filter(function(p){ return p[0] === d.plan; })[0][1];
+    osText(c, "اشتراك " + plan, W / 2, H * .756, W - 170, 39, "800", white);
+    var before = "قبل: " + osMoney(base) + " ريال";
+    osFont(c, 32, "500"); var bw = c.measureText(before).width;
+    c.textAlign = "center"; c.fillStyle = "#cbd5e1";
+    c.fillText(before, W / 2, H * .802);
+    c.strokeStyle = accent; c.lineWidth = 3; c.beginPath();
+    c.moveTo(W/2-bw/2, H*.791); c.lineTo(W/2+bw/2, H*.791); c.stroke();
+    osText(c, osMoney(now) + " ريال", W / 2, H * .872, W - 140, story ? 88 : 72, "900", accent);
+    if (d.note) osText(c, d.note, W / 2, H * .905, W - 160, 25, "600", white);
+    osFont(c, 29, "800");
     var cw = Math.min(W - 150, c.measureText(d.cta).width + 110);
-    c.fillStyle = accent; c.beginPath(); c.roundRect((W-cw)/2, ctaY-53, cw, 72, 36); c.fill();
-    osText(c, d.cta, W/2, ctaY-7, cw-30, 30, "800", "#111827");
+    var cy = H * .95, ch = story ? 70 : 60;
+    c.fillStyle = accent; c.beginPath(); c.roundRect((W-cw)/2, cy-ch/2, cw, ch, ch/2); c.fill();
+    osText(c, d.cta, W/2, cy+10, cw-30, 29, "800", "#111827");
     return;
   }
   if (L === 0){ // side band with the brand, picture and price block
