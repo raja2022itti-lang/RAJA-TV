@@ -288,6 +288,8 @@ export class PanelApp {
         const bytes = Uint8Array.from(atob(ART_JPG_B64[+art[1] - 1]), (c) => c.charCodeAt(0));
         return new Response(bytes, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" } });
       }
+      // /offer-fonts/*.woff2 and /offer-art-4k/*.webp are Workers static assets (panel/public), served by Cloudflare
+      // before this code runs: 6 MB of pictures and fonts kept out of the Worker script, which has a size limit.
       if (path === "/logo.webp" || path === "/mark.webp") {
         const bytes = Uint8Array.from(atob(path === "/logo.webp" ? LOGO_WEBP_B64 : MARK_WEBP_B64), (c) => c.charCodeAt(0));
         return new Response(bytes, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
