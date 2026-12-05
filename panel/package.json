@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/panel.test.mjs"
+    "test": "node --test test/panel.test.mjs test/offer-studio.test.mjs"
   }
 }

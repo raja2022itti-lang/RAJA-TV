@@ -180,7 +180,7 @@ function ago(ms){
 
 function render(){
   var nreq = S.data.requests_new || 0;
-  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["unknown","❓","غير معروف"],["ads","📣","دعاية"],["offers","🔥","عروض"],["features","✨","الميزات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["unknown","❓","غير معروف"],["ads","📣","دعاية"],["offers","🔥","عروض"],["discountStudio","🎨","استوديو العروض والخصومات"],["features","✨","الميزات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
   app.innerHTML =
     '<header><div class="wrap"><div class="logo"><img src="/mark.webp" alt="">RAJA <b>Panel</b></div><div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
@@ -190,7 +190,7 @@ function render(){
     }).join("") + '</nav>';
   app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
   var main = document.getElementById("main");
-  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, unknown: viewUnknown, ads: viewAds, offers: viewOffers, features: viewFeatures, servers: viewServers, settings: viewSettings })[S.tab](main);
+  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, unknown: viewUnknown, ads: viewAds, offers: viewOffers, discountStudio: viewDiscountStudio, features: viewFeatures, servers: viewServers, settings: viewSettings })[S.tab](main);
 }
 
 // ------------------------------------------------------------ the servers' newest titles (WhatsApp posters)
@@ -2997,6 +2997,246 @@ function loadReleases(){
     var b = document.getElementById("rel");
     if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
   });
+}
+
+// ------------------------------------------------------------ «استوديو العروض والخصومات»
+// 18 templates (6 layouts in 18 colour schemes), each editable: server and plan, discount 1–88%, title, texts, colours
+// and a picture the owner has the right to use. The price after the discount is the server's base price × (1 − %/100),
+// to the halala, never typed by hand. Designs, base prices and pictures are saved in the panel. PNG at twice the size.
+var OS_T = [
+  { n: "ليلة الأبطال", l: 0, bg: "#0B1F3A", a: "#E3B341", i: "#FFFFFF" }, { n: "الكلاسيكي", l: 1, bg: "#F4EFE4", a: "#0B3D2E", i: "#13201A" },
+  { n: "ليلة السينما", l: 2, bg: "#3A1219", a: "#F2C879", i: "#FFFFFF" }, { n: "الملعب", l: 3, bg: "#0F3B24", a: "#F2E3A0", i: "#FFFFFF" },
+  { n: "الكوبون", l: 4, bg: "#141414", a: "#F5C542", i: "#FFFFFF" }, { n: "تحريري", l: 5, bg: "#F2F2EE", a: "#C8202A", i: "#111111" },
+  { n: "الملكي", l: 1, bg: "#14110C", a: "#D9B160", i: "#FFFFFF" }, { n: "الترفيه المنزلي", l: 0, bg: "#073B47", a: "#8FD9D6", i: "#FFFFFF" },
+  { n: "الدراما", l: 2, bg: "#1F262E", a: "#D8B27A", i: "#FFFFFF" }, { n: "الصحراء", l: 3, bg: "#A9643F", a: "#FFF0C9", i: "#FFFFFF" },
+  { n: "الأحمر", l: 4, bg: "#B3121D", a: "#FFFFFF", i: "#FFFFFF" }, { n: "النعناع", l: 5, bg: "#E8F5EE", a: "#0E7C5A", i: "#0E2A20" },
+  { n: "ليل الرياض", l: 0, bg: "#141A3A", a: "#E6B765", i: "#FFFFFF" }, { n: "العائلة", l: 1, bg: "#FBEAF0", a: "#8C2E5A", i: "#2A1020" },
+  { n: "البحر", l: 2, bg: "#0E3A5F", a: "#9AD0F5", i: "#FFFFFF" }, { n: "الألعاب", l: 3, bg: "#2B1745", a: "#D7A9FF", i: "#FFFFFF" },
+  { n: "رمضان", l: 4, bg: "#0A4448", a: "#E9C77B", i: "#FFFFFF" }, { n: "أبيض وأسود", l: 5, bg: "#FFFFFF", a: "#111111", i: "#111111" }
+];
+if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r){ this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); };
+var OS_PLANS = [["y", "سنة"], ["h", "6 أشهر"], ["q", "3 أشهر"]];
+var OS_DEFAULT_PRICES = [{ y: 300, h: 250, q: 120 }, { y: 150, h: 150, q: 80 }, { y: "", h: 100, q: 65 }];
+var OS = { loaded: false, designs: [], prices: {}, images: [], imgCache: {}, d: null };
+function osNew(){ return { tpl: 0, server: null, plan: "y", pct: 50, size: "story", title: "عرض خاص على اشتراكات RAJA TV", sub: "قنوات · مباريات · أفلام · مسلسلات", cta: "اطلب اشتراكك الآن", note: "", bg: "", a: "", i: "", img: "" }; }
+// The price after the discount: base × (1 − pct/100), to two decimals.
+function osPrice(base, pct){ return Math.round(base * (1 - pct / 100) * 100) / 100; }
+function osMoney(n){ return (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }); }
+function osServers(){
+  return (S.data.servers || []).map(function(s, i){
+    var p = OS.prices[s.id] || OS_DEFAULT_PRICES[i] || { y: "", h: "", q: "" };
+    return { id: s.id, name: s.name, y: p.y, h: p.h, q: p.q };
+  });
+}
+function osBase(d){ var s = osServers().filter(function(x){ return x.id === d.server; })[0]; return s && +s[d.plan] > 0 ? +s[d.plan] : 0; }
+function osImg(id){
+  if (!id) return Promise.resolve(null);
+  if (OS.imgCache[id]) return Promise.resolve(OS.imgCache[id]);
+  return new Promise(function(done){ var im = new Image(); im.onload = function(){ OS.imgCache[id] = im; done(im); }; im.onerror = function(){ done(null); }; im.src = "/admin/api/offer-studio/image/" + id; });
+}
+var OS_MARK = null;
+function osMark(){ if (!OS_MARK) OS_MARK = new Promise(function(d){ var i = new Image(); i.onload = function(){ d(i); }; i.onerror = function(){ d(null); }; i.src = "/mark.webp"; }); return OS_MARK; }
+function osFont(c, px, w){ c.font = (w || "700") + " " + Math.round(px) + "px -apple-system, \"SF Arabic\", \"Geeza Pro\", Tahoma, sans-serif"; }
+// Text that shrinks to fit its width.
+function osText(c, t, x, y, maxW, px, w, color, align){
+  osFont(c, px, w); while (px > 12 && c.measureText(t).width > maxW){ px -= 2; osFont(c, px, w); }
+  c.fillStyle = color; c.textAlign = align || "center"; c.fillText(t, x, y); return px;
+}
+function osCover(c, im, x, y, w, h){
+  var s = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.drawImage(im, x + (w - im.naturalWidth * s) / 2, y + (h - im.naturalHeight * s) / 2, im.naturalWidth * s, im.naturalHeight * s); c.restore();
+}
+function osBrand(c, mark, x, y, size, color, align){
+  var w = mark ? size * (mark.naturalWidth / mark.naturalHeight || 1) : 0;
+  var tw; osFont(c, size * 0.55, "800"); c.direction = "ltr"; tw = c.measureText("RAJA TV").width;
+  var total = w + (w ? size * 0.2 : 0) + tw, x0 = align === "right" ? x - total : align === "left" ? x : x - total / 2;
+  if (mark) c.drawImage(mark, x0, y, w, size);
+  c.fillStyle = color; c.textAlign = "left"; c.fillText("RAJA TV", x0 + w + (w ? size * 0.2 : 0), y + size * 0.72); c.direction = "rtl";
+}
+// The before/after block: the plan, the old price struck through, the new price large.
+function osPrices(c, x, y, w, d, T, base, now, dark){
+  var plan = OS_PLANS.filter(function(p){ return p[0] === d.plan; })[0][1];
+  osText(c, "اشتراك " + plan, x + w / 2, y, w, 44, "800", T.i);
+  c.direction = "rtl";
+  var before = "قبل: " + osMoney(base) + " ريال"; osFont(c, 40, "500"); var bw = c.measureText(before).width;
+  c.fillStyle = dark ? "rgba(255,255,255,.7)" : "rgba(0,0,0,.6)"; c.textAlign = "center"; c.fillText(before, x + w / 2, y + 70);
+  c.strokeStyle = T.a; c.lineWidth = 4; c.beginPath(); c.moveTo(x + w / 2 - bw / 2, y + 56); c.lineTo(x + w / 2 + bw / 2, y + 56); c.stroke();
+  osText(c, osMoney(now) + " ريال", x + w / 2, y + 180, w, 120, "900", T.a);
+}
+function osIsDark(hex){ var n = parseInt(hex.slice(1), 16); return ((n >> 16) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) < 140; }
+function osDraw(cv, d, mark, img, scale){
+  var T0 = OS_T[d.tpl] || OS_T[0], T = { bg: d.bg || T0.bg, a: d.a || T0.a, i: d.i || T0.i }, W = 1080, H = d.size === "post" ? 1350 : 1920, k = scale || 1;
+  cv.width = W * k; cv.height = H * k; var c = cv.getContext("2d"); c.setTransform(k, 0, 0, k, 0, 0); c.textBaseline = "alphabetic"; c.direction = "rtl";
+  var base = osBase(d), now = base ? osPrice(base, d.pct) : 0, dark = osIsDark(T.bg), soft = dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.07)", story = H > 1500, L = T0.l;
+  c.fillStyle = T.bg; c.fillRect(0, 0, W, H);
+  var picBox = function(x, y, w, h){ if (img) osCover(c, img, x, y, w, h); else { c.fillStyle = soft; c.fillRect(x, y, w, h); osText(c, "مكان الصورة", x + w / 2, y + h / 2 + 14, w - 40, 36, "600", dark ? "rgba(255,255,255,.5)" : "rgba(0,0,0,.4)"); } };
+  var pctText = function(x, y, size, color){ c.save(); c.direction = "ltr"; osFont(c, size, "900"); c.fillStyle = color; c.textAlign = "center"; c.fillText(d.pct + "%", x, y); c.restore(); };
+  var cta = function(y){ osFont(c, 42, "800"); var w = Math.min(W - 160, c.measureText(d.cta).width + 120); c.fillStyle = T.a; c.beginPath(); c.roundRect(W / 2 - w / 2, y - 64, w, 96, 48); c.fill(); osText(c, d.cta, W / 2, y - 2, w - 60, 42, "800", osIsDark(T.a) ? "#FFFFFF" : "#111111"); };
+  var note = function(y){ if (d.note) osText(c, d.note, W / 2, y, W - 160, 32, "500", dark ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.65)"); };
+  var gap = story ? 1 : 0.72;
+  if (!base){ osBrand(c, mark, W / 2, 120, 90, T.i, "center"); osText(c, "هذا السيرفر ما عنده اشتراك بهذي المدة", W / 2, H / 2, W - 120, 44, "700", T.i); return; }
+  if (L === 0){ // side band with the brand, picture and price block
+    c.fillStyle = T.a; c.fillRect(W - 120, 0, 120, H);
+    osBrand(c, mark, 60, 70, 80, T.i, "left");
+    picBox(60, 200, W - 240, story ? 760 : 400);
+    var y0 = story ? 1060 : 680;
+    osText(c, d.title, W / 2 - 60, y0, W - 280, 52, "800", T.i);
+    osText(c, d.sub, W / 2 - 60, y0 + 64, W - 280, 32, "500", dark ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.65)");
+    c.fillStyle = soft; c.fillRect(60, y0 + 110, W - 240, story ? 470 : 420);
+    pctText(W / 2 - 60, y0 + (story ? 250 : 220), story ? 170 : 120, T.a);
+    osPrices(c, 60, y0 + (story ? 330 : 280), W - 240, d, T, base, now, dark);
+    if (story){ note(H - 220); cta(H - 90); } else cta(H - 40);
+  } else if (L === 1){ // a thin frame, centred, the old and new price side by side
+    c.strokeStyle = T.a; c.lineWidth = 4; c.strokeRect(40, 40, W - 80, H - 80); c.lineWidth = 1.5; c.strokeRect(56, 56, W - 112, H - 112);
+    osBrand(c, mark, W / 2, 110, 90, T.i, "center");
+    osText(c, d.title, W / 2, story ? 330 : 290, W - 200, 56, "800", T.i);
+    osText(c, d.sub, W / 2, story ? 395 : 345, W - 200, 32, "500", dark ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.6)");
+    if (story) picBox(140, 460, W - 280, 560);
+    var py = story ? 1250 : 610;
+    osText(c, "خصم", W / 2, py - (story ? 120 : 100), 400, 46, "700", T.i); pctText(W / 2, py + 40, story ? 200 : 180, T.a);
+    c.fillStyle = T.a; c.fillRect(W / 2 - 160, py + 80, 320, 4);
+    osPrices(c, 120, py + 160, W - 240, d, T, base, now, dark);
+    note(H - 230 * gap); cta(H - 120);
+  } else if (L === 2){ // picture on the upper part, a solid panel below
+    var ph = story ? 980 : 600; picBox(0, 0, W, ph);
+    c.fillStyle = T.bg; c.fillRect(0, ph, W, H - ph);
+    c.fillStyle = T.a; c.fillRect(0, ph, W, 10);
+    osBrand(c, mark, W - 60, ph + 60, 70, T.i, "right");
+    c.fillStyle = T.a; c.beginPath(); c.roundRect(60, ph - 90, 300, 160, 20); c.fill(); pctText(210, ph + 30, 110, osIsDark(T.a) ? "#FFFFFF" : "#111111");
+    osText(c, d.title, W / 2, ph + 230, W - 140, 54, "800", T.i);
+    osText(c, d.sub, W / 2, ph + 290, W - 140, 30, "500", dark ? "rgba(255,255,255,.75)" : "rgba(0,0,0,.6)");
+    osPrices(c, 80, ph + 380, W - 160, d, T, base, now, dark);
+    if (story) note(H - 220); cta(H - 70);
+  } else if (L === 3){ // a diagonal split, picture on one side
+    c.fillStyle = T.a; c.beginPath(); c.moveTo(0, H * 0.58); c.lineTo(W, H * 0.42); c.lineTo(W, H); c.lineTo(0, H); c.closePath(); c.fill();
+    c.save(); c.beginPath(); c.moveTo(W * 0.42, 0); c.lineTo(W, 0); c.lineTo(W, H * 0.42); c.lineTo(W * 0.42, H * 0.5); c.closePath(); c.clip(); picBox(W * 0.42, 0, W * 0.58, H * 0.5); c.restore();
+    osBrand(c, mark, 60, 70, 70, T.i, "left");
+    osText(c, "خصم", 250, H * 0.17, 380, 50, "700", T.i); pctText(250, H * 0.17 + (story ? 200 : 160), story ? 200 : 160, T.a);
+    osText(c, d.title, 250, H * 0.17 + (story ? 290 : 230), 400, 40, "800", T.i);
+    var ink2 = osIsDark(T.a) ? "#FFFFFF" : "#111111";
+    var T2 = { bg: T.a, a: ink2, i: ink2 };
+    osText(c, d.sub, W / 2, H * 0.6, W - 160, 32, "600", ink2);
+    osPrices(c, 100, H * 0.6 + 100, W - 200, d, T2, base, now, osIsDark(T.a));
+    if (story) note(H - 230); c.fillStyle = T.bg; osFont(c, 42, "800"); var cw = Math.min(W - 160, c.measureText(d.cta).width + 120); c.beginPath(); c.roundRect(W / 2 - cw / 2, H - 154, cw, 96, 48); c.fill(); osText(c, d.cta, W / 2, H - 92, cw - 60, 42, "800", T.i);
+  } else if (L === 4){ // a coupon: a big card with a dashed tear line
+    osBrand(c, mark, W / 2, 80, 80, T.i, "center");
+    osText(c, d.title, W / 2, 260, W - 160, 52, "800", T.i);
+    if (story) picBox(100, 330, W - 200, 520);
+    var cy = story ? 920 : 340, ch = story ? 700 : 760;
+    c.fillStyle = dark ? "#FFFFFF" : "#111111"; c.beginPath(); c.roundRect(80, cy, W - 160, ch, 30); c.fill();
+    c.fillStyle = T.bg; c.beginPath(); c.arc(80, cy + ch * 0.42, 36, 0, 7); c.arc(W - 80, cy + ch * 0.42, 36, 0, 7); c.fill();
+    c.setLineDash([16, 14]); c.strokeStyle = T.bg; c.lineWidth = 4; c.beginPath(); c.moveTo(130, cy + ch * 0.42); c.lineTo(W - 130, cy + ch * 0.42); c.stroke(); c.setLineDash([]);
+    var ci = dark ? "#111111" : "#FFFFFF", cT = { bg: ci, a: T.a === "#FFFFFF" ? T.bg : T.a, i: ci };
+    osText(c, d.sub, W / 2, cy + 80, W - 260, 30, "600", ci); pctText(W / 2, cy + ch * 0.42 - 40, 170, cT.a);
+    osPrices(c, 120, cy + ch * 0.42 + 90, W - 240, d, cT, base, now, !dark);
+    note(cy + ch + 70); cta(H - 70);
+  } else { // editorial: the percentage as huge type, a calm column of text
+    c.save(); c.direction = "ltr"; osFont(c, story ? 520 : 420, "900"); c.fillStyle = soft; c.textAlign = "center"; c.fillText(d.pct + "%", W / 2, story ? 760 : 560); c.restore();
+    osBrand(c, mark, 80, 70, 70, T.i, "left");
+    c.fillStyle = T.a; c.fillRect(W - 300, 100, 220, 8);
+    osText(c, d.title, W - 80, story ? 330 : 260, W - 200, 60, "900", T.i, "right");
+    osText(c, d.sub, W - 80, story ? 395 : 320, W - 200, 32, "500", dark ? "rgba(255,255,255,.7)" : "rgba(0,0,0,.6)", "right");
+    if (story) picBox(80, 480, W - 160, 520);
+    pctText(W / 2, story ? 1200 : 640, 150, T.a);
+    osPrices(c, 100, story ? 1320 : 750, W - 200, d, T, base, now, dark);
+    note(H - 230 * gap); cta(H - 80);
+  }
+}
+function osSave(){ return api("offer-studio", "POST", { designs: OS.designs, prices: OS.prices }); }
+function osLoad(){ return api("offer-studio").then(function(r){ OS.designs = r.designs || []; OS.prices = r.prices || {}; OS.images = r.images || []; OS.loaded = true; }); }
+function viewDiscountStudio(main){
+  if (!OS.loaded){ main.innerHTML = '<div class="card muted">جاري التحميل…</div>'; osLoad().then(function(){ viewDiscountStudio(main); }).catch(function(e){ main.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }); return; }
+  if (!OS.d){ try { OS.d = JSON.parse(localStorage.getItem("os_current") || "null"); } catch (e) {} OS.d = Object.assign(osNew(), OS.d || {}); }
+  var d = OS.d, servers = osServers();
+  if (!servers.some(function(s){ return s.id === d.server; })) d.server = servers.length ? servers[0].id : null;
+  var opt = function(v, t, sel){ return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + '>' + esc(t) + '</option>'; };
+  main.innerHTML = '<h2>🎨 استوديو العروض والخصومات</h2><div class="small muted">18 قالب قابل للتعديل. السعر بعد الخصم = السعر الأساسي للسيرفر × (1 − النسبة ÷ 100).</div>' +
+    '<div class="card stack" style="margin-top:10px"><b>الأسعار الأساسية لكل سيرفر</b><div class="small muted">سنة · 6 أشهر · 3 أشهر (فاضي = السيرفر ما عنده هالمدة). تنحفظ في اللوحة.</div>' +
+    (servers.length ? servers.map(function(s){ return '<div class="row" style="gap:6px;align-items:center"><span style="flex:1">' + esc(s.name) + '</span>' + OS_PLANS.map(function(p){ return '<input data-osp="' + s.id + ':' + p[0] + '" type="number" min="0" step="0.01" value="' + (s[p[0]] === "" ? "" : s[p[0]]) + '" placeholder="—" style="width:76px;text-align:center">'; }).join("") + '</div>'; }).join("") : '<div class="muted">أضف سيرفر من «السيرفرات» أولاً.</div>') +
+    '<button class="btn" id="osPricesSave">💾 حفظ الأسعار</button></div>' +
+    '<div class="card stack"><div class="row" style="gap:8px"><label style="flex:1">السيرفر<select id="osSrv">' + servers.map(function(s){ return opt(s.id, s.name, s.id === d.server); }).join("") + '</select></label>' +
+    '<label style="flex:1">المدة<select id="osPlan">' + OS_PLANS.map(function(p){ return opt(p[0], p[1], p[0] === d.plan); }).join("") + '</select></label></div>' +
+    '<label>نسبة الخصم (1–88)<div class="row" style="gap:8px;align-items:center"><input id="osPctR" type="range" min="1" max="88" step="1" value="' + d.pct + '" style="flex:1"><input id="osPct" type="number" min="1" max="88" step="1" value="' + d.pct + '" style="width:76px;text-align:center"><b>%</b></div></label>' +
+    '<div id="osCalc" style="font-size:17px;font-weight:700"></div></div>' +
+    '<div class="card stack"><b>القالب</b><div id="osGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"></div></div>' +
+    '<div class="card stack"><b>النصوص والألوان</b>' +
+    '<label>العنوان<input id="osTitle" maxlength="70" value="' + esc(d.title) + '"></label><label>السطر الثاني<input id="osSub" maxlength="80" value="' + esc(d.sub) + '"></label>' +
+    '<label>ملاحظة (اختياري، مثل مدة العرض)<input id="osNote" maxlength="80" value="' + esc(d.note) + '"></label><label>زر الدعوة<input id="osCta" maxlength="40" value="' + esc(d.cta) + '"></label>' +
+    '<div class="row" style="gap:8px"><label style="flex:1">الخلفية<input type="color" id="osBg"></label><label style="flex:1">اللون المميز<input type="color" id="osA"></label><label style="flex:1">النص<input type="color" id="osI"></label></div>' +
+    '<button class="btn" id="osColorsReset">↺ ألوان القالب الأصلية</button>' +
+    '<label>المقاس<select id="osSize">' + opt("story", "ستوري 1080×1920 (تيك توك، سناب، واتساب)", d.size === "story") + opt("post", "منشور 1080×1350", d.size === "post") + '</select></label></div>' +
+    '<div class="card stack"><b>الصورة</b><div class="small muted">ارفع صور لاعبين أو أعمال ترفيهية عندك حق استخدامها (ترخيص أو تصميمك). تنحفظ في اللوحة.</div>' +
+    '<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="osLic" style="width:22px;height:22px;flex:none;margin:0"> أقرّ أن لدي حق استخدام الصورة في الإعلان</label>' +
+    '<div class="row" style="gap:6px"><select id="osKind" style="flex:1">' + opt("player", "صورة لاعب") + opt("show", "عمل ترفيهي") + '</select><button class="btn" id="osUp">📷 رفع صورة</button><input type="file" id="osFile" accept="image/*" style="display:none"></div>' +
+    '<div id="osImgs" class="row" style="gap:6px;flex-wrap:wrap"></div></div>' +
+    '<div class="card stack"><canvas id="osCv" style="display:block;width:100%;max-width:420px;margin:auto;border-radius:10px;border:1px solid var(--line)"></canvas>' +
+    '<button class="btn acc full" id="osPng">⬇️ تحميل PNG عالي الجودة</button>' +
+    '<div class="row" style="gap:6px"><input id="osName" placeholder="اسم التصميم" style="flex:1"><button class="btn" id="osKeep">💾 حفظ التصميم</button></div>' +
+    '<div id="osSaved" class="stack"></div></div>';
+  var $ = function(id){ return document.getElementById(id); };
+  var redraw = function(){
+    try { localStorage.setItem("os_current", JSON.stringify(d)); } catch (e) {}
+    var base = osBase(d), T = OS_T[d.tpl];
+    $("osCalc").innerHTML = base ? 'قبل: <s>' + osMoney(base) + '</s> ريال ← بعد خصم ' + d.pct + '%: <b style="color:var(--acc)">' + osMoney(osPrice(base, d.pct)) + ' ريال</b>' : '<span class="muted">هذا السيرفر ما عنده اشتراك بهذي المدة.</span>';
+    $("osBg").value = d.bg || T.bg; $("osA").value = d.a || T.a; $("osI").value = d.i || T.i;
+    Promise.all([osMark(), osImg(d.img)]).then(function(r){ osDraw($("osCv"), d, r[0], r[1], 0.5); });
+    [].forEach.call($("osGrid").children, function(b, i){ b.style.outline = i === d.tpl ? "3px solid var(--acc)" : "none"; });
+  };
+  OS_T.forEach(function(t, i){ var b = document.createElement("button"); b.className = "btn"; b.style.cssText = "min-height:64px;padding:6px;font-size:12px;background:" + t.bg + ";color:" + t.i + ";border:2px solid " + t.a;
+    b.textContent = (i + 1) + ". " + t.n; b.onclick = function(){ d.tpl = i; d.bg = d.a = d.i = ""; redraw(); }; $("osGrid").appendChild(b); });
+  var imgs = function(){
+    $("osImgs").innerHTML = "";
+    var none = document.createElement("button"); none.className = "btn" + (d.img ? "" : " acc"); none.textContent = "بدون صورة"; none.onclick = function(){ d.img = ""; imgs(); redraw(); }; $("osImgs").appendChild(none);
+    OS.images.forEach(function(m){ var w = document.createElement("div"); w.style.cssText = "position:relative";
+      var im = document.createElement("img"); im.src = "/admin/api/offer-studio/image/" + m.id; im.title = (m.kind === "show" ? "عمل ترفيهي" : "لاعب") + (m.name ? " · " + m.name : "");
+      im.style.cssText = "width:64px;height:80px;object-fit:cover;border-radius:8px;cursor:pointer;border:3px solid " + (d.img === m.id ? "var(--acc)" : "transparent"); im.onclick = function(){ d.img = m.id; imgs(); redraw(); };
+      var x = document.createElement("button"); x.textContent = "×"; x.style.cssText = "position:absolute;top:-6px;left:-6px;width:24px;height:24px;border-radius:12px;border:0;background:#c33;color:#fff";
+      x.onclick = function(){ if (!confirm("حذف الصورة من اللوحة؟")) return; api("offer-studio/image/" + m.id, "DELETE", {}).then(function(r){ OS.images = r.images; if (d.img === m.id) d.img = ""; imgs(); redraw(); }).catch(function(e){ toast(e.message); }); };
+      w.appendChild(im); w.appendChild(x); $("osImgs").appendChild(w); });
+  };
+  var saved = function(){
+    $("osSaved").innerHTML = OS.designs.length ? '<b>التصاميم المحفوظة</b>' : '<span class="small muted">ما فيه تصاميم محفوظة.</span>';
+    OS.designs.forEach(function(x, i){ var r = document.createElement("div"); r.className = "row"; r.style.cssText = "gap:6px;align-items:center";
+      var n = document.createElement("span"); n.style.flex = "1"; n.textContent = x.name + " · " + (OS_T[x.d.tpl] || OS_T[0]).n + " · " + x.d.pct + "%";
+      var o = document.createElement("button"); o.className = "btn"; o.textContent = "فتح"; o.onclick = function(){ OS.d = Object.assign(osNew(), JSON.parse(JSON.stringify(x.d))); viewDiscountStudio(main); };
+      var del = document.createElement("button"); del.className = "btn"; del.textContent = "حذف"; del.onclick = function(){ OS.designs.splice(i, 1); osSave().then(saved).catch(function(e){ toast(e.message); }); };
+      r.appendChild(n); r.appendChild(o); r.appendChild(del); $("osSaved").appendChild(r); });
+  };
+  $("osSrv").onchange = function(){ d.server = +this.value; redraw(); };
+  $("osPlan").onchange = function(){ d.plan = this.value; redraw(); };
+  var setPct = function(v){ v = Math.round(+v); if (!(v >= 1 && v <= 88)) return; d.pct = v; $("osPct").value = v; $("osPctR").value = v; redraw(); };
+  $("osPctR").oninput = function(){ setPct(this.value); }; $("osPct").oninput = function(){ setPct(this.value); }; $("osPct").onchange = function(){ this.value = d.pct; };
+  [["osTitle", "title"], ["osSub", "sub"], ["osNote", "note"], ["osCta", "cta"]].forEach(function(q){ $(q[0]).oninput = function(){ d[q[1]] = this.value; redraw(); }; });
+  [["osBg", "bg"], ["osA", "a"], ["osI", "i"]].forEach(function(q){ $(q[0]).oninput = function(){ d[q[1]] = this.value; redraw(); }; });
+  $("osColorsReset").onclick = function(){ d.bg = d.a = d.i = ""; redraw(); };
+  $("osSize").onchange = function(){ d.size = this.value; redraw(); };
+  document.querySelectorAll("input[data-osp]").forEach(function(inp){ inp.onchange = function(){
+    var k = inp.dataset.osp.split(":"), cur = osServers().filter(function(s){ return s.id === +k[0]; })[0];
+    OS.prices[k[0]] = OS.prices[k[0]] || { y: cur.y, h: cur.h, q: cur.q }; OS.prices[k[0]][k[1]] = inp.value === "" ? "" : Math.max(0, +inp.value); redraw(); }; });
+  $("osPricesSave").onclick = function(){ var b = this; osServers().forEach(function(s){ OS.prices[s.id] = OS.prices[s.id] || { y: s.y, h: s.h, q: s.q }; }); osSave().then(function(){ toast("انحفظت الأسعار"); }).catch(function(e){ toast(e.message); }); };
+  $("osUp").onclick = function(){ if (!$("osLic").checked){ toast("أكّد إن عندك حق استخدام الصورة أولاً"); return; } $("osFile").click(); };
+  $("osFile").onchange = function(){
+    var f = this.files && this.files[0]; this.value = ""; if (!f) return;
+    var im = new Image(); im.onload = function(){
+      var s = Math.min(1, 1400 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement("canvas"); cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
+      cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(im.src);
+      var data = cv.toDataURL("image/jpeg", 0.86); if (data.length > 880000) data = cv.toDataURL("image/jpeg", 0.7);
+      api("offer-studio/image", "POST", { data: data, kind: $("osKind").value, name: f.name, licensed: true }).then(function(r){ OS.images = r.images; d.img = r.id; imgs(); redraw(); toast("انرفعت الصورة"); }).catch(function(e){ toast(e.message); });
+    }; im.src = URL.createObjectURL(f);
+  };
+  $("osPng").onclick = function(){
+    if (!osBase(d)){ toast("اختر سيرفر عنده اشتراك بهذي المدة"); return; }
+    Promise.all([osMark(), osImg(d.img)]).then(function(r){ var cv = document.createElement("canvas"); osDraw(cv, d, r[0], r[1], 2);
+      cv.toBlob(function(blob){ if (!blob){ toast("تعذر حفظ الصورة"); return; }
+        var url = URL.createObjectURL(blob), a = document.createElement("a"); a.href = url; a.download = "RAJA-TV-offer-" + (d.tpl + 1) + "-" + d.pct + "pct.png"; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 20000); }, "image/png"); });
+  };
+  $("osKeep").onclick = function(){
+    var name = ($("osName").value || "").trim() || (OS_T[d.tpl].n + " " + d.pct + "%");
+    OS.designs.unshift({ name: name.slice(0, 40), at: Date.now(), d: JSON.parse(JSON.stringify(d)) }); OS.designs = OS.designs.slice(0, 60);
+    osSave().then(function(){ toast("انحفظ التصميم"); saved(); }).catch(function(e){ toast(e.message); });
+  };
+  imgs(); saved(); redraw();
 }
 
 start();

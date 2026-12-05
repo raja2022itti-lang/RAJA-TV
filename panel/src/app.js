@@ -692,6 +692,56 @@ export class PanelApp {
       return json({ ok: true, prices: p });
     }
 
+    // «استوديو العروض والخصومات»: saved designs, each server's base prices, and the licensed pictures the owner uploads.
+    // Kept in meta beside everything else; nothing here touches customers, servers or their links.
+    if (route === "offer-studio" && method === "GET") {
+      return json({ ok: true, designs: JSON.parse(this.meta("os_designs") || "[]"), prices: JSON.parse(this.meta("os_prices") || "{}"), images: JSON.parse(this.meta("os_images") || "[]") });
+    }
+    if (route === "offer-studio" && method === "POST") {
+      const b = await this.body(request);
+      if (b.designs !== undefined) {
+        const list = Array.isArray(b.designs) ? b.designs.slice(0, 60) : [];
+        const text = JSON.stringify(list);
+        if (text.length > 300000) return fail(413, "too_big", "التصاميم المحفوظة كثيرة، احذف بعضها.");
+        this.setMeta("os_designs", text);
+      }
+      if (b.prices !== undefined) {
+        const out = {}, n = (v) => { const x = +v; return x > 0 && x < 100000 ? Math.round(x * 100) / 100 : ""; };
+        for (const [id, p] of Object.entries(b.prices || {}).slice(0, 100)) if (/^\d+$/.test(id)) out[id] = { y: n(p && p.y), h: n(p && p.h), q: n(p && p.q) };
+        this.setMeta("os_prices", JSON.stringify(out));
+      }
+      return json({ ok: true });
+    }
+    if (route === "offer-studio/image" && method === "POST") {
+      const b = await this.body(request);
+      const data = String(b.data || "");
+      if (!b.licensed) return fail(400, "license", "أكّد إن عندك حق استخدام الصورة.");
+      if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(data) || data.length > 900000) return fail(400, "image", "الصورة غير صالحة أو كبيرة.");
+      const list = JSON.parse(this.meta("os_images") || "[]");
+      if (list.length >= 24) return fail(400, "full", "وصلت 24 صورة، احذف صورة قبل ما تضيف.");
+      const id = crypto.randomUUID();
+      this.setMeta("osimg:" + id, data);
+      list.push({ id, kind: b.kind === "show" ? "show" : "player", name: String(b.name || "").slice(0, 60), at: Date.now() });
+      this.setMeta("os_images", JSON.stringify(list));
+      return json({ ok: true, id, images: list });
+    }
+    const osm = route.match(/^offer-studio\/image\/([0-9a-f-]{36})$/);
+    if (osm) {
+      if (method === "GET") {
+        const data = this.meta("osimg:" + osm[1]);
+        if (!data) return fail(404, "none", "الصورة غير موجودة.");
+        const [head, b64] = data.split(",");
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        return new Response(bytes, { headers: { "content-type": head.slice(5, head.indexOf(";")), "cache-control": "private, max-age=86400" } });
+      }
+      if (method === "DELETE") {
+        const list = JSON.parse(this.meta("os_images") || "[]").filter((x) => x.id !== osm[1]);
+        this.db.all(`DELETE FROM meta WHERE k = ?`, "osimg:" + osm[1]);
+        this.setMeta("os_images", JSON.stringify(list));
+        return json({ ok: true, images: list });
+      }
+    }
+
     let m;
     if (route === "servers" && method === "POST") return this.saveServer(null, await this.body(request));
     if ((m = route.match(/^servers\/(\d+)$/))) {
