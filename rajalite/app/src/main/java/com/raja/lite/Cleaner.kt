@@ -113,27 +113,8 @@ object CacheSweep {
 
     private fun free(): Long = try { android.os.StatFs(android.os.Environment.getDataDirectory().path).availableBytes } catch (_: Exception) { 0L }
 
-    private fun walk(n: android.view.accessibility.AccessibilityNodeInfo?, out: MutableList<android.view.accessibility.AccessibilityNodeInfo>) {
-        if (n == null) return
-        out.add(n)
-        for (i in 0 until n.childCount) walk(n.getChild(i), out)
-    }
-    private fun label(n: android.view.accessibility.AccessibilityNodeInfo) = ((n.text ?: n.contentDescription)?.toString() ?: "").trim()
-    private fun press(n: android.view.accessibility.AccessibilityNodeInfo): Boolean {
-        var x: android.view.accessibility.AccessibilityNodeInfo? = n
-        while (x != null && !x.isClickable) x = x.parent
-        return (x ?: n).performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-    }
-    private fun find(svc: LiteService, ms: Long, test: (String) -> Boolean): android.view.accessibility.AccessibilityNodeInfo? {
-        val end = SystemClock.elapsedRealtime() + ms
-        while (SystemClock.elapsedRealtime() < end) {
-            val all = ArrayList<android.view.accessibility.AccessibilityNodeInfo>()
-            try { walk(svc.rootInActiveWindow, all) } catch (_: Exception) {}
-            all.firstOrNull { val t = label(it); t.isNotEmpty() && test(t) }?.let { return it }
-            Thread.sleep(250)
-        }
-        return null
-    }
+    private fun isClear(t: String): Boolean { val n = Stopper.norm(t)
+        return (n.contains("cache") || n.contains("مؤقت") || n.contains("موقت")) && !n.contains("data") && !n.contains("بيانات") }
 
     class Result(val apps: Int, val freedMb: Long)
 
@@ -151,11 +132,11 @@ object CacheSweep {
                     c.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$pkg"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
                 } catch (_: Exception) { continue }
-                val btn = find(svc, 3500) { t -> val l = t.lowercase(); clearWords.any { l.contains(it) } && !l.contains("data") && !l.contains("البيانات") } ?: continue
-                if (!btn.isEnabled) continue
-                if (!press(btn)) continue
+                val btn = Stopper.find(svc, 3500) { t -> isClear(t) } ?: continue
+                if (!Stopper.usable(btn)) continue
+                if (!Stopper.press(btn)) continue
                 // a confirmation screen or dialog follows on most TVs
-                find(svc, 2000) { t -> t.lowercase() in okWords }?.let { press(it) }
+                Stopper.find(svc, 2000) { t -> Stopper.isOk(t) }?.let { Stopper.press(it) }
                 done++
                 android.util.Log.i("RajaClean", "cache cleared: $pkg")
                 Thread.sleep(500)

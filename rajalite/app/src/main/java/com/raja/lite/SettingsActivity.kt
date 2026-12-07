@@ -236,7 +236,7 @@ class SettingsActivity : Activity() {
         val app = applicationContext; val pick = chosen.toList()
         Thread {
             val n = Stopper.run(app, pick)
-            ui.post { Toast.makeText(app, if (n == null) "الإيقاف شغّال من قبل" else "تم إيقاف " + Lite.ar(n) + " تطبيق من تطبيقات المصنع", Toast.LENGTH_LONG).show() }
+            ui.post { Toast.makeText(app, if (n == null) "الإيقاف شغّال من قبل" else "تم إيقاف " + Lite.ar(n) + " تطبيق من تطبيقات المصنع", Toast.LENGTH_LONG).show(); if (n == 0) seen() }
         }.start()
     }
 
@@ -333,8 +333,16 @@ class SettingsActivity : Activity() {
             ui.post {
                 Toast.makeText(app, if (r == null) "فيه عملية شغّالة من قبل" else
                     "تم: انوقف " + Lite.ar(r.apps) + " تطبيق كان شغّال، وتحرّر " + Lite.ar(r.freedMb.toInt()) + " ميجا من الذاكرة", Toast.LENGTH_LONG).show()
+                if (r != null && r.apps == 0) seen()
             }
         }.start()
+    }
+
+    /** When nothing was pressed: show what the TV's page said, so the words can be matched to this TV. */
+    private fun seen() {
+        if (Stopper.lastSeen.isEmpty()) return
+        status.text = "ما لقيت الزر. الكلمات اللي ظهرت في صفحة التطبيق: " + Stopper.lastSeen
+        status.setTextColor(Color.rgb(0xFF, 0xD0, 0x80))
     }
 
     private fun sweepNow() {

@@ -100,19 +100,44 @@ object Stopper {
         out.add(n); for (i in 0 until n.childCount) walk(n.getChild(i), out)
     }
     private fun label(n: AccessibilityNodeInfo) = ((n.text ?: n.contentDescription)?.toString() ?: "").trim()
-    private fun press(n: AccessibilityNodeInfo): Boolean {
+
+    /** Arabic written many ways (أ إ آ ا, ى ي, ة ه, marks): one plain form, lower case. */
+    fun norm(t: String): String = t.lowercase().replace(Regex("[\u064B-\u0652\u0640]"), "")
+        .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ى', 'ي').replace('ة', 'ه').replace(Regex("\\s+"), " ").trim()
+
+    fun isForceStop(t: String): Boolean { val n = norm(t)
+        return n.contains("force stop") || n.contains("force-stop") || (n.contains("ايقاف") || n.contains("توقف") || n.contains("ايقاف")) && (n.contains("اجباري") || n.contains("قسري") || n.contains("فرض") || n.contains("بالقوه")) }
+    fun isOk(t: String): Boolean = norm(t) in setOf("ok", "حسنا", "موافق", "تاكيد", "نعم", "yes", "ايقاف", "force stop", "مسح", "محو", "clear", "delete", "حذف") || isForceStop(t)
+    fun isDisable(t: String): Boolean = norm(t) in setOf("disable", "ايقاف", "تعطيل", "ايقاف التطبيق", "تعطيل التطبيق", "ايقاف التشغيل", "disable app")
+    fun isEnable(t: String): Boolean = norm(t) in setOf("enable", "تفعيل", "تمكين", "تفعيل التطبيق", "تمكين التطبيق", "تشغيل")
+
+    /** What was on the screen the last time a button wasn't found (shown to the user to fix the words). */
+    @Volatile var lastSeen: String = ""
+
+    internal fun clickable(n: AccessibilityNodeInfo): AccessibilityNodeInfo {
         var x: AccessibilityNodeInfo? = n
         while (x != null && !x.isClickable) x = x.parent
-        return (x ?: n).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        return x ?: n
     }
-    private fun find(svc: LiteService, ms: Long, test: (String) -> Boolean): AccessibilityNodeInfo? {
+    internal fun usable(n: AccessibilityNodeInfo) = n.isEnabled && clickable(n).isEnabled
+    internal fun press(n: AccessibilityNodeInfo): Boolean = clickable(n).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+
+    /** Every window on screen (settings on Google TV opens as a side panel over another window). */
+    internal fun nodes(svc: LiteService): List<AccessibilityNodeInfo> {
+        val all = ArrayList<AccessibilityNodeInfo>()
+        try { svc.windows?.forEach { w -> walk(w.root, all) } } catch (_: Exception) {}
+        try { walk(svc.rootInActiveWindow, all) } catch (_: Exception) {}
+        return all
+    }
+    internal fun find(svc: LiteService, ms: Long, test: (String) -> Boolean): AccessibilityNodeInfo? {
         val end = SystemClock.elapsedRealtime() + ms
+        var seen: List<AccessibilityNodeInfo> = emptyList()
         while (SystemClock.elapsedRealtime() < end) {
-            val all = ArrayList<AccessibilityNodeInfo>()
-            try { walk(svc.rootInActiveWindow, all) } catch (_: Exception) {}
-            all.firstOrNull { val t = label(it); t.isNotEmpty() && test(t.lowercase()) }?.let { return it }
+            seen = nodes(svc)
+            seen.firstOrNull { val t = label(it); t.isNotEmpty() && test(t) }?.let { return it }
             Thread.sleep(200)
         }
+        lastSeen = seen.map { label(it) }.filter { it.isNotEmpty() && it.length < 40 }.distinct().take(14).joinToString(" · ")
         return null
     }
 
@@ -129,10 +154,10 @@ object Stopper {
                     c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
                 } catch (_: Exception) { continue }
-                val btn = find(svc, 3000) { t -> forceWords.any { t.contains(it) } } ?: continue
-                if (!btn.isEnabled) continue          // already stopped
+                val btn = find(svc, 3000) { t -> isForceStop(t) } ?: continue
+                if (!usable(btn)) continue          // already stopped
                 if (!press(btn)) continue
-                find(svc, 1800) { t -> t in okWords }?.let { press(it) }
+                find(svc, 1800) { t -> isOk(t) }?.let { press(it) }
                 n++
                 android.util.Log.i("RajaLite", "stopped $pkg")
                 Thread.sleep(300)
@@ -170,15 +195,15 @@ object Stopper {
         try {
             for (pkg in list.filter { it !in warm }) {
                 if (!isOn(c, pkg) || !openInfo(c, pkg)) continue
-                val btn = find(svc, 3000) { t -> t in disableWords }
-                if (btn != null && btn.isEnabled && press(btn)) {
-                    find(svc, 2000) { t -> t in confirmWords }?.let { press(it) }
+                val btn = find(svc, 3000) { t -> isDisable(t) }
+                if (btn != null && usable(btn) && press(btn)) {
+                    find(svc, 2000) { t -> isOk(t) || isDisable(t) }?.let { press(it) }
                     Thread.sleep(900)
                     if (!isOn(c, pkg)) { off++; Prefs.addDisabled(c, pkg); android.util.Log.i("RajaLite", "disabled $pkg"); continue }
                 }
                 // no «disable» here: at least stop it now
-                val fs = find(svc, 1500) { t -> forceWords.any { t.contains(it) } }
-                if (fs != null && fs.isEnabled && press(fs)) { find(svc, 1800) { t -> t in okWords }?.let { press(it) }; stopped++ }
+                val fs = find(svc, 1500) { t -> isForceStop(t) }
+                if (fs != null && usable(fs) && press(fs)) { find(svc, 1800) { t -> isOk(t) }?.let { press(it) }; stopped++ }
                 Thread.sleep(300)
             }
         } finally { running = false; home(c) }
@@ -195,7 +220,7 @@ object Stopper {
             for (pkg in Prefs.disabled(c)) {
                 if (isOn(c, pkg)) { Prefs.removeDisabled(c, pkg); continue }
                 if (!openInfo(c, pkg)) continue
-                val btn = find(svc, 3000) { t -> t in enableWords } ?: continue
+                val btn = find(svc, 3000) { t -> isEnable(t) } ?: continue
                 if (press(btn)) { Thread.sleep(900); if (isOn(c, pkg)) { n++; Prefs.removeDisabled(c, pkg) } }
             }
         } finally { running = false; home(c) }
