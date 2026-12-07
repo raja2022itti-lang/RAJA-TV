@@ -48,6 +48,23 @@ class SettingsActivity : Activity() {
         col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cityRow) })
         showCities()
 
+        section("تنظيف الذاكرة المؤقتة")
+        col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
+            text = "«نظّف الذاكرة» يوقف التطبيقات اللي ركّبتها وقاعدة بالخلفية (غير التطبيقات الجاهزة). «امسح الملفات المؤقتة» يمر على كل تطبيق ويمسح ذاكرته المؤقتة من إعدادات الشاشة."
+            setLineSpacing(0f, 1.2f)
+        })
+        val cleanRow1 = LinearLayout(this)
+        cleanRow1.addView(button("🧹  نظّف الذاكرة الحين") { cleanNow() }.also { (it.parent as? LinearLayout)?.removeView(it) })
+        cleanRow1.addView(button("🗂️  امسح الملفات المؤقتة للتطبيقات") { sweepNow() }.also { (it.parent as? LinearLayout)?.removeView(it) },
+            LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
+        col.addView(cleanRow1, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
+        col.addView(Lite.text(this, 26f, Lite.SOFT).apply { text = "التنظيف التلقائي (مسح الملفات المؤقتة يصير بس لما الشاشة على الرئيسية والريموت متروك ٥ دقائق):"; setPadding(0, Lite.px(18), 0, 0) })
+        cleanChoices = LinearLayout(this).apply { setPadding(0, Lite.px(10), 0, Lite.px(10)) }
+        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cleanChoices) })
+        cleanInfo = Lite.text(this, 26f, Lite.FAINT)
+        col.addView(cleanInfo)
+        showCleanChoices()
+
         section("حاجب الإعلانات")
         col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
             text = "يحجب سيرفرات الإعلانات والتتبع لكل التطبيقات في الشاشة (عن طريق AdGuard DNS). ما يمر من خلاله إلا البحث عن العناوين، " +
@@ -284,6 +301,49 @@ class SettingsActivity : Activity() {
             }
             row!!.addView(v, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i % 3 > 0) marginStart = Lite.px(14) })
         }
+    }
+
+    private lateinit var cleanChoices: LinearLayout
+    private lateinit var cleanInfo: TextView
+
+    private fun showCleanChoices() {
+        cleanChoices.removeAllViews()
+        val sel = Cleaner.choice(this)
+        Cleaner.names.forEachIndexed { i, n ->
+            val v = Lite.text(this, 28f, Lite.WHITE, bold = true).apply {
+                text = (if (i == sel) "✓ " else "") + n; gravity = Gravity.CENTER; isFocusable = true
+                setPadding(Lite.px(30), 0, Lite.px(30), 0)
+                background = Lite.box(if (i == sel) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f)
+                setOnFocusChangeListener { v, has -> (v as TextView).setTextColor(if (has) Color.rgb(0x10, 0x12, 0x18) else Lite.WHITE)
+                    v.background = Lite.box(if (has) Color.WHITE else if (i == sel) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f) }
+                setOnClickListener { Cleaner.setChoice(this@SettingsActivity, i); showCleanChoices(); cleanChoices.getChildAt(i)?.requestFocus() }
+            }
+            cleanChoices.addView(v, LinearLayout.LayoutParams(-2, Lite.px(72)).apply { if (i > 0) marginStart = Lite.px(14) })
+        }
+        val last = Cleaner.lastRun(this)
+        cleanInfo.text = if (last == 0L) "ما تم التنظيف للحين" else "آخر تنظيف: " + SimpleDateFormat("h:mm a  d/M", Locale("ar")).format(Date(last))
+    }
+
+    private fun cleanNow() {
+        Toast.makeText(this, "جارٍ التنظيف…", Toast.LENGTH_SHORT).show()
+        val app = applicationContext
+        io.execute {
+            val r = Cleaner.run(app)
+            ui.post {
+                showCleanChoices()
+                Toast.makeText(app, "تم: تحرّر " + Lite.ar(r.freedMb.toInt()) + " ميجا من الذاكرة، وانوقف " + Lite.ar(r.apps) + " تطبيق بالخلفية", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun sweepNow() {
+        if (needService()) return
+        Toast.makeText(this, "بدأ المسح: الشاشة بتتنقل بين التطبيقات دقيقة أو دقيقتين، لا تلمس الريموت", Toast.LENGTH_LONG).show()
+        val app = applicationContext
+        Thread {
+            val r = CacheSweep.run(app)
+            ui.post { Toast.makeText(app, if (r == null) "فيه عملية شغّالة من قبل" else "تم مسح الملفات المؤقتة لـ " + Lite.ar(r.apps) + " تطبيق، وتوفّر " + Lite.ar(r.freedMb.toInt()) + " ميجا", Toast.LENGTH_LONG).show() }
+        }.start()
     }
 
     private fun showCities() {

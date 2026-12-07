@@ -63,6 +63,7 @@ class MainActivity : Activity() {
         build()
         setContentView(root)
         Stopper.schedule(this)
+        Cleaner.schedule(this)
         loadApps()
     }
 

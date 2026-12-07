@@ -22,7 +22,7 @@ class LiteService : AccessibilityService() {
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_HOME || Stopper.running) return false
+        if (event.keyCode != KeyEvent.KEYCODE_HOME || Stopper.running || CacheSweep.running) return false
         if (event.action == KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) downAt = event.eventTime; return true }
         if (event.action == KeyEvent.ACTION_UP) {
             val long = event.eventTime - downAt > 600
