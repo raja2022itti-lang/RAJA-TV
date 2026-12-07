@@ -19,6 +19,30 @@ object Cleaner {
 
     class Result(val freedMb: Long, val apps: Int, val cacheMb: Long)
 
+    fun availMb(c: Context): Long {
+        val am = c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        return ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem / 1_048_576L
+    }
+
+    /** The apps a person opens (what fills the memory), except the ready ones, RAJA OS Lite and the TV's settings. */
+    fun appsToStop(c: Context): List<String> {
+        val warm = Warm.keep(c)
+        return Warm.apps(c).map { it.first }.filter { it !in warm && it != c.packageName && !it.contains("settings") }
+    }
+
+    class Deep(val apps: Int, val freedMb: Long)
+
+    /** Real cleaning: presses «إيقاف إجباري» on every running app (as a person would), then measures the memory freed. */
+    fun deep(c: Context): Deep? {
+        val before = availMb(c)
+        try { wipe(c.cacheDir); wipe(c.externalCacheDir) } catch (_: Exception) {}
+        val n = Stopper.run(c, appsToStop(c)) ?: return null
+        Runtime.getRuntime().gc()
+        try { Thread.sleep(1500) } catch (_: Exception) {}
+        p(c).edit().putLong("last", System.currentTimeMillis()).apply()
+        return Deep(n, (availMb(c) - before).coerceAtLeast(0))
+    }
+
     private fun p(c: Context) = c.getSharedPreferences("cleaner", Context.MODE_PRIVATE)
     fun choice(c: Context): Int = p(c).getInt("every", 0).coerceIn(0, every.size - 1)
     fun lastRun(c: Context): Long = p(c).getLong("last", 0L)
@@ -151,9 +175,11 @@ class CleanReceiver : BroadcastReceiver() {
         val done = goAsync()
         Thread {
             try {
-                Cleaner.run(c.applicationContext)
-                // the TV's app caches too, but only while nobody is watching (home screen, remote untouched 5 min)
-                if (CacheSweep.ready(c) && MainActivity.homeIdle(5)) CacheSweep.run(c.applicationContext)
+                // only while nobody is watching (home screen, remote untouched 5 min): stop the apps, then clear caches
+                if (CacheSweep.ready(c) && MainActivity.homeIdle(5)) {
+                    Cleaner.deep(c.applicationContext)
+                    CacheSweep.run(c.applicationContext)
+                }
             } finally { done.finish() }
         }.start()
     }

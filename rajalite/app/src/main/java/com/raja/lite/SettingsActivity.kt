@@ -50,7 +50,7 @@ class SettingsActivity : Activity() {
 
         section("تنظيف الذاكرة المؤقتة")
         col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
-            text = "«نظّف الذاكرة» يوقف التطبيقات اللي ركّبتها وقاعدة بالخلفية (غير التطبيقات الجاهزة). «امسح الملفات المؤقتة» يمر على كل تطبيق ويمسح ذاكرته المؤقتة من إعدادات الشاشة."
+            text = "«نظّف الذاكرة» يضغط «إيقاف إجباري» على كل تطبيق شغّال (غير التطبيقات الجاهزة) ويحسب الذاكرة اللي تحرّرت فعلاً. «امسح الملفات المؤقتة» يمر على كل تطبيق ويمسح ذاكرته المؤقتة من إعدادات الشاشة."
             setLineSpacing(0f, 1.2f)
         })
         val cleanRow1 = LinearLayout(this)
@@ -58,7 +58,7 @@ class SettingsActivity : Activity() {
         cleanRow1.addView(button("🗂️  امسح الملفات المؤقتة للتطبيقات") { sweepNow() }.also { (it.parent as? LinearLayout)?.removeView(it) },
             LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
         col.addView(cleanRow1, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
-        col.addView(Lite.text(this, 26f, Lite.SOFT).apply { text = "التنظيف التلقائي (مسح الملفات المؤقتة يصير بس لما الشاشة على الرئيسية والريموت متروك ٥ دقائق):"; setPadding(0, Lite.px(18), 0, 0) })
+        col.addView(Lite.text(this, 26f, Lite.SOFT).apply { text = "التنظيف التلقائي (يصير بس لما الشاشة على الرئيسية والريموت متروك ٥ دقائق):"; setPadding(0, Lite.px(18), 0, 0) })
         cleanChoices = LinearLayout(this).apply { setPadding(0, Lite.px(10), 0, Lite.px(10)) }
         col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cleanChoices) })
         cleanInfo = Lite.text(this, 26f, Lite.FAINT)
@@ -325,15 +325,16 @@ class SettingsActivity : Activity() {
     }
 
     private fun cleanNow() {
-        Toast.makeText(this, "جارٍ التنظيف…", Toast.LENGTH_SHORT).show()
+        if (needService()) return
+        Toast.makeText(this, "بدأ التنظيف: يوقف التطبيقات الشغّالة من إعدادات الشاشة، دقيقة تقريباً، لا تلمس الريموت", Toast.LENGTH_LONG).show()
         val app = applicationContext
-        io.execute {
-            val r = Cleaner.run(app)
+        Thread {
+            val r = Cleaner.deep(app)
             ui.post {
-                showCleanChoices()
-                Toast.makeText(app, "تم: تحرّر " + Lite.ar(r.freedMb.toInt()) + " ميجا من الذاكرة، وانوقف " + Lite.ar(r.apps) + " تطبيق بالخلفية", Toast.LENGTH_LONG).show()
+                Toast.makeText(app, if (r == null) "فيه عملية شغّالة من قبل" else
+                    "تم: انوقف " + Lite.ar(r.apps) + " تطبيق كان شغّال، وتحرّر " + Lite.ar(r.freedMb.toInt()) + " ميجا من الذاكرة", Toast.LENGTH_LONG).show()
             }
-        }
+        }.start()
     }
 
     private fun sweepNow() {
