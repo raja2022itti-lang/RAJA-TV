@@ -168,7 +168,9 @@ class MainActivity : Activity() {
                     if (pkg == packageName || !seen.add(pkg)) continue
                     val ai = ri.activityInfo.applicationInfo
                     val banner = try { ri.activityInfo.loadBanner(pm) ?: ai.loadBanner(pm) } catch (_: Exception) { null }
-                    list.add(App(pkg, ri.loadLabel(pm).toString(), banner, try { ri.loadIcon(pm) } catch (_: Exception) { null }))
+                    val icon = try { ri.loadIcon(pm) } catch (_: Exception) { null }
+                    // shrink to the card's real size: big banners/icons cost memory and make the TV stutter
+                    list.add(App(pkg, ri.loadLabel(pm).toString(), small(banner, 300, 169), small(icon, 104, 104)))
                 }
             }
             // the user's order first (kept as it is), new apps after it in A–Z
@@ -178,6 +180,16 @@ class MainActivity : Activity() {
             Prefs.setOrder(this, ordered.map { it.pkg })
             ui.post { if (ordered.map { it.pkg } != apps.map { it.pkg }) { apps = ordered; showApps() } }
         }
+    }
+
+    private fun small(d: Drawable?, w: Int, h: Int): Drawable? {
+        if (d == null) return null
+        return try {
+            val bw = Lite.px(w).coerceAtLeast(1); val bh = Lite.px(h).coerceAtLeast(1)
+            val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+            d.setBounds(0, 0, bw, bh); d.draw(Canvas(b))
+            android.graphics.drawable.BitmapDrawable(resources, b)
+        } catch (_: Exception) { d }
     }
 
     private fun showApps() {
