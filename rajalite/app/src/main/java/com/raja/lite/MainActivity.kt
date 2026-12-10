@@ -1,7 +1,14 @@
 package com.raja.lite
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
+import android.content.IntentFilter
+import android.os.Build
+import android.util.LruCache
+import android.view.Choreographer
+import android.view.ViewTreeObserver
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -35,7 +42,7 @@ import java.util.Locale
  */
 class MainActivity : Activity() {
 
-    class App(val pkg: String, val label: String, val banner: Drawable?, val icon: Drawable?)
+    class App(val pkg: String, val label: String, val comp: ComponentName, val stamp: Long)
 
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var root: FrameLayout
@@ -53,6 +60,38 @@ class MainActivity : Activity() {
     private var lastFocus: String? = null
     private var lastRow = -1
     private var shelfKey = ""
+    private var dirty = false            // an app was installed, removed or updated while we were away
+    private var loading = false
+    private var building = 0             // bumps to cancel an older row-by-row build
+    private var focusPending = false     // put the remembered focus back once its row exists
+    private var createdAt = 0L
+    private var firstRowMs = -1L
+    private val labels = HashMap<String, String>()          // pkg:stamp -> label, kept between refreshes
+    private val bmps = LruCache<String, Bitmap>(64)         // ready icons, kept between refreshes
+
+    // latency meter (hold BACK about 1 s on the home screen to show or hide it)
+    private var latOn = false
+    private var latView: TextView? = null
+    private var keyAt = 0L
+    private var keyArrived = 0L
+    private var swallowBack = false
+    private val lat = ArrayList<Long>()
+    private var latLast = 0L; private var latMax = 0L
+    private var latIn = 0L; private var latUi = 0L
+    private var longFrames = 0; private var worstFrame = 0L; private var lastFrameNs = 0L
+    private val frameCb = object : Choreographer.FrameCallback {
+        override fun doFrame(ns: Long) {
+            if (lastFrameNs != 0L) {
+                val gap = (ns - lastFrameNs) / 1_000_000
+                if (gap > 100) { longFrames++; if (gap > worstFrame) worstFrame = gap }
+            }
+            lastFrameNs = ns
+            if (latOn) Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+    private val pkgReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { dirty = true; if (onHome) refresh() }
+    }
 
     private val tickRun = object : Runnable {
         override fun run() { tick(); ui.postDelayed(this, 20_000) }
@@ -66,8 +105,16 @@ class MainActivity : Activity() {
         setContentView(root)
         Stopper.schedule(this)
         Cleaner.schedule(this)
-        loadApps()
+        createdAt = SystemClock.uptimeMillis()
+        val f = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addDataScheme("package")
+        }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(pkgReceiver, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(pkgReceiver, f)
+        refresh()
     }
+
+    override fun onDestroy() { try { unregisterReceiver(pkgReceiver) } catch (_: Exception) {}; super.onDestroy() }
 
     private fun build() {
         root = FrameLayout(this).apply {
@@ -157,87 +204,99 @@ class MainActivity : Activity() {
 
     // ---------- apps ----------
 
-    private fun loadApps() {
+    /** Finds the installed apps (names only: fast), keeps the ready icons, and redraws only if something really changed. */
+    private fun refresh() {
+        if (loading) { dirty = true; return }
+        loading = true; dirty = false
         io.execute {
             val pm = packageManager
             val seen = HashSet<String>()
             val list = ArrayList<App>()
             for (cat in listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)) {
                 for (ri in pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(cat), 0)) {
-                    val pkg = ri.activityInfo.packageName
+                    val ai = ri.activityInfo
+                    val pkg = ai.packageName
                     if (pkg == packageName || !seen.add(pkg)) continue
-                    val ai = ri.activityInfo.applicationInfo
-                    val banner = try { ri.activityInfo.loadBanner(pm) ?: ai.loadBanner(pm) } catch (_: Exception) { null }
-                    val icon = try { ri.loadIcon(pm) } catch (_: Exception) { null }
-                    // shrink to the card's real size: big banners/icons cost memory and make the TV stutter
-                    list.add(App(pkg, ri.loadLabel(pm).toString(), small(banner, 300, 169), small(icon, 72, 72)))
+                    val stamp = try { pm.getPackageInfo(pkg, 0).lastUpdateTime } catch (_: Exception) { 0L }
+                    val key = pkg + ":" + stamp
+                    var label = synchronized(labels) { labels[key] }
+                    if (label == null) { label = ri.loadLabel(pm).toString(); synchronized(labels) { labels[key] = label } }
+                    list.add(App(pkg, label, ComponentName(pkg, ai.name), stamp))
                 }
             }
-            // the user's order first (kept as it is), new apps after it in A–Z
+            // the user's order first (kept as it is), new apps after it in A-Z
             val saved = Prefs.order(this)
             val known = list.associateBy { it.pkg }
             val ordered = saved.mapNotNull { known[it] } + list.filter { it.pkg !in saved }.sortedBy { it.label }
-            Prefs.setOrder(this, ordered.map { it.pkg })
-            ui.post { if (ordered.map { it.pkg } != apps.map { it.pkg }) { apps = ordered; showApps() } }
+            val pkgs = ordered.map { it.pkg }
+            if (pkgs != saved) Prefs.setOrder(this, pkgs)
+            val keys = ordered.map { it.pkg + ":" + it.stamp }
+            ui.post {
+                loading = false
+                if (keys != apps.map { it.pkg + ":" + it.stamp }) { apps = ordered; showApps() }
+                if (dirty) refresh()
+            }
         }
     }
 
-    private fun small(d: Drawable?, w: Int, h: Int): Drawable? {
-        if (d == null) return null
-        return try {
-            val bw = Lite.px(w).coerceAtLeast(1); val bh = Lite.px(h).coerceAtLeast(1)
-            val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-            d.setBounds(0, 0, bw, bh); d.draw(Canvas(b))
-            android.graphics.drawable.BitmapDrawable(resources, b)
-        } catch (_: Exception) { d }
-    }
-
+    /** The first row is built at once; the others follow one per frame, so the remote answers from the first moment. */
     private fun showApps() {
+        val gen = ++building
         grid.removeAllViews()
         lastRow = -1
-        val cols = 5
         val items = apps.map { it as Any } + "settings"
-        var row: LinearLayout? = null
-        items.forEachIndexed { i, item ->
-            if (i % cols == 0) {
-                row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
-                grid.addView(row, LinearLayout.LayoutParams(-1, Lite.px(250)).apply { if (i > 0) topMargin = Lite.px(18) })
+        val rows = items.chunked(COLS)
+        focusPending = lastFocus != null
+        fun build(r: Int) {
+            if (gen != building) return
+            if (r >= rows.size) { focusPending = false; return }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false; clipToPadding = false }
+            rows[r].forEachIndexed { i, item ->
+                row.addView(card(item), LinearLayout.LayoutParams(Lite.px(CARD_W), -1).apply { if (i > 0) marginStart = Lite.px(GAP) })
             }
-            row!!.addView(card(item), LinearLayout.LayoutParams(Lite.px(300), -1).apply { if (i % cols > 0) marginStart = Lite.px(40) })
+            grid.addView(row, LinearLayout.LayoutParams(-1, Lite.px(ROW_H)).apply { if (r > 0) topMargin = Lite.px(20) })
+            if (r == 0) {
+                if (firstRowMs < 0) firstRowMs = SystemClock.uptimeMillis() - createdAt
+                val back = lastFocus?.let { grid.findViewWithTag<View>(it) }
+                if (back != null) { back.requestFocus(); focusPending = false } else (row.getChildAt(0))?.requestFocus()
+            } else if (focusPending) {
+                lastFocus?.let { t -> grid.findViewWithTag<View>(t) }?.let { it.requestFocus(); focusPending = false }
+            }
+            ui.post { build(r + 1) }
         }
-        restoreFocus()
+        build(0)
     }
 
     private fun card(item: Any): View {
         val app = item as? App
         val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false; gravity = Gravity.CENTER_HORIZONTAL }
         val tile = FrameLayout(this).apply {
-            clipToOutline = true
-            background = Lite.box(if (app == null) Color.argb(0x30, 255, 255, 255) else tint(app.icon), 26f)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x2E, 255, 255, 255)) }
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
         }
-        if (app?.banner != null) tile.addView(ImageView(this).apply { setImageDrawable(app.banner); scaleType = ImageView.ScaleType.CENTER_CROP },
-            FrameLayout.LayoutParams(-1, -1))
-        else tile.addView(ImageView(this).apply {
-            if (app != null) setImageDrawable(app.icon) else { setImageResource(android.R.drawable.ic_menu_manage); setColorFilter(Color.WHITE) }
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }, FrameLayout.LayoutParams(Lite.px(72), Lite.px(72), Gravity.CENTER))
-        wrap.addView(tile, LinearLayout.LayoutParams(-1, Lite.px(169)))
-        val name = Lite.text(this, 26f, Lite.WHITE, bold = true).apply {
+        val img = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+        if (app != null) {
+            tile.addView(img, FrameLayout.LayoutParams(Lite.px(TILE - 28), Lite.px(TILE - 28), Gravity.CENTER))
+            iconFor(app, img)
+        } else {
+            img.setImageResource(android.R.drawable.ic_menu_manage); img.setColorFilter(Color.WHITE)
+            tile.addView(img, FrameLayout.LayoutParams(Lite.px(56), Lite.px(56), Gravity.CENTER))
+        }
+        wrap.addView(tile, LinearLayout.LayoutParams(Lite.px(TILE), Lite.px(TILE)))
+        val name = Lite.text(this, 24f, Lite.WHITE, bold = true).apply {
             text = app?.label ?: "الإعدادات"; gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; alpha = 0f
         }
-        wrap.addView(name, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Lite.px(22) })
+        wrap.addView(name, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Lite.px(14) })
         wrap.isFocusable = true
         wrap.tag = app?.pkg ?: "settings"
         wrap.contentDescription = app?.label ?: "الإعدادات"
-        val frame = Lite.box(Color.TRANSPARENT, 26f, Color.argb(0xE6, 255, 255, 255), 4f)
+        // one white ring per card, made once; the icon never changes size, the ring just appears on the chosen one
+        val ring = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(Lite.px(6f).toInt().coerceAtLeast(2), Color.WHITE) }
         wrap.setOnFocusChangeListener { _, has ->
-            // Apple TV: the chosen card grows, its name shows under it (light: no shadow, no new objects per move)
-            val sc = if (has) 1.1f else 1f
-            tile.scaleX = sc; tile.scaleY = sc   // instant: no animation frames to draw
-            tile.foreground = if (has) frame else null
+            tile.foreground = if (has) ring else null
             name.alpha = if (has) 1f else 0f
-            if (has) { lastFocus = wrap.tag as String; scrollTo(wrap) }
+            if (has) { lastFocus = wrap.tag as String; scrollTo(wrap); markFocused() }
         }
         wrap.setOnClickListener {
             if (app == null) startActivity(Intent(this, SettingsActivity::class.java)) else open(app)
@@ -246,23 +305,72 @@ class MainActivity : Activity() {
         return wrap
     }
 
-    /** A soft colour from the app's icon, for apps without a TV banner. */
-    private fun tint(d: Drawable?): Int {
-        if (d == null) return Color.argb(0x40, 255, 255, 255)
-        return try {
-            val b = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888); val cv = Canvas(b)
-            d.setBounds(0, 0, 8, 8); d.draw(cv)
-            var r = 0; var g = 0; var bl = 0; var n = 0
-            for (x in 0 until 8) for (y in 0 until 8) { val p = b.getPixel(x, y); if (Color.alpha(p) > 128) { r += Color.red(p); g += Color.green(p); bl += Color.blue(p); n++ } }
-            b.recycle()
-            if (n == 0) Color.argb(0x40, 255, 255, 255) else Color.rgb((r / n * 0.55).toInt(), (g / n * 0.55).toInt(), (bl / n * 0.55).toInt())
-        } catch (_: Exception) { Color.argb(0x40, 255, 255, 255) }
+    /** Icon from the cache, or made once on a worker thread and kept. */
+    private fun iconFor(app: App, into: ImageView) {
+        val key = app.pkg + ":" + app.stamp
+        into.tag = key
+        bmps.get(key)?.let { into.setImageBitmap(it); return }
+        io.execute {
+            val b = try {
+                val d = packageManager.getActivityIcon(app.comp)
+                val sz = Lite.px(TILE - 28).coerceAtLeast(8)
+                val bm = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
+                d.setBounds(0, 0, sz, sz); d.draw(Canvas(bm)); bm
+            } catch (_: Exception) { null }
+            if (b != null) { bmps.put(key, b); ui.post { if (into.tag == key) into.setImageBitmap(b) } }
+        }
+    }
+
+    // ---------- latency meter ----------
+
+    /** Called when an arrow press has moved the focus: measure until the next frame starts to draw. */
+    private fun markFocused() {
+        if (!latOn || keyAt == 0L) return
+        val t = keyAt; val arrived = keyArrived; keyAt = 0L
+        val v = root
+        v.viewTreeObserver.addOnDrawListener(object : ViewTreeObserver.OnDrawListener {
+            override fun onDraw() {
+                val now = SystemClock.uptimeMillis()
+                v.post { v.viewTreeObserver.removeOnDrawListener(this) }
+                latLast = now - t; latIn = arrived - t; latUi = now - arrived
+                lat.add(latLast); if (lat.size > 20) lat.removeAt(0)
+                if (latLast > latMax) latMax = latLast
+                showLat()
+            }
+        })
+        v.invalidate()
+    }
+
+    private fun showLat() {
+        val v = latView ?: return
+        val avg = if (lat.isEmpty()) 0 else lat.sum() / lat.size
+        v.text = "آخر سهم: " + latLast + " ms  (طابور النظام " + latIn + " + التطبيق " + latUi + ")\n" +
+            "المتوسط: " + avg + "   الأعلى: " + latMax + "   لقطات بطيئة: " + longFrames + " (أبطأ " + worstFrame + " ms)\n" +
+            "ظهور أول صف: " + firstRowMs + " ms"
+    }
+
+    private fun toggleLat() {
+        latOn = !latOn
+        if (latOn) {
+            lat.clear(); latMax = 0; latLast = 0; longFrames = 0; worstFrame = 0; lastFrameNs = 0
+            if (latView == null) {
+                latView = Lite.text(this, 24f, Color.WHITE).apply {
+                    setBackgroundColor(Color.argb(0xB0, 0, 0, 0)); setPadding(Lite.px(16), Lite.px(10), Lite.px(16), Lite.px(10))
+                    layoutDirection = View.LAYOUT_DIRECTION_RTL
+                }
+                root.addView(latView, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
+            }
+            latView!!.visibility = View.VISIBLE
+            showLat()
+            Choreographer.getInstance().postFrameCallback(frameCb)
+        } else latView?.visibility = View.GONE
     }
 
     private fun scrollTo(v: View) {
         val row = v.parent as? View ?: return
         val r = grid.indexOfChild(row)
         if (r == lastRow) return
+        if (r > 0 && row.top == 0) { v.post { scrollTo(v) }; return }   // row not laid out yet: try again next frame
         lastRow = r
         val y = row.top + grid.top - Lite.px(120)
         scroll.scrollTo(0, if (r == 0) 0 else y.coerceAtLeast(0))
@@ -294,7 +402,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         if (leftHome && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 1500) Faith.advance(this)
-        if (leftAt > 0) loadApps()   // apps added or removed while away
+        if (dirty) refresh()   // only when an app was installed, removed or updated while away
         leftHome = false
         showWords()
     }
@@ -312,13 +420,23 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        if (intent?.getBooleanExtra("reload", false) == true) loadApps()
+        if (intent?.getBooleanExtra("reload", false) == true) refresh()
         scroll.smoothScrollTo(0, 0)
         ((grid.getChildAt(0) as? ViewGroup)?.getChildAt(0))?.requestFocus()
     }
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         lastInput = SystemClock.elapsedRealtime()
+        if (e.keyCode == KeyEvent.KEYCODE_BACK) {
+            // hold BACK about a second: show or hide the latency meter
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 3) { swallowBack = true; toggleLat(); return true }
+            if (e.action == KeyEvent.ACTION_UP && swallowBack) { swallowBack = false; return true }
+        }
+        if (e.action == KeyEvent.ACTION_DOWN && (e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+                e.keyCode == KeyEvent.KEYCODE_DPAD_UP || e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
+            focusPending = false
+            keyAt = e.eventTime; keyArrived = SystemClock.uptimeMillis()
+        }
         if (e.action == KeyEvent.ACTION_DOWN && e.keyCode == KeyEvent.KEYCODE_MENU) {
             val f = currentFocus?.tag as? String
             apps.firstOrNull { it.pkg == f }?.let { pinFirst(it); return true }
@@ -330,6 +448,11 @@ class MainActivity : Activity() {
     override fun onBackPressed() { scroll.smoothScrollTo(0, 0); ((grid.getChildAt(0) as? ViewGroup)?.getChildAt(0))?.requestFocus() }
 
     companion object {
+        const val COLS = 8
+        const val TILE = 132
+        const val CARD_W = 170
+        const val GAP = 48
+        const val ROW_H = 190
         @Volatile var onHome = false
         @Volatile var lastInput = 0L
         @Volatile var leftHome = false
