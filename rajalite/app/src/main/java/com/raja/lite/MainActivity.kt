@@ -51,6 +51,8 @@ class MainActivity : Activity() {
     private var apps: List<App> = emptyList()
     private var leftAt = 0L
     private var lastFocus: String? = null
+    private var lastRow = -1
+    private var shelfKey = ""
 
     private val tickRun = object : Runnable {
         override fun run() { tick(); ui.postDelayed(this, 20_000) }
@@ -92,6 +94,7 @@ class MainActivity : Activity() {
         clock = Lite.text(this, 132f, Lite.WHITE).apply { typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) }
         dates = Lite.text(this, 30f, Lite.SOFT)
         nextPrayer = Lite.text(this, 32f, Lite.WHITE, bold = true).apply { setPadding(Lite.px(22), Lite.px(10), Lite.px(22), Lite.px(10)) }
+        nextPrayer.background = Lite.box(Color.argb(0x2A, 255, 255, 255), 30f)
         timeCol.addView(clock)
         timeCol.addView(dates, LinearLayout.LayoutParams(-2, -2).apply { topMargin = Lite.px(6) })
         timeCol.addView(nextPrayer, LinearLayout.LayoutParams(-2, -2).apply { topMargin = Lite.px(22) })
@@ -122,6 +125,16 @@ class MainActivity : Activity() {
         clock.text = Lite.ar(SimpleDateFormat("h:mm", Locale.US).format(now))
         dates.text = SimpleDateFormat("EEEE d MMMM", Locale("ar")).format(now) + "  ·  " + Lite.hijriText()
         val d = Faith.prayers(this)
+        val key = d.city + d.next + d.times.joinToString()
+        if (key != shelfKey) { shelfKey = key; buildPrayers(d) }
+        val city = Cities.list[Prefs.city(this)]
+        val (name, time, left) = Prayer.next(city.lat, city.lng)
+        val l = if (left >= 60) Lite.ar(left / 60) + " س " + Lite.ar(left % 60) + " د" else Lite.ar(left) + " د"
+        val np = name + " " + time + "  ·  بعد " + l
+        if (nextPrayer.text.toString() != np) nextPrayer.text = np
+    }
+
+    private fun buildPrayers(d: Faith.Day) {
         prayers.removeAllViews()
         prayers.addView(Lite.text(this, 24f, Lite.FAINT).apply { text = d.city; gravity = Gravity.CENTER_VERTICAL },
             LinearLayout.LayoutParams(-2, -1).apply { marginEnd = Lite.px(18) })
@@ -133,11 +146,6 @@ class MainActivity : Activity() {
                 if (next) background = Lite.box(Color.WHITE, 32f)
             }, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = Lite.px(4); marginEnd = Lite.px(4) })
         }
-        val city = Cities.list[Prefs.city(this)]
-        val (name, time, left) = Prayer.next(city.lat, city.lng)
-        val l = if (left >= 60) Lite.ar(left / 60) + " س " + Lite.ar(left % 60) + " د" else Lite.ar(left) + " د"
-        nextPrayer.text = name + " " + time + "  ·  بعد " + l
-        nextPrayer.background = Lite.box(Color.argb(0x2A, 255, 255, 255), 30f)
     }
 
     private fun showWords() {
@@ -174,6 +182,7 @@ class MainActivity : Activity() {
 
     private fun showApps() {
         grid.removeAllViews()
+        lastRow = -1
         val cols = 5
         val items = apps.map { it as Any } + "settings"
         var row: LinearLayout? = null
@@ -194,7 +203,6 @@ class MainActivity : Activity() {
             clipToOutline = true
             background = Lite.box(if (app == null) Color.argb(0x30, 255, 255, 255) else tint(app.icon), 26f)
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
-            elevation = Lite.px(4f)
         }
         if (app?.banner != null) tile.addView(ImageView(this).apply { setImageDrawable(app.banner); scaleType = ImageView.ScaleType.CENTER_CROP },
             FrameLayout.LayoutParams(-1, -1))
@@ -210,11 +218,13 @@ class MainActivity : Activity() {
         wrap.isFocusable = true
         wrap.tag = app?.pkg ?: "settings"
         wrap.contentDescription = app?.label ?: "الإعدادات"
+        val frame = Lite.box(Color.TRANSPARENT, 26f, Color.argb(0xE6, 255, 255, 255), 4f)
         wrap.setOnFocusChangeListener { _, has ->
-            // Apple TV: the chosen card lifts and grows, its name shows under it
-            tile.animate().scaleX(if (has) 1.12f else 1f).scaleY(if (has) 1.12f else 1f).translationZ(if (has) Lite.px(26f) else 0f).setDuration(150).start()
-            tile.foreground = if (has) Lite.box(Color.TRANSPARENT, 26f, Color.argb(0xE6, 255, 255, 255), 4f) else null
-            name.animate().alpha(if (has) 1f else 0f).setDuration(150).start()
+            // Apple TV: the chosen card grows, its name shows under it (light: no shadow, no new objects per move)
+            val sc = if (has) 1.1f else 1f
+            tile.scaleX = sc; tile.scaleY = sc   // instant: no animation frames to draw
+            tile.foreground = if (has) frame else null
+            name.alpha = if (has) 1f else 0f
             if (has) { lastFocus = wrap.tag as String; scrollTo(wrap) }
         }
         wrap.setOnClickListener {
@@ -239,8 +249,11 @@ class MainActivity : Activity() {
 
     private fun scrollTo(v: View) {
         val row = v.parent as? View ?: return
+        val r = grid.indexOfChild(row)
+        if (r == lastRow) return
+        lastRow = r
         val y = row.top + grid.top - Lite.px(120)
-        scroll.smoothScrollTo(0, if (grid.indexOfChild(row) == 0) 0 else y.coerceAtLeast(0))
+        scroll.scrollTo(0, if (r == 0) 0 else y.coerceAtLeast(0))
     }
 
     private fun pinFirst(app: App) {
