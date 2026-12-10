@@ -69,6 +69,4 @@ object Prefs {
     fun disabled(c: Context): Set<String> = p(c).getString("disabled", "").orEmpty().split(',').filter { it.isNotEmpty() }.toSet()
     fun addDisabled(c: Context, pkg: String) = p(c).edit().putString("disabled", (disabled(c) + pkg).joinToString(",")).apply()
     fun removeDisabled(c: Context, pkg: String) = p(c).edit().putString("disabled", (disabled(c) - pkg).joinToString(",")).apply()
-    fun adBlock(c: Context) = p(c).getBoolean("adblock", false)
-    fun setAdBlock(c: Context, on: Boolean) = p(c).edit().putBoolean("adblock", on).apply()
 }

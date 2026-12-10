@@ -48,33 +48,6 @@ class SettingsActivity : Activity() {
         col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cityRow) })
         showCities()
 
-        section("تنظيف الذاكرة المؤقتة")
-        col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
-            text = "«نظّف الذاكرة» يضغط «إيقاف إجباري» على كل تطبيق شغّال (غير التطبيقات الجاهزة) ويحسب الذاكرة اللي تحرّرت فعلاً. «امسح الملفات المؤقتة» يمر على كل تطبيق ويمسح ذاكرته المؤقتة من إعدادات الشاشة."
-            setLineSpacing(0f, 1.2f)
-        })
-        val cleanRow1 = LinearLayout(this)
-        cleanRow1.addView(button("🧹  نظّف الذاكرة الحين") { cleanNow() }.also { (it.parent as? LinearLayout)?.removeView(it) })
-        cleanRow1.addView(button("🗂️  امسح الملفات المؤقتة للتطبيقات") { sweepNow() }.also { (it.parent as? LinearLayout)?.removeView(it) },
-            LinearLayout.LayoutParams(-2, Lite.px(84)).apply { marginStart = Lite.px(20) })
-        col.addView(cleanRow1, LinearLayout.LayoutParams(-1, Lite.px(84)).apply { topMargin = Lite.px(16) })
-        col.addView(Lite.text(this, 26f, Lite.SOFT).apply { text = "التنظيف التلقائي (يصير بس لما الشاشة على الرئيسية والريموت متروك ٥ دقائق):"; setPadding(0, Lite.px(18), 0, 0) })
-        cleanChoices = LinearLayout(this).apply { setPadding(0, Lite.px(10), 0, Lite.px(10)) }
-        col.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cleanChoices) })
-        cleanInfo = Lite.text(this, 26f, Lite.FAINT)
-        col.addView(cleanInfo)
-        showCleanChoices()
-
-        section("حاجب الإعلانات")
-        col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
-            text = "يحجب سيرفرات الإعلانات والتتبع لكل التطبيقات في الشاشة (عن طريق AdGuard DNS). ما يمر من خلاله إلا البحث عن العناوين، " +
-                "فما يبطّئ الفيديو. إعلانات يوتيوب ما ينحجب أي شي منها، لأنها تجي من نفس سيرفرات الفيديو."
-            setLineSpacing(0f, 1.2f)
-        })
-        adBtn = button("") { toggleAdBlock() }
-        adStatus = Lite.text(this, 26f, Lite.FAINT).apply { setPadding(0, Lite.px(10), 0, 0) }
-        col.addView(adStatus)
-
         section("إيقاف تطبيقات المصنع والتتبع")
         col.addView(Lite.text(this, 26f, Lite.SOFT).apply {
             text = "يضغط «إيقاف إجباري» بدالك في إعدادات الشاشة لكل تطبيق مختار. ما يحذف شي، والتطبيق يرجع لو فتحته بنفسك. " +
@@ -126,39 +99,7 @@ class SettingsActivity : Activity() {
         }
     }
 
-    override fun onResume() { super.onResume(); showState(); showAd() }
-
-    private lateinit var adBtn: TextView
-    private lateinit var adStatus: TextView
-
-    private fun showAd() {
-        val on = Prefs.adBlock(this)
-        adBtn.text = if (on) "✓ حاجب الإعلانات شغّال (اضغط للإيقاف)" else "🛡  شغّل حاجب الإعلانات"
-        adStatus.text = if (on && AdBlockService.running) "يشتغل الحين، ويرجع يشتغل لحاله لما تشغّل الشاشة" else if (on) "يبدأ خلال ثواني…" else "مطفي"
-    }
-
-    private fun toggleAdBlock() {
-        if (Prefs.adBlock(this)) { Prefs.setAdBlock(this, false); AdBlockService.stop(this); ui.postDelayed({ showAd() }, 500); return }
-        val ask = android.net.VpnService.prepare(this)
-        if (ask != null) {
-            Toast.makeText(this, "وافق على طلب «الاتصال» اللي بيطلع: هو بس لحجب الإعلانات داخل الشاشة", Toast.LENGTH_LONG).show()
-            try { startActivityForResult(ask, 41) } catch (_: Exception) { Toast.makeText(this, "الشاشة ما تسمح بالحاجب", Toast.LENGTH_LONG).show() }
-            return
-        }
-        startAd()
-    }
-
-    private fun startAd() {
-        Prefs.setAdBlock(this, true); AdBlockService.startIfOn(this)
-        showAd(); ui.postDelayed({ showAd() }, 1500)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
-        super.onActivityResult(req, res, data)
-        if (req == 41 && res == RESULT_OK) startAd()
-        else if (req == 41) Toast.makeText(this, "ما تمت الموافقة، الحاجب مطفي", Toast.LENGTH_SHORT).show()
-    }
+    override fun onResume() { super.onResume(); showState() }
 
     private fun open(action: String) {
         try { startActivity(Intent(action)) } catch (_: Exception) { startActivity(Intent(Settings.ACTION_SETTINGS)) }
@@ -303,56 +244,11 @@ class SettingsActivity : Activity() {
         }
     }
 
-    private lateinit var cleanChoices: LinearLayout
-    private lateinit var cleanInfo: TextView
-
-    private fun showCleanChoices() {
-        cleanChoices.removeAllViews()
-        val sel = Cleaner.choice(this)
-        Cleaner.names.forEachIndexed { i, n ->
-            val v = Lite.text(this, 28f, Lite.WHITE, bold = true).apply {
-                text = (if (i == sel) "✓ " else "") + n; gravity = Gravity.CENTER; isFocusable = true
-                setPadding(Lite.px(30), 0, Lite.px(30), 0)
-                background = Lite.box(if (i == sel) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f)
-                setOnFocusChangeListener { v, has -> (v as TextView).setTextColor(if (has) Color.rgb(0x10, 0x12, 0x18) else Lite.WHITE)
-                    v.background = Lite.box(if (has) Color.WHITE else if (i == sel) Color.argb(0x55, 255, 255, 255) else Color.argb(0x18, 255, 255, 255), 36f) }
-                setOnClickListener { Cleaner.setChoice(this@SettingsActivity, i); showCleanChoices(); cleanChoices.getChildAt(i)?.requestFocus() }
-            }
-            cleanChoices.addView(v, LinearLayout.LayoutParams(-2, Lite.px(72)).apply { if (i > 0) marginStart = Lite.px(14) })
-        }
-        val last = Cleaner.lastRun(this)
-        cleanInfo.text = if (last == 0L) "ما تم التنظيف للحين" else "آخر تنظيف: " + SimpleDateFormat("h:mm a  d/M", Locale("ar")).format(Date(last))
-    }
-
-    private fun cleanNow() {
-        if (needService()) return
-        Toast.makeText(this, "بدأ التنظيف: يوقف التطبيقات الشغّالة من إعدادات الشاشة، دقيقة تقريباً، لا تلمس الريموت", Toast.LENGTH_LONG).show()
-        val app = applicationContext
-        Thread {
-            val r = Cleaner.deep(app)
-            ui.post {
-                Toast.makeText(app, if (r == null) "فيه عملية شغّالة من قبل" else
-                    "تم: انوقف " + Lite.ar(r.apps) + " تطبيق كان شغّال، وتحرّر " + Lite.ar(r.freedMb.toInt()) + " ميجا من الذاكرة", Toast.LENGTH_LONG).show()
-                if (r != null && r.apps == 0) seen()
-            }
-        }.start()
-    }
-
     /** When nothing was pressed: show what the TV's page said, so the words can be matched to this TV. */
     private fun seen() {
         if (Stopper.lastSeen.isEmpty()) return
         status.text = "ما لقيت الزر. الكلمات اللي ظهرت في صفحة التطبيق: " + Stopper.lastSeen
         status.setTextColor(Color.rgb(0xFF, 0xD0, 0x80))
-    }
-
-    private fun sweepNow() {
-        if (needService()) return
-        Toast.makeText(this, "بدأ المسح: الشاشة بتتنقل بين التطبيقات دقيقة أو دقيقتين، لا تلمس الريموت", Toast.LENGTH_LONG).show()
-        val app = applicationContext
-        Thread {
-            val r = CacheSweep.run(app)
-            ui.post { Toast.makeText(app, if (r == null) "فيه عملية شغّالة من قبل" else "تم مسح الملفات المؤقتة لـ " + Lite.ar(r.apps) + " تطبيق، وتوفّر " + Lite.ar(r.freedMb.toInt()) + " ميجا", Toast.LENGTH_LONG).show() }
-        }.start()
     }
 
     private fun showCities() {

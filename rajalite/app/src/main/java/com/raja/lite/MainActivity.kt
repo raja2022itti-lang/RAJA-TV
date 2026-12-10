@@ -104,7 +104,6 @@ class MainActivity : Activity() {
         build()
         setContentView(root)
         Stopper.schedule(this)
-        Cleaner.schedule(this)
         createdAt = SystemClock.uptimeMillis()
         val f = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_REPLACED)
@@ -412,7 +411,6 @@ class MainActivity : Activity() {
         super.onResume()
         onHome = true; lastInput = SystemClock.elapsedRealtime()
         ui.removeCallbacks(tickRun); tickRun.run()
-        AdBlockService.startIfOn(this)
         restoreFocus()
     }
 

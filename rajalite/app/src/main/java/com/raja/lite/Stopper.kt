@@ -21,7 +21,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 class LiteService : AccessibilityService() {
     private var downAt = 0L
 
-    override fun onServiceConnected() { instance = this; heavy(Stopper.running || CacheSweep.running) }
+    override fun onServiceConnected() { instance = this; heavy(Stopper.running) }
 
     /** The heavy window and view reading is on only while the stopping or cleaning hands are working. */
     fun heavy(on: Boolean) {
@@ -37,7 +37,7 @@ class LiteService : AccessibilityService() {
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_HOME || Stopper.running || CacheSweep.running) return false
+        if (event.keyCode != KeyEvent.KEYCODE_HOME || Stopper.running) return false
         if (event.action == KeyEvent.ACTION_DOWN) { if (event.repeatCount == 0) downAt = event.eventTime; return true }
         if (event.action == KeyEvent.ACTION_UP) {
             val long = event.eventTime - downAt > 600
@@ -67,7 +67,7 @@ class LiteService : AccessibilityService() {
  */
 object Stopper {
     @Volatile var running = false
-        set(v) { field = v; LiteService.instance?.heavy(v || CacheSweep.running) }
+        set(v) { field = v; LiteService.instance?.heavy(v) }
 
     // never stop these, whatever their name says
     private val keep = listOf("input", "hdmi", "tvinput", "tv.settings", "settings", "systemui", "keyboard", "inputmethod", "ime",
@@ -255,7 +255,7 @@ object Stopper {
 
 class StopReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { Stopper.schedule(c); AdBlockService.startIfOn(c); return }
+        if (i.action == Intent.ACTION_BOOT_COMPLETED || i.action == Intent.ACTION_MY_PACKAGE_REPLACED) { Stopper.schedule(c); return }
         if (!Prefs.autoStop(c) || !Stopper.ready(c) || !MainActivity.homeIdle(3)) return
         val done = goAsync()
         Thread { try { Stopper.run(c.applicationContext) } finally { done.finish() } }.start()
