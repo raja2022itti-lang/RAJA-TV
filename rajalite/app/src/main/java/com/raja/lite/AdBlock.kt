@@ -20,7 +20,7 @@ class AdBlockService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     @Volatile private var on = false
     private var reader: Thread? = null
-    private val pool = Executors.newFixedThreadPool(24)
+    private val pool = Executors.newFixedThreadPool(8)
     // answers kept for 5 minutes: most lookups are repeats (the same image and video servers), served instantly
     private val cache = object : java.util.LinkedHashMap<String, Pair<Long, ByteArray>>(512, 0.75f, true) {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Pair<Long, ByteArray>>?) = size > 1500

@@ -10,7 +10,7 @@ import android.util.TypedValue
 import android.widget.TextView
 import java.util.concurrent.Executors
 
-val io = Executors.newFixedThreadPool(2)
+val io: java.util.concurrent.ExecutorService = java.util.concurrent.ThreadPoolExecutor(2, 2, 20, java.util.concurrent.TimeUnit.SECONDS, java.util.concurrent.LinkedBlockingQueue<Runnable>()).apply { allowCoreThreadTimeOut(true) }
 
 /** Small shared helpers: Arabic digits, sizes in design pixels (1920 wide), text and rounded boxes. */
 object Lite {

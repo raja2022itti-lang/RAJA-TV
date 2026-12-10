@@ -402,6 +402,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         if (leftHome && leftAt > 0 && SystemClock.elapsedRealtime() - leftAt > 1500) Faith.advance(this)
+        if (trimmed) { trimmed = false; showApps() }
         if (dirty) refresh()   // only when an app was installed, removed or updated while away
         leftHome = false
         showWords()
@@ -416,7 +417,19 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() { super.onPause(); onHome = false; ui.removeCallbacks(tickRun) }
-    override fun onStop() { super.onStop(); leftAt = SystemClock.elapsedRealtime() }
+    override fun onStop() {
+        super.onStop(); leftAt = SystemClock.elapsedRealtime()
+        if (latOn) toggleLat()   // the meter must not keep drawing frames while another app is on screen
+    }
+
+    private var trimmed = false
+    /** Only under real memory pressure: let go of the cards and pictures, and rebuild them when we come back. */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && !onHome) {
+            building++; grid.removeAllViews(); bmps.evictAll(); trimmed = true
+        }
+    }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)

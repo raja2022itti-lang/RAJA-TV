@@ -94,6 +94,7 @@ object Cleaner {
  *  with the accessibility service RAJA OS already uses for the Home button. */
 object CacheSweep {
     @Volatile var running = false
+        set(v) { field = v; LiteService.instance?.heavy(v || Stopper.running) }
     private val clearWords = listOf("cache", "المؤقت", "المؤقّت", "المؤقته", "المؤقتة")
     private val okWords = setOf("ok", "حسنًا", "حسنا", "موافق", "تأكيد", "clear", "محو", "مسح", "نعم", "yes")
 

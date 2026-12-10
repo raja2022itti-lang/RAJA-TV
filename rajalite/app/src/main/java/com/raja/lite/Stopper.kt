@@ -1,6 +1,9 @@
 package com.raja.lite
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.os.Handler
+import android.os.Looper
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -18,7 +21,19 @@ import android.view.accessibility.AccessibilityNodeInfo
 class LiteService : AccessibilityService() {
     private var downAt = 0L
 
-    override fun onServiceConnected() { instance = this }
+    override fun onServiceConnected() { instance = this; heavy(Stopper.running || CacheSweep.running) }
+
+    /** The heavy window and view reading is on only while the stopping or cleaning hands are working. */
+    fun heavy(on: Boolean) {
+        Handler(Looper.getMainLooper()).post {
+            try {
+                val i = serviceInfo ?: return@post
+                i.flags = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
+                    (if (on) AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS else 0)
+                serviceInfo = i
+            } catch (_: Exception) {}
+        }
+    }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -52,6 +67,7 @@ class LiteService : AccessibilityService() {
  */
 object Stopper {
     @Volatile var running = false
+        set(v) { field = v; LiteService.instance?.heavy(v || CacheSweep.running) }
 
     // never stop these, whatever their name says
     private val keep = listOf("input", "hdmi", "tvinput", "tv.settings", "settings", "systemui", "keyboard", "inputmethod", "ime",
