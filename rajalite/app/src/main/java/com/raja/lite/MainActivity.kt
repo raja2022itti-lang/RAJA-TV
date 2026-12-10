@@ -170,7 +170,7 @@ class MainActivity : Activity() {
                     val banner = try { ri.activityInfo.loadBanner(pm) ?: ai.loadBanner(pm) } catch (_: Exception) { null }
                     val icon = try { ri.loadIcon(pm) } catch (_: Exception) { null }
                     // shrink to the card's real size: big banners/icons cost memory and make the TV stutter
-                    list.add(App(pkg, ri.loadLabel(pm).toString(), small(banner, 300, 169), small(icon, 104, 104)))
+                    list.add(App(pkg, ri.loadLabel(pm).toString(), small(banner, 300, 169), small(icon, 72, 72)))
                 }
             }
             // the user's order first (kept as it is), new apps after it in A–Z
@@ -221,7 +221,7 @@ class MainActivity : Activity() {
         else tile.addView(ImageView(this).apply {
             if (app != null) setImageDrawable(app.icon) else { setImageResource(android.R.drawable.ic_menu_manage); setColorFilter(Color.WHITE) }
             scaleType = ImageView.ScaleType.FIT_CENTER
-        }, FrameLayout.LayoutParams(Lite.px(104), Lite.px(104), Gravity.CENTER))
+        }, FrameLayout.LayoutParams(Lite.px(72), Lite.px(72), Gravity.CENTER))
         wrap.addView(tile, LinearLayout.LayoutParams(-1, Lite.px(169)))
         val name = Lite.text(this, 26f, Lite.WHITE, bold = true).apply {
             text = app?.label ?: "الإعدادات"; gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; alpha = 0f
