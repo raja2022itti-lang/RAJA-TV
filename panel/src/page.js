@@ -2693,6 +2693,7 @@ function drawList(){
       '<span class="chip ' + st.k + '">' + st.t + '</span></div>' +
       '<div class="kv"><span>المستخدم: <code>' + esc(c.username) + '</code></span><span>🖥️ ' + esc(serverName(c.server_id)) + '</span>' +
       (expOf(c) ? '<span>ينتهي: ' + esc(expOf(c)) + '</span>' : '') + '<span class="dim">' + ago(c.last_login) + '</span></div>' +
+      (c.ref_code ? '<div class="small">🎁 كود الإحالة: <code dir="ltr">' + esc(c.ref_code) + '</code>' + (c.balance ? ' · الرصيد: <b>' + c.balance + ' ريال</b>' : '') + '</div>' : '') +
       lineInfoHtml(c) +
       (linkedOf(c) ? '<div class="small">🔗 مربوط بـ <b>' + esc(linkedOf(c).name || linkedOf(c).username) + '</b> · ' + esc(serverName(linkedOf(c).server_id)) + '</div>' : '') +
       (c.note ? '<div class="small muted">' + esc(c.note) + '</div>' : '') +
@@ -2714,6 +2715,20 @@ function drawList(){
   });
 }
 
+/** The referral rewards: the waiting ones with their two choices, then the last given. */
+function refList(){
+  var R = S.data.referrals || [];
+  if (!R.length) return '<div class="small muted">ما فيه إحالات للحين.</div>';
+  var nm = function(n, u){ return esc(n || u || "محذوف"); };
+  return R.map(function(r){
+    var head = '<b>' + nm(r.referrer_name, r.referrer) + '</b> جاب <b>' + nm(r.invited_name, r.invited) + '</b>';
+    if (r.status !== "pending") return '<div class="small dim">' + head + ' · ' + (r.status === "days" ? "انعطى " + r.days + " يوم" : r.status === "credit" ? "انعطى " + r.amount + " ريال رصيد" : "ملغاة") + '</div>';
+    return '<div class="card stack"><div>' + head + '</div><div class="row" style="gap:8px;flex-wrap:wrap">' +
+      '<button class="btn acc" data-r="' + r.id + '" data-as="days"' + (r.days ? '' : ' disabled') + '>🗓️ ' + r.days + ' يوم مجاناً</button>' +
+      '<button class="btn acc" data-r="' + r.id + '" data-as="credit"' + (r.amount ? '' : ' disabled') + '>💰 ' + r.amount + ' ريال رصيد</button>' +
+      '<button class="btn red" data-r="' + r.id + '" data-as="reject">إلغاء</button></div></div>';
+  }).join("");
+}
 function customerMessage(c){
   var code = S.data.downloader_code;
   return (c.name ? "أهلاً " + c.name + "\n\n" : "") +
@@ -2724,7 +2739,9 @@ function customerMessage(c){
     "طريقة التثبيت على التلفزيون:\n" +
     "1- ثبّت تطبيق Downloader من متجر التلفزيون\n" +
     (code ? "2- افتحه واكتب الكود: " + code + "\n" : "2- افتحه واكتب هذا الرابط:\n" + S.data.download + "\n") +
-    "3- ثبّت RAJA TV، وادخل باسم المستخدم وكلمة المرور";
+    "3- ثبّت RAJA TV، وادخل باسم المستخدم وكلمة المرور" +
+    (c.ref_code ? "\n\n🎁 كود الإحالة حقك: " + c.ref_code + "\nأي أحد يشترك بكودك، تاخذ " + (S.data.ref_pct || 25) + "% من اشتراكه: أيام مجانية أو رصيد يخصم من تجديدك." +
+      (c.balance ? "\nرصيدك الحالي: " + c.balance + " ريال" : "") : "");
 }
 /** Asks the server for the line's expiry date first (a few seconds at most), then the message. */
 function freshMessage(c){
@@ -2804,6 +2821,8 @@ function customerForm(c){
     '<div class="grid2"><div><label>اسم العميل (اختياري)</label><input name="name" value="' + esc(c.name) + '"></div>' +
     '<div><label>ينتهي في (اختياري)</label><input name="expires" type="date" dir="ltr" value="' + esc(c.expires) + '"></div></div>' +
     '<div><label>ملاحظة (اختياري)</label><input name="note" value="' + esc(c.note) + '"></div>' +
+    (c.id ? '' : '<div class="grid2"><div><label>🎁 كود الإحالة (اختياري)</label><input name="ref" dir="ltr" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="مثال: K7M2QX"></div>' +
+      '<div><label>كم دفع (ريال، اختياري)</label><input name="paid" type="number" inputmode="numeric" min="0" dir="ltr"></div></div>') +
     '<label class="toggle"><input type="checkbox" name="enabled"' + (c.enabled ? " checked" : "") + '> الاشتراك فعّال</label></div>';
 }
 function readForm(root){
@@ -2927,6 +2946,9 @@ function viewSettings(main){
     '<div id="pre"></div><button class="btn acc full" id="pgo2">حفظ الأسعار</button></div>' +
     '<h2>كود Downloader</h2><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
     '<input name="downloader_code" dir="ltr" inputmode="numeric" value="' + esc(S.data.downloader_code) + '"><div id="de"></div><button class="btn acc full" id="dgo">حفظ الكود</button></div>' +
+    '<h2>🎁 نظام الولاء (الإحالة)</h2><div class="card stack" id="ref"><div class="small muted">كل عميل له كود يطلع في رسالته. لو عميل جديد اشترك بكوده، صاحب الكود ياخذ نسبة من اشتراك الجديد، وأنت تختار: أيام مجانية (نسبة من مدة اشتراكه) أو رصيد بالريال (نسبة مما دفع). الأيام تنضاف في اللوحة، وجدّد خطه عند المزوّد بنفس المدة.</div>' +
+    '<div><label>النسبة %</label><input name="pct" type="number" min="1" max="100" dir="ltr" value="' + (S.data.ref_pct || 25) + '"></div><button class="btn acc full" id="rgo">حفظ النسبة</button>' +
+    '<div id="rl">' + refList() + '</div></div>' +
     '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
     '<button class="btn" id="cp">نسخ الرابط</button></div>' +
     '<h2>تغيير كلمة سر المدير</h2><div class="card stack" id="pf"><div><label>الحالية</label><input type="password" name="current"></div>' +
@@ -2950,6 +2972,18 @@ function viewSettings(main){
       toast("انتقلت البيانات"); return load();
     }).catch(function(e){ out.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; })
       .then(function(){ b.disabled = false; });
+  };
+  document.getElementById("rgo").onclick = function(){
+    var v = +document.querySelector("#ref input[name=pct]").value;
+    api("ref-pct", "POST", { pct: v }).then(function(){ S.data.ref_pct = v; toast("انحفظت النسبة"); }).catch(function(e){ toast(e.message); });
+  };
+  document.getElementById("rl").onclick = function(e){
+    var b = e.target.closest("button[data-r]"); if (!b) return;
+    b.disabled = true;
+    api("referrals/" + b.dataset.r, "POST", { as: b.dataset.as }).then(function(){
+      toast(b.dataset.as === "reject" ? "انلغت المكافأة" : "انعطت المكافأة");
+      return api("data").then(function(d){ S.data = d; document.getElementById("rl").innerHTML = refList(); });
+    }).catch(function(err){ b.disabled = false; toast(err.message); });
   };
   document.getElementById("dgo").onclick = function(){
     var v = document.querySelector("#dl input").value.trim();
