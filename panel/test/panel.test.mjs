@@ -645,3 +645,26 @@ test("a picture chosen by hand for a title", async () => {
   assert.equal((await call(app, "DELETE", "/admin/api/cover?t=" + encodeURIComponent("في الظل") + "&k=series", {})).status, 200);
   assert.equal((await app.fetch(new Request("https://p.example/api/cover?t=" + encodeURIComponent("في الظل") + "&k=series"))).status, 404);
 });
+
+test("loyalty: invite codes, rewards as free days or balance, each once", async () => {
+  cookie = "";
+  const app = newApp();
+  await call(app, "POST", "/admin/api/setup", { password: "secret123" });
+  const sv = (await call(app, "POST", "/admin/api/servers", { url: "http://s.com:80", name: "S" })).body.server;
+  const a = (await call(app, "POST", "/admin/api/customers", { server_id: sv.id, username: "aa", password: "p" })).body.customer;
+  assert.match(a.ref_code, /^[A-Z2-9]{6}$/);
+  assert.equal((await call(app, "POST", "/admin/api/customers", { server_id: sv.id, username: "bb", password: "p", ref: "NOPE00" })).status, 400);
+  const exp = new Date(Date.now() + 100 * 86_400_000).toISOString().slice(0, 10);
+  const b = (await call(app, "POST", "/admin/api/customers", { server_id: sv.id, username: "bb", password: "p", expires: exp, ref: a.ref_code.toLowerCase(), paid: 150 })).body.customer;
+  assert.equal(b.referred_by, a.id);
+  let d = (await call(app, "GET", "/admin/api/data")).body;
+  const r = d.referrals[0];
+  assert.equal(r.status, "pending");
+  assert.equal(r.amount, 38); // 25% of 150
+  assert.ok(r.days >= 24 && r.days <= 26); // 25% of ~100 days
+  assert.equal((await call(app, "POST", "/admin/api/referrals/" + r.id, { as: "credit" })).status, 200);
+  assert.equal((await call(app, "POST", "/admin/api/referrals/" + r.id, { as: "days" })).status, 409);
+  d = (await call(app, "GET", "/admin/api/data")).body;
+  assert.equal(d.customers.find((c) => c.id === a.id).balance, 38);
+  assert.equal((await call(app, "POST", "/admin/api/ref-pct", { pct: 10 })).status, 200);
+});

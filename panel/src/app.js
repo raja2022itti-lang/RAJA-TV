@@ -51,6 +51,15 @@ export function migrate(db) {
   // Added later: a second line of the same customer (often on another server), for commentary from another channel.
   if (!cols.includes("link_id")) db.all(`ALTER TABLE customers ADD COLUMN link_id INTEGER`);
   if (!cols.includes("checked_at")) db.all(`ALTER TABLE customers ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0`);
+  // Added later: the loyalty programme. Each customer's own invite code, who invited them, and their balance (SAR).
+  if (!cols.includes("ref_code")) db.all(`ALTER TABLE customers ADD COLUMN ref_code TEXT NOT NULL DEFAULT ''`);
+  if (!cols.includes("referred_by")) db.all(`ALTER TABLE customers ADD COLUMN referred_by INTEGER`);
+  if (!cols.includes("balance")) db.all(`ALTER TABLE customers ADD COLUMN balance INTEGER NOT NULL DEFAULT 0`);
+  // One row per new customer who came with someone's code: the reward waits for the owner (free days or balance).
+  db.all(`CREATE TABLE IF NOT EXISTS referrals(id INTEGER PRIMARY KEY, referrer_id INTEGER NOT NULL, new_id INTEGER NOT NULL,
+    days INTEGER NOT NULL DEFAULT 0, amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', at INTEGER NOT NULL, done_at INTEGER)`);
+  // Every customer gets an invite code once (6 letters/digits, no look-alikes).
+  for (const r of db.all(`SELECT id FROM customers WHERE ref_code = ''`)) db.all(`UPDATE customers SET ref_code = ? WHERE id = ?`, refCode(db), r.id);
   // The devices each customer's app runs on, and how playback went on each (sent by the app while watching).
   db.all(`CREATE TABLE IF NOT EXISTS devices(
     customer_id INTEGER NOT NULL, device TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', app TEXT NOT NULL DEFAULT '',
@@ -140,6 +149,20 @@ const fail = (status, error, message) => json({ ok: false, error, message }, sta
 const str = (v, max = 200) => (typeof v === "string" ? v.trim().slice(0, max) : v == null ? "" : String(v).trim().slice(0, max));
 
 const today = () => new Date().toISOString().slice(0, 10);
+/** A new invite code no customer has (letters and digits that can't be mistaken for each other). */
+function refCode(db) {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (;;) {
+    let c = "";
+    for (const b of crypto.getRandomValues(new Uint8Array(6))) c += abc[b % abc.length];
+    if (!db.one(`SELECT id FROM customers WHERE ref_code = ?`, c)) return c;
+  }
+}
+/** Days from today to [d] (YYYY-MM-DD); 0 when past or empty. */
+function daysLeft(d) {
+  if (!d) return 0;
+  return Math.max(0, Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(today() + "T00:00:00Z")) / 86_400_000));
+}
 
 function validDate(d) {
   return d === "" || /^\d{4}-\d{2}-\d{2}$/.test(d);
@@ -674,6 +697,23 @@ export class PanelApp {
     }
 
     if (route === "data" && method === "GET") return json({ ok: true, ...this.data() });
+
+    // The loyalty programme: the reward share, and the owner's choice for each waiting reward.
+    if (route === "ref-pct" && method === "POST") {
+      const pct = Math.round(+(await this.body(request)).pct);
+      if (!(pct >= 1 && pct <= 100)) return fail(400, "pct", "النسبة من 1 إلى 100.");
+      this.setMeta("ref_pct", String(pct));
+      return json({ ok: true });
+    }
+    const refMatch = /^referrals\/(\d+)$/.exec(route);
+    if (refMatch && method === "POST") return this.reward(Number(refMatch[1]), (await this.body(request)).as);
+    const balMatch = /^customers\/(\d+)\/balance$/.exec(route);
+    if (balMatch && method === "POST") {
+      const v = Math.round(+(await this.body(request)).balance);
+      if (!(v >= 0 && v <= 100000)) return fail(400, "balance", "الرصيد رقم من 0 فما فوق.");
+      const c = this.db.one(`UPDATE customers SET balance = ? WHERE id = ? RETURNING id, balance`, v, Number(balMatch[1]));
+      return c ? json({ ok: true, customer: c }) : fail(404, "not_found", "العميل غير موجود.");
+    }
 
     if (route === "settings" && method === "POST") {
       const b = await this.body(request);
@@ -1892,14 +1932,19 @@ export class PanelApp {
        GROUP BY s.id ORDER BY s.name COLLATE NOCASE`);
     const customers = this.db.all(
       `SELECT id, server_id, username, password, name, note, enabled, expires, created, last_login, logins,
-       server_exp, server_status, server_created, max_cons, active_cons, trial, checked_at, link_id FROM customers ORDER BY id DESC`);
+       server_exp, server_status, server_created, max_cons, active_cons, trial, checked_at, link_id, ref_code, referred_by, balance FROM customers ORDER BY id DESC`);
+    const referrals = this.db.all(
+      `SELECT r.*, a.username AS referrer, a.name AS referrer_name, b.username AS invited, b.name AS invited_name
+       FROM referrals r LEFT JOIN customers a ON a.id = r.referrer_id LEFT JOIN customers b ON b.id = r.new_id
+       ORDER BY r.status = 'pending' DESC, r.id DESC LIMIT 200`);
+    const ref_pct = Number(this.meta("ref_pct") || 25);
     const devices = this.db.all(
       `SELECT customer_id, device, model, app, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes
        FROM devices ORDER BY last_seen DESC`).map((d) => ({ ...d, quality: PanelApp.quality(d) }));
     const code = this.meta("downloader_code");
     const open = this.db.one(`SELECT COUNT(DISTINCT server_id || ':' || norm) AS n FROM requests WHERE status = 'new'`).n;
     const prices = Object.assign({ year: 150, half: 100, quarter: 65, offer: "", offerYear: 120, offerHalf: 80, offerQuarter: 50 }, JSON.parse(this.meta("prices") || "{}"));
-    return { servers, customers, devices, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code, prices,
+    return { servers, customers, devices, requests_new: open, today: today(), download: DOWNLOAD_URL, downloader_code: code == null ? DOWNLOADER_CODE : code, prices, referrals, ref_pct,
       crashes: JSON.parse(this.meta("crashes") || "[]") };
   }
 
@@ -1952,10 +1997,22 @@ export class PanelApp {
     const dup = this.db.one(`SELECT id FROM customers WHERE server_id = ? AND username = ?`, serverId, username);
     if (dup && dup.id !== id) return fail(409, "exists", "هذا المستخدم موجود في نفس السيرفر.");
     if (id == null) {
+      // The invite code of whoever brought this customer (optional): checked before anything is added.
+      const code = str(b.ref, 12).toUpperCase();
+      const by = code ? this.db.one(`SELECT * FROM customers WHERE ref_code = ?`, code) : null;
+      if (code && !by) return fail(400, "ref", "كود الإحالة غير صحيح.");
+      if (by && by.username === username) return fail(400, "ref", "العميل ما يقدر يستخدم كوده لنفسه.");
       const c = this.db.one(
-        `INSERT INTO customers(server_id, username, password, name, note, enabled, expires, created)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
-        serverId, username, password, name, note, enabled, expires, Date.now());
+        `INSERT INTO customers(server_id, username, password, name, note, enabled, expires, created, ref_code, referred_by)
+         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
+        serverId, username, password, name, note, enabled, expires, Date.now(), refCode(this.db), by ? by.id : null);
+      if (by) {
+        // The reward is a share of what the new customer took: of its days (free time) and of what they paid (balance).
+        const pct = Number(this.meta("ref_pct") || 25) / 100;
+        const paid = Math.max(0, Math.min(100000, Math.round(+b.paid || 0)));
+        this.db.all(`INSERT INTO referrals(referrer_id, new_id, days, amount, at) VALUES(?, ?, ?, ?, ?)`,
+          by.id, c.id, Math.round(daysLeft(expires) * pct), Math.round(paid * pct), Date.now());
+      }
       return json({ ok: true, customer: c });
     }
     const c = this.db.one(
@@ -1963,6 +2020,31 @@ export class PanelApp {
        WHERE id = ? RETURNING *`,
       serverId, username, password, name, note, enabled, expires, id);
     return c ? json({ ok: true, customer: c }) : fail(404, "not_found", "العميل غير موجود.");
+  }
+
+  /**
+   * Gives a waiting referral reward: "days" adds its free days to the inviter's expiry in the panel (from today
+   * if already ended), "credit" adds its amount to the inviter's balance, "reject" drops it. Each reward once.
+   */
+  reward(id, as) {
+    const r = this.db.one(`SELECT * FROM referrals WHERE id = ?`, id);
+    if (!r) return fail(404, "not_found", "المكافأة غير موجودة.");
+    if (r.status !== "pending") return fail(409, "done", "هذي المكافأة انعطت قبل.");
+    if (!["days", "credit", "reject"].includes(as)) return fail(400, "as", "اختر أيام أو رصيد.");
+    const c = this.db.one(`SELECT * FROM customers WHERE id = ?`, r.referrer_id);
+    if (!c && as !== "reject") return fail(404, "not_found", "صاحب الكود محذوف.");
+    if (as === "days") {
+      if (r.days < 1) return fail(400, "days", "ما فيه أيام لهذي الإحالة (العميل الجديد بدون تاريخ انتهاء).");
+      const from = c.expires && c.expires > today() ? c.expires : today();
+      const next = new Date(Date.parse(from + "T00:00:00Z") + r.days * 86_400_000).toISOString().slice(0, 10);
+      this.db.all(`UPDATE customers SET expires = ? WHERE id = ?`, next, c.id);
+    }
+    if (as === "credit") {
+      if (r.amount < 1) return fail(400, "amount", "ما فيه مبلغ لهذي الإحالة (ما انكتب كم دفع العميل الجديد).");
+      this.db.all(`UPDATE customers SET balance = balance + ? WHERE id = ?`, r.amount, c.id);
+    }
+    this.db.all(`UPDATE referrals SET status = ?, done_at = ? WHERE id = ?`, as, Date.now(), id);
+    return json({ ok: true });
   }
 
   /** Links two lines of the same customer (both ways); [other] null unlinks. */
