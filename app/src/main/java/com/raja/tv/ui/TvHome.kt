@@ -160,7 +160,7 @@ fun TvHome(state: HomeState) {
                 if (r.durationMs > 0) r.positionMs.toFloat() / r.durationMs else null, mod, onFocus
             ) { goOn(r) }
         })
-        if (!matches.isNullOrEmpty()) add(HomeRow("matches", S.TodayMatches.t, matches.size, { null }) { i, mod, onFocus ->
+        if (!matches.isNullOrEmpty()) add(HomeRow("matches", S.MatchesToday.t, matches.size, { null }) { i, mod, onFocus ->
             MatchCard(matches[i], mod, onFocus) { openMatch(matches[i]) }
         })
         val channels = kept.ifEmpty { sports }

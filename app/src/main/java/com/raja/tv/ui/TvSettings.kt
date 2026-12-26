@@ -67,16 +67,16 @@ import com.raja.tv.BuildConfig
 import java.text.DateFormat
 import java.util.Date
 
-private class Part(val id: String, val label: String, val icon: Int)
+private class SetPart(val id: String, val label: String, val icon: Int)
 
 /** The settings: the list of parts on one side, the one selected on the other. */
 @Composable
 fun TvSettings() {
     val parts = listOf(
-        Part("users", S.Users.t, R.drawable.ic_account), Part("account", S.Account.t, R.drawable.ic_star),
-        Part("lang", S.LanguageLabel.t, R.drawable.ic_grid), Part("motion", S.MotionLabel.t, R.drawable.ic_eye),
-        Part("play", S.PlaybackLabel.t, R.drawable.ic_play), Part("matches", S.PlaybackMatches.t, R.drawable.ic_clock),
-        Part("content", S.ContentLabel.t, R.drawable.ic_refresh), Part("about", S.AboutLabel.t, R.drawable.ic_download)
+        SetPart("users", S.Users.t, R.drawable.ic_account), SetPart("account", S.Account.t, R.drawable.ic_star),
+        SetPart("lang", S.LanguageLabel.t, R.drawable.ic_grid), SetPart("motion", S.MotionLabel.t, R.drawable.ic_eye),
+        SetPart("play", S.PlaybackLabel.t, R.drawable.ic_play), SetPart("matches", S.PlaybackMatches.t, R.drawable.ic_clock),
+        SetPart("content", S.ContentLabel.t, R.drawable.ic_refresh), SetPart("about", S.AboutLabel.t, R.drawable.ic_download)
     )
     val update by Updater.available.collectAsState()
     var at by remember { mutableStateOf(if (Updater.available.value != null) "about" else "users") }

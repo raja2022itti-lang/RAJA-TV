@@ -418,7 +418,7 @@ enum class S(val ar: String, val en: String) {
     MoreInfo("التفاصيل", "Details"),
     FilmAdded("فيلم جديد", "New film"),
     ShowUpdated("آخر تحديث من سيرفرك", "Just updated on your server"),
-    TodayMatches("مباريات اليوم", "Today's matches"),
+    MatchesToday("مباريات اليوم", "Today's matches"),
     FavChannels("قنواتك المفضلة", "Your favourite channels"),
     FilmsRow("أحدث الأفلام", "Latest films"),
     ShowsRow("أحدث المسلسلات", "Latest series"),

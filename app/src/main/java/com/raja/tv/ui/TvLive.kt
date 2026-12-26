@@ -294,7 +294,7 @@ fun TvMatches() {
                 TvBtn(if (main.state == "in") S.WatchMatch.t else S.OpenChannel.t, R.drawable.ic_play, main = true, modifier = Modifier.focusRequester(watch)) { open(main) }
                 TvBtn(S.FourMatches.t, R.drawable.ic_grid) { nav.go(Screen.Four) }
             }
-            Text(S.TodayMatches.t, style = head(17), modifier = Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 12.dp))
+            Text(S.MatchesToday.t, style = head(17), modifier = Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 12.dp))
             val density = LocalDensity.current
             CompositionLocalProvider(LocalBringIntoViewSpec provides remember(density) { KeepNext(with(density) { 150.dp.toPx() }) }) {
                 LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
