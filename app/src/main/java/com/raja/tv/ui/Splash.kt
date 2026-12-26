@@ -40,7 +40,7 @@ fun SplashScreen(onDone: (Play?) -> Unit) {
             val acc = Repo.store.account
             if (acc != null && acc.panel) {
                 try {
-                    val now = Panel.login(acc.user, acc.pass)
+                    val now = Panel.login(acc.user, acc.pass, again = false)
                     if (now.server != acc.server || now.user != acc.user || now.pass != acc.pass) Repo.signIn(now)
                 } catch (e: PanelDenied) {
                     throw e

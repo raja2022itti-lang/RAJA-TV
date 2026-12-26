@@ -10,6 +10,9 @@ import java.io.IOException
 import java.io.InputStreamReader
 import java.net.URLEncoder
 
+/** The server itself says the user or the password is wrong. */
+class WrongDetails : IOException("Wrong user or password")
+
 /** Talks to an Xtream Codes server (player_api.php). */
 class Xtream(private val http: OkHttpClient, private val account: Account) {
 
@@ -80,7 +83,7 @@ class Xtream(private val http: OkHttpClient, private val account: Account) {
 
     fun info(): AccountInfo {
         val o = JSONObject(text(api())).optJSONObject("user_info") ?: throw IOException("Not an Xtream server")
-        if (o.optString("auth") == "0") throw IOException("Wrong user or password")
+        if (o.optString("auth") == "0") throw WrongDetails()
         return AccountInfo(
             status = o.optString("status").ifBlank { null },
             expires = o.optString("exp_date").toLongOrNull()?.times(1000L),

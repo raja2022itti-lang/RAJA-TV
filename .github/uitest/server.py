@@ -67,6 +67,9 @@ def api(q):
     return []
 
 
+STUMBLED = []
+
+
 class S(BaseHTTPRequestHandler):
     def out(self, body, kind="application/json"):
         if not isinstance(body, bytes): body = json.dumps(body, ensure_ascii=False).encode()
@@ -78,9 +81,9 @@ class S(BaseHTTPRequestHandler):
         except OSError: pass
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        sent = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         p = urlparse(self.path).path
-        if p == "/api/login": return self.out({"ok": True, "server": B, "username": "demo", "password": "demo"})
+        if p == "/api/login": return self.out({"ok": True, "server": B, "username": json.loads(sent).get("username") or "demo", "password": "demo"})
         if p == "/api/four": return self.out({"ok": True, "league": "الدوري السعودي", "slots": [], "table": "", "news": ""})
         self.out({"ok": True, "requests": []})
 
@@ -88,7 +91,13 @@ class S(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         if u.path == "/api/schedule": return self.out(schedule())
         if u.path == "/api/guide": return self.out(guide())
-        if u.path == "/player_api.php": return self.out(api(parse_qs(u.query)))
+        if u.path == "/player_api.php":
+            who = parse_qs(u.query).get("username", [""])[0]
+            # "refused": the server never takes this line; "once": it stumbles on the first try.
+            if who == "refused" or who == "once" and not STUMBLED:
+                if who == "once": STUMBLED.append(who)
+                return self.send_error(404)
+            return self.out(api(parse_qs(u.query)))
         if u.path.startswith("/art/"): return self.out(open(os.path.join(H, "art", os.path.basename(u.path)), "rb").read(), "image/png" if u.path.endswith("png") else "image/jpeg")
         if u.path.startswith("/live/"): return self.out(open(H + "/live.ts", "rb").read(), "video/mp2t")
         if u.path.startswith(("/movie/", "/series/")): return self.out(open(H + "/film.mp4", "rb").read(), "video/mp4")

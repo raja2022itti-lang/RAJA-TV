@@ -23,6 +23,7 @@ object Repo {
         .readTimeout(90, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
+        .dns(Names)
         .addInterceptor { chain ->
             // Some IPTV servers refuse requests that do not look like a player's.
             chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
@@ -62,6 +63,7 @@ object Repo {
         if (started) return
         started = true
         store = Store(context)
+        Names.init(store.sp)
         // A TV signed in before saved users existed: keep its user in the list.
         store.account?.let { if (store.accounts.isEmpty()) store.rememberAccount(it) }
         dir = context.filesDir
@@ -112,7 +114,13 @@ object Repo {
     /** Checks an account before it is kept (wrong user, wrong link…); throws with the reason. */
     suspend fun verify(account: Account) = withContext(Dispatchers.IO) {
         if (account.isXtream) {
-            Xtream(http, account).info()
+            Names.twice(http, account.server, isPanel = false) {
+                try {
+                    Xtream(http, account).info()
+                } catch (e: WrongDetails) {
+                    throw PanelDenied(e.message.orEmpty(), "wrong")
+                }
+            }
         } else {
             http.newCall(Request.Builder().url(account.m3uUrl).head().build()).execute().use { r ->
                 // Some servers do not answer HEAD: only a clear "not found / refused" stops here.

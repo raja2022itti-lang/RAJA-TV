@@ -122,6 +122,7 @@ internal fun Modifier.remoteField(value: String): Modifier {
 fun signInError(e: Exception): String = when (e) {
     is PanelDenied -> panelMessage(e.code, com.raja.tv.data.Redact.of(e))
     is PanelTemporary -> panelMessage(e.code, com.raja.tv.data.Redact.of(e))
+    is com.raja.tv.data.Unreached -> (if (e.panel) S.ErrPanelNet else S.ErrServer).f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
     else -> S.ErrSignIn.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
 }
 

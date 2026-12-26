@@ -110,6 +110,8 @@ enum class S(val ar: String, val en: String) {
     ErrDisabled("اشتراكك موقوف. تواصل مع المزوّد.", "Your subscription is stopped. Contact your provider."),
     ErrExpired("انتهى اشتراكك. تواصل مع المزوّد للتجديد.", "Your subscription has expired. Contact your provider to renew."),
     ErrTooMany("محاولات كثيرة. انتظر 10 دقائق وحاول مرة ثانية.", "Too many attempts. Wait 10 minutes and try again."),
+    ErrPanelNet("الجهاز ما وصل لخدمة RAJA TV. تأكد من النت، وأعد تشغيل الراوتر، وجرب مرة ثانية. (%s)", "This device couldn't reach RAJA TV. Check the internet, restart the router and try again. (%s)"),
+    ErrServer("بياناتك صحيحة، لكن سيرفر الاشتراك ما رد على جهازك. جرب بعد دقيقة، أو جرب نت الجوال. (%s)", "Your details are right, but the subscription's server didn't answer this device. Try again in a minute, or try your phone's internet. (%s)"),
     ErrSignIn("ما قدرنا ندخل: تأكد من اتصال التلفزيون بالنت. (%s)", "Couldn't sign in: check the TV's internet connection. (%s)"),
 
     // first load

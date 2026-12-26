@@ -33,14 +33,17 @@ object Panel {
     }
 
     /**
+     * [again]: asked a second time when there is no answer (a sign-in; a start opens with what the TV has).
      * The customer's Xtream account from the panel; throws [PanelDenied] or a network error.
      * A customer the panel does not know yet: their details are tried on the panel's servers, and the
      * server that takes them is reported, so the panel adds the customer by itself.
      */
-    suspend fun login(user: String, pass: String): Account = withContext(Dispatchers.IO) {
+    suspend fun login(user: String, pass: String, again: Boolean = true): Account = withContext(Dispatchers.IO) {
         val u = user.trim()
         val p = pass.trim()
-        val (code, o) = post("/api/login", JSONObject().put("username", u).put("password", p))
+        val (code, o) = if (again) Names.twice(Repo.secureHttp, url, isPanel = true) {
+            post("/api/login", JSONObject().put("username", u).put("password", p)).also { if (it.first >= 500) throw IOException("HTTP ${it.first}") }
+        } else post("/api/login", JSONObject().put("username", u).put("password", p))
         if (code == 404 && o.optString("error") == "unknown") {
             val list = o.optJSONArray("servers")
             val servers = (0 until (list?.length() ?: 0)).map { list!!.getString(it) }
