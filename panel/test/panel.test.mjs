@@ -212,6 +212,17 @@ test("public site and short download link", async () => {
   assert.deepEqual([v.body.code, v.body.name, v.body.url, v.body.mirror],
     [23, "1.0.23", "https://github.com/raja2022itti-lang/-Download/releases/download/v1.0.23/RAJA-TV.apk", "https://p.example/app.apk"]);
   assert.deepEqual(v.body.notes, { ar: ["أ"], en: ["a"] });
+  // The phone's updates are apart from the TV's: held until opened, and each can be held at a version.
+  app.latestRelease = async () => ({ tag: "v1.0.120", notes: { ar: ["أ"], en: ["a"] } });
+  const ver = async (q) => (await call(app, "GET", "/api/version" + q)).body;
+  assert.deepEqual([(await ver("")).code, (await ver("?k=tv&v=114")).code, (await ver("?k=phone&v=114")).code], [120, 120, 114]);
+  assert.deepEqual((await ver("?k=phone")).notes, { ar: [], en: [] });
+  app.setHold({ phone: "", tv: "1.0.118" });
+  assert.deepEqual([(await ver("?k=tv")).code, (await ver("?k=phone")).code], [118, 120]);
+  assert.equal(app.setHold({ tv: "abc" }).status, 400);
+  app.latestRelease = async () => ({ tag: "v1.0.110", notes: { ar: [], en: [] } });
+  assert.equal((await ver("?k=tv")).code, 110); // never a version that is not out yet
+  app.setHold({ tv: "" });
   app.latestRelease = async () => ({ tag: "", notes: { ar: [], en: [] } });
   assert.equal((await call(app, "GET", "/api/version")).status, 503);
   app.fetchGuide = async () => new Response('{"at":1,"keys":{"mbc1":0},"p":[[[1,2,"x"]]]}');

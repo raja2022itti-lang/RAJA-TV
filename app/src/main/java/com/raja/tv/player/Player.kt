@@ -865,7 +865,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (live) {
             val ch = channels.getOrNull(index)
             if (ch != null && bannerOn && panel == Panel.NONE) {
-                LiveBanner(ch, index + 1, count, Modifier.align(Alignment.BottomCenter))
+                val at = Modifier.align(Alignment.BottomCenter)
+                if (com.raja.tv.ui.Device.phone) PhoneLiveBanner(ch, index + 1, count, at) else LiveBanner(ch, index + 1, count, at)
             }
             if (digits.isNotEmpty()) {
                 Text(
@@ -1093,6 +1094,47 @@ private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifie
                 }
             }
             Text(S.LiveHints.t, style = txt(12, color = K.Text3).copy(textDirection = if (Lang.en) TextDirection.Ltr else TextDirection.Rtl), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** The phone's own strip, as it was. */
+@Composable
+private fun PhoneLiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifier) {
+    val guide by Repo.guide.collectAsState()
+    val (now, next) = remember(guide, ch) { Guide.nowAndNext(Repo.programmes(ch), System.currentTimeMillis()) }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(28.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xE60A0D1F))
+            .padding(20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Logo(ch.logo, 72.dp, ch.name)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("${ch.num}  ${ch.name}", style = txt(22, true), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("$position / $total   ${clock.format(Date())}", style = txt(15, color = K.Text2))
+            }
+            if (now != null) {
+                val span = (now.end - now.start).coerceAtLeast(1L)
+                val done = ((System.currentTimeMillis() - now.start).toFloat() / span).coerceIn(0f, 1f)
+                Text(
+                    S.NowShowing.f(now.title, com.raja.tv.ui.leftText(now.end, System.currentTimeMillis())),
+                    style = txt(16, color = K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Bar(done, 0f, Modifier.padding(vertical = 4.dp))
+            }
+            if (next != null) {
+                Text(S.NextShowing.f(clock.format(Date(next.start)), next.title), style = txt(15, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(
+                S.LiveHints.t,
+                style = txt(13, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

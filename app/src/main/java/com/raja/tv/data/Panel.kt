@@ -76,7 +76,7 @@ object Panel {
     /** How playback went on this device (see PlayStats), for the connection quality in the panel. */
     suspend fun heartbeat(device: String, model: String, app: String, stats: JSONObject) = withContext(Dispatchers.IO) {
         if (Repo.store.account?.panel != true) return@withContext
-        val body = creds().put("device", device).put("model", model).put("app", app)
+        val body = creds().put("device", device).put("model", model).put("app", app).put("kind", Updater.kind())
         stats.keys().forEach { k -> body.put(k, stats.get(k)) }
         post("/api/heartbeat", body)
     }
