@@ -43,6 +43,7 @@ object Updater {
 
     /** Asks once per run (again when [force]); a newer version lands in [available]. */
     suspend fun check(force: Boolean = false): Version? = withContext(Dispatchers.IO) {
+        if (BuildConfig.MINE) return@withContext null // the owner's own app is not the customers': their updates are not its
         if (checked && !force) return@withContext available.value
         checked = true
         val req = Request.Builder().url("${Panel.url}/api/version?k=${kind()}&v=${BuildConfig.VERSION_CODE}").build()

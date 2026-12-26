@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
         // Release builds: the player writes nothing to the TV's logs (its errors can name stream addresses).
         if (!BuildConfig.DEBUG) quietPlayerLogs()
         Repo.init(this)
+        com.raja.tv.player.Mine.init(this)
         com.raja.tv.player.FrameReader.guard(this)
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { com.raja.tv.data.Panel.reportCrash(applicationContext) }
         // Downloads kept for watching without internet: their list comes back, unfinished ones go on.

@@ -22,6 +22,14 @@ android {
         manifestPlaceholders["appLabel"] = "@string/app_name"
         // Only the screen test in CI (its own made-up server, on the emulator's host); never in an APK given to anyone.
         buildConfigField("boolean", "UITEST", if (System.getenv("RAJA_UITEST") == "1") "true" else "false")
+        // The owner's own app, beside the customers' one, with its stream controls. Never published.
+        val mine = System.getenv("RAJA_PRIVATE") == "1"
+        buildConfigField("boolean", "MINE", mine.toString())
+        if (mine) {
+            applicationId = "com.raja.tv.mine"
+            versionName = "خاص 1.$buildNumber"
+            manifestPlaceholders["appLabel"] = "RAJA TV خاص"
+        }
         buildConfigField("String", "PANEL_URL", "\"$panelUrl\"")
         // Test build (RAJA_EXPERIMENTAL=1, only the test workflow): installs next to the real app, never replaces it,
         // and never offers itself an update (its version code is above every release).

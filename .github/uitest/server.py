@@ -78,9 +78,9 @@ class S(BaseHTTPRequestHandler):
         except OSError: pass
 
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        sent = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or "{}")
         p = urlparse(self.path).path
-        if p == "/api/login": return self.out({"ok": True, "server": B, "username": "demo", "password": "demo"})
+        if p == "/api/login": return self.out({"ok": True, "server": B, "username": sent.get("username", "demo"), "password": "demo"})
         if p == "/api/four": return self.out({"ok": True, "league": "الدوري السعودي", "slots": [], "table": "", "news": ""})
         self.out({"ok": True, "requests": []})
 
@@ -90,6 +90,14 @@ class S(BaseHTTPRequestHandler):
         if u.path == "/api/guide": return self.out(guide())
         if u.path == "/player_api.php": return self.out(api(parse_qs(u.query)))
         if u.path.startswith("/art/"): return self.out(open(os.path.join(H, "art", os.path.basename(u.path)), "rb").read(), "image/png" if u.path.endswith("png") else "image/jpeg")
+        if u.path.startswith("/live/"): print("LIVE", u.path, flush=True)
+        if u.path.endswith(".m3u8"): return self.out(b"#EXTM3U\n#EXT-X-TARGETDURATION:90\n#EXTINF:90,\n/live/seg.ts\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl")
+        if u.path == "/live/demo/demo/2.ts":  # stops after a while: the backup user takes over
+            self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.end_headers()
+            try:
+                self.wfile.write(open(H + "/live.ts", "rb").read()[:700000]); self.wfile.flush(); time.sleep(60)
+            except OSError: pass
+            return
         if u.path.startswith("/live/"): return self.out(open(H + "/live.ts", "rb").read(), "video/mp2t")
         if u.path.startswith(("/movie/", "/series/")): return self.out(open(H + "/film.mp4", "rb").read(), "video/mp4")
         self.send_error(404)

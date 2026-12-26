@@ -76,6 +76,7 @@ fun TvSettings() {
         SetPart("users", S.Users.t, R.drawable.ic_account), SetPart("account", S.Account.t, R.drawable.ic_star),
         SetPart("lang", S.LanguageLabel.t, R.drawable.ic_grid), SetPart("motion", S.MotionLabel.t, R.drawable.ic_eye),
         SetPart("play", S.PlaybackLabel.t, R.drawable.ic_play), SetPart("matches", S.PlaybackMatches.t, R.drawable.ic_clock),
+        *(if (com.raja.tv.player.Mine.on) arrayOf(SetPart("stream", "التحكم بالبث", R.drawable.ic_tv)) else emptyArray()),
         SetPart("content", S.ContentLabel.t, R.drawable.ic_refresh), SetPart("about", S.AboutLabel.t, R.drawable.ic_download)
     )
     val update by Updater.available.collectAsState()
@@ -106,6 +107,7 @@ fun TvSettings() {
                     Switch(S.ExternalPlayerOn.t, Repo.store.externalPlayer) { Repo.store.externalPlayer = it }
                 }
                 "matches" -> MatchesPart()
+                "stream" -> StreamPart()
                 "content" -> ContentPart()
                 else -> AboutPart()
             }
@@ -247,6 +249,32 @@ private fun AccountPart() {
     Fact(S.Movies.t, "${catalog.movies.size}")
     Fact(S.Series.t, "${catalog.shows.size}")
     Fact(S.Guide.t, if (guide.isEmpty()) S.NoGuide.t else S.GuideCount.f(guide.size))
+}
+
+/** The owner's own controls of the stream (only in «RAJA TV خاص»); a change counts from the next channel opened. */
+@Composable
+private fun StreamPart() {
+    val m = com.raja.tv.player.Mine
+    var start by remember { mutableIntStateOf(m.startSec) }
+    var backup by remember { mutableStateOf(m.backup) }
+    val others = remember { Repo.store.accounts.filter { it.kind != Account.M3U && it.user != Repo.store.account?.user }.map { it.user } }
+    Line("التخزين قبل التشغيل", R.drawable.ic_clock, false, end = "$start ثانية") {
+        start = listOf(2, 5, 8, 12, 20, 30).let { l -> l[(l.indexOf(start) + 1) % l.size] }
+        m.startSec = start
+    }
+    Text("كل ما زاد قلّ التقطيع، وتأخرت القناة في الفتح وعن المباشر.", style = txt(13, color = K.Text3), modifier = Modifier.padding(horizontal = 14.dp))
+    Switch("البث على دفعات (HLS)، جرّبه إذا استمر التقطيع", m.pieces) { m.pieces = it }
+    Switch("معلومات البث على الشاشة", m.info) { m.info = it }
+    Switch("معاينة القناة وأنت تتنقل، وإيقافها يخفف على السيرفر", m.preview) { m.preview = it }
+    Line("الاشتراك الاحتياطي", R.drawable.ic_account, false, end = backup.ifBlank { "بدون" }) {
+        val l = listOf("") + others
+        backup = l[(l.indexOf(backup) + 1) % l.size]
+        m.backup = backup
+    }
+    Text(
+        if (others.isEmpty()) "أضف اشتراكك الثاني من «المستخدمون»، وارجع اختره هنا." else "إذا قطّعت القناة 3 مرات في دقيقتين، أو وقفت 12 ثانية، ننتقل لنفس القناة فيه.",
+        style = txt(13, color = K.Text3), modifier = Modifier.padding(horizontal = 14.dp)
+    )
 }
 
 @Composable

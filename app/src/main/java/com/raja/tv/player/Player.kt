@@ -155,13 +155,15 @@ internal fun buildPlayer(context: Context, live: Boolean, clean: Boolean = false
     // A live stream that stops sending is noticed after 15 s (not 90) and reconnected.
     val http = if (live) Repo.http.newBuilder().readTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build() else Repo.http
     val data = OkHttpDataSource.Factory(http).setUserAgent(Repo.USER_AGENT)
+    if (Mine.on) data.setTransferListener(StreamMeter)
+    val start = if (Mine.on) Mine.startSec * 1000 else 2_000
     // Live keeps a bigger store, and after a stall waits for more before playing again, so it cuts less often.
     val load = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
-            30_000,
+            if (live) maxOf(30_000, start + 15_000) else 30_000,
             if (live) 90_000 else 120_000,
-            if (live) 2_000 else 2_500,
-            if (live) 8_000 else 5_000
+            if (live) start else 2_500,
+            if (live) maxOf(8_000, start) else 5_000
         )
         .setPrioritizeTimeOverSizeThresholds(true)
         .build()
@@ -184,10 +186,12 @@ internal fun buildPlayer(context: Context, live: Boolean, clean: Boolean = false
     return built
 }
 
-internal fun item(url: String): MediaItem = MediaItem.Builder()
-    .setUri(url)
+internal fun item(address: String): MediaItem = MediaItem.Builder().let { b ->
+    val url = if (Mine.on) Mine.url(address) else address
+    b.setUri(url)
     .apply { if (url.contains(".m3u8", ignoreCase = true)) setMimeType(MimeTypes.APPLICATION_M3U8) }
     .build()
+}
 
 private fun time(ms: Long): String {
     if (ms < 0 || ms == C.TIME_UNSET) return "--:--"
@@ -469,7 +473,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     // A live stream stuck loading for 20 s: reconnected by itself.
     LaunchedEffect(loading, currentKey) {
         if (!live || !loading) return@LaunchedEffect
-        delay(20_000)
+        delay(if (Mine.on) 20_000L + Mine.startSec * 1000 else 20_000L)
         if (loading) {
             val now = player.currentMediaItem ?: return@LaunchedEffect
             player.stop()
@@ -847,6 +851,16 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     .background(Color(0xCC000000))
                     .padding(horizontal = 20.dp, vertical = 10.dp)
             )
+        }
+
+        if (Mine.on && live) channels.getOrNull(index)?.takeIf { !com.raja.tv.ui.isAppChannel(it) }?.let { ch ->
+            MineWatch(player, ch, Modifier.align(Alignment.TopEnd).padding(24.dp)) { url ->
+                player.stop()
+                player.setMediaItem(item(url))
+                player.prepare()
+                player.playWhenReady = true
+                show("تحوّلنا للاشتراك الاحتياطي")
+            }
         }
 
         note?.let { s ->

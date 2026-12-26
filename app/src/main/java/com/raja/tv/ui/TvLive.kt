@@ -112,7 +112,7 @@ fun TvLive(state: HomeState) {
     }
     // The picture follows once the selection rests (going down the list stays quick, and opens no line for nothing).
     LaunchedEffect(selected, inList) {
-        if (!inList) return@LaunchedEffect
+        if (!inList || !com.raja.tv.player.Mine.preview) return@LaunchedEffect
         delay(550)
         shown = selected
     }
