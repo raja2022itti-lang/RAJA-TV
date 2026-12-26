@@ -246,6 +246,7 @@ fun TvBtn(
             .background(if (focused) K.Accent else if (main) K.Text else Color(0x33FFFFFF))
             .clickable(source, null, onClick = onClick)
             .padding(horizontal = if (small) 12.dp else 18.dp, vertical = if (small) 5.dp else 9.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (icon != null) {

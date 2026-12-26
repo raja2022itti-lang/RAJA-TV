@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
@@ -32,8 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -114,7 +115,6 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
     Row(
         Modifier
             .fillMaxSize()
-            .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.10f), Color.Transparent), radius = 1200f))
     ) {
         // The form (on the right in Arabic, on the left in English).
         Column(
@@ -136,18 +136,9 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
             // A saved account could not be opened safely (lost key or damaged data): nothing of it is shown.
             if (Repo.store.signInAgain) Text(S.SignInAgain.t, style = txt(15, true, K.Accent))
             Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
-            PasswordField(pass, showPass, { pass = it }) { showPass = !showPass }
+            PasswordField(pass, showPass, { pass = it }, { submit() }) { showPass = !showPass }
             ShowPasswordBox(showPass) { showPass = !showPass }
-            Text(
-                if (busy) S.SigningIn.t else S.SignIn.t,
-                style = txt(22, true, K.OnAccent),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .tvClick(RoundedCornerShape(16.dp), onClick = { submit() })
-                    .background(K.Accent)
-                    .padding(vertical = 14.dp)
-            )
+            TvBtn(if (busy) S.SigningIn.t else S.SignIn.t, main = true, modifier = Modifier.fillMaxWidth()) { submit() }
             error?.let {
                 Text(
                     it,
@@ -174,13 +165,15 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
 }
 
 @Composable
-private fun PasswordField(value: String, visible: Boolean, onChange: (String) -> Unit, onToggle: () -> Unit) {
+private fun PasswordField(value: String, visible: Boolean, onChange: (String) -> Unit, onDone: () -> Unit, onToggle: () -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(S.Password.t) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        // The keyboard's own ✓ signs in: no hunting for the button behind it.
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         trailingIcon = {
             // The eye: shows or hides the password (the check box below does the same).
@@ -234,7 +227,7 @@ private fun Field(
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = type),
+        keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Next),
         colors = fieldColors(),
         shape = RoundedCornerShape(14.dp),
         modifier = modifier.fillMaxWidth()

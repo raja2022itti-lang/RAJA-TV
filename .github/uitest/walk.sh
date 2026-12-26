@@ -9,12 +9,11 @@ k() { for x in "$@"; do adb shell input keyevent "$x"; sleep 0.45; done; }
 UP=19; DN=20; LT=21; RT=22; OK=23; BK=4
 shot() { sleep "${2:-1.6}"; n=$((n+1)); adb exec-out screencap -p > "$O/$(printf %02d $n)-$1.png"; }
 adb install -r "$1"
-adb shell settings put secure show_ime_with_hard_keyboard 0
+for i in $(adb shell ime list -s | tr -d '\r'); do adb shell ime disable "$i"; done
 adb logcat -c
 adb shell monkey -p $P -c android.intent.category.LEANBACK_LAUNCHER 1 >/dev/null 2>&1
-shot login 9
-adb shell input text demo; adb shell input keyevent 61; sleep .5; adb shell input text demo; sleep .5
-k $DN $DN; shot login-filled 1; k $OK
+sleep 9; k $UP $OK; shot login 1; k $DN
+adb shell input text demo; sleep .5; adb shell input keyevent 66; sleep .8; adb shell input text demo; shot login-filled 1; adb shell input keyevent 66
 shot home-match 14
 k $LT; shot home-second 1; sleep 9; shot home-banner2 1
 k $DN; shot home-row1; k $LT $LT $LT; shot home-row1-moved

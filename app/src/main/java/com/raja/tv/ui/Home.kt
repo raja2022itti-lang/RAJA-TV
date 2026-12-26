@@ -231,8 +231,8 @@ fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = K.Accent,
     unfocusedLabelColor = K.Text2,
     cursorColor = K.Accent,
-    focusedContainerColor = Color(0xFF111112),
-    unfocusedContainerColor = Color(0xFF111112)
+    focusedContainerColor = K.Surface,
+    unfocusedContainerColor = K.Surface
 )
 
 // -------------------------------------------------------------- settings

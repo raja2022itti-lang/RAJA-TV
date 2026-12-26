@@ -174,7 +174,7 @@ private fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
         text, style = txt(13, on, if (on) K.OnAccent else K.Text), maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(if (on) K.Accent else Color(0xFF111112))
+            .background(if (on) K.Accent else K.Surface)
             .border(1.dp, K.Accent.copy(alpha = if (on) 1f else 0.35f), RoundedCornerShape(18.dp))
             .tap(onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp)
