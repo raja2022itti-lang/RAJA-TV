@@ -73,7 +73,7 @@ jobs:
           fi
           cp app/build/outputs/apk/release/app-release.apk RAJA-TV-khas.apk
           "$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)" dump badging RAJA-TV-khas.apk | grep -E "^package|application-label:"
-          gh release create "mine-${{ github.run_number }}" RAJA-TV-khas.apk --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+          gh release create "mine-${{ github.run_number }}" RAJA-TV-khas.apk --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$GITHUB_SHA" \
             --title "RAJA TV خاص ${{ github.run_number }}" --notes "The owner's own app. Not for customers."
       - name: Allow the emulator's acceleration
         run: |
