@@ -1,12 +1,12 @@
 {
   "ar": [
-    "إصلاح تسجيل الدخول: كلمة المرور تظهر وأنت تكتبها، والكيبورد ما عاد يغطيها.",
-    "التنقل من خانات الكتابة لزر الدخول يشتغل مع كل الريموتات.",
-    "الأرقام العربية في اسم المستخدم وكلمة المرور صارت مقبولة."
+    "تسجيل الدخول صار أقوى: إذا ما رد السيرفر أول مرة يحاول التطبيق مرة ثانية لحاله.",
+    "يدخل حتى لو الراوتر ما يعرف عنوان الخدمة أو أعطى عنوان غلط.",
+    "رسالة الخطأ صارت توضح السبب: النت أو سيرفر الاشتراك."
   ],
   "en": [
-    "Sign-in fixed: the password shows as you type it, and the keyboard no longer covers it.",
-    "Moving from the fields to the sign-in button works with every remote.",
-    "Arabic digits in the username and password are accepted."
+    "A sturdier sign-in: when the server doesn't answer at first, the app tries again by itself.",
+    "It signs in even when the router doesn't know the service's address, or gives a wrong one.",
+    "The error message now says what failed: the internet or the subscription's server."
   ]
 }

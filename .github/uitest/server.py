@@ -94,8 +94,8 @@ class S(BaseHTTPRequestHandler):
         if u.path == "/player_api.php":
             who = parse_qs(u.query).get("username", [""])[0]
             # "refused": the server never takes this line; "once": it stumbles on the first try.
-            if who == "refused" or who == "once" and not STUMBLED:
-                if who == "once": STUMBLED.append(who)
+            if "refused" in who or "once" in who and not STUMBLED:  # the TV keyboard may add a letter
+                if "once" in who: STUMBLED.append(who)
                 return self.send_error(404)
             return self.out(api(parse_qs(u.query)))
         if u.path.startswith("/art/"): return self.out(open(os.path.join(H, "art", os.path.basename(u.path)), "rb").read(), "image/png" if u.path.endswith("png") else "image/jpeg")
