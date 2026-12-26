@@ -1,8 +1,14 @@
 {
   "ar": [
-    "قناة «جدول المباريات»: تظهر أسماء القنوات الناقلة لكل مباراة."
+    "واجهة جديدة للتلفزيون: شريط أقسام فوق، وبنر للمباراة المباشرة وجديد الأفلام والمسلسلات.",
+    "البث المباشر في شاشة وحدة: التصنيفات والقنوات والمعاينة مع البرنامج الحالي والتالي.",
+    "صفحة مباريات اليوم بألوان الفرق، والضغط على المباراة يفتح قناتها.",
+    "«تابع المشاهدة» في الرئيسية، وتسجيل الدخول والقوائم أسرع."
   ],
   "en": [
-    "«Match schedule» channel: the channels showing each match."
+    "A new TV interface: sections along the top, and a banner with the live match and the newest films and series.",
+    "Live TV on one screen: categories, channels and the preview, with what is on now and next.",
+    "Today's matches in the teams' colours; pressing a match opens its channel.",
+    "Continue watching on the home screen, and quicker sign-in and lists."
   ]
 }
