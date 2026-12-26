@@ -21,7 +21,7 @@ tab() { fresh; k $UP; for i in $(seq 1 "$1"); do k $LT; done; k $OK; }
 shot home-match 14; sleep 7; shot home-title 1
 k $DN; shot home-matches; k $LT; shot home-matches2; k $DN $LT; shot home-channels; k $DN $LT $LT $LT $LT; shot home-films; k $DN; shot home-shows
 k $BK; shot home-back; k $UP; shot bar 1
-tab 1; shot live 3; k $DN $DN; shot live-cat; k $UP; k $LT; shot live-channel 5; k $DN $DN; shot live-channel3 5
+tab 1; shot live 3; k $DN $DN; shot live-cat; k $LT; shot live-channel 5; k $DN $DN; shot live-channel3 5
 k $OK; shot player 2; k $OK; shot player-list; k $BK; shot player-closed; k $BK; shot live-again 4; k $LT; shot live-buttons; k $BK; shot live-back
 tab 2; shot matches 3; k $DN $LT; shot matches-second; k $OK; shot match-channel 4; k $BK; shot matches-return 3; k $LT $OK; shot four 3
 tab 3; shot films 3; k $LT $LT; shot films-cat; k $DN $LT $LT; shot films-grid; k $DN $DN $DN; shot films-deep

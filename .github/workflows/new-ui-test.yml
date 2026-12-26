@@ -56,6 +56,12 @@ jobs:
           name: RAJA-TV-newui-test
           path: RAJA-TV-newui-test.apk
           retention-days: 14
+      - name: Pre-release in this private repo (for the owner's test)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "newui-test-${{ github.run_number }}" RAJA-TV-newui-test.apk --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "New UI TEST ${{ github.run_number }} (not for customers)" --notes "Test build, package com.raja.tv.exp. Not published to customers."
       - name: Allow the emulator's acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

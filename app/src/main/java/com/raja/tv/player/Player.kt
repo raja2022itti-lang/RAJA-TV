@@ -723,6 +723,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     if (e.type == KeyEventType.KeyUp) okSwallow = false
                     return@onPreviewKeyEvent true
                 }
+                // An open list or panel closes on the first Back (the focus used to be let go first, and it took two).
+                if (n.keyCode == KeyEvent.KEYCODE_BACK && panel != Panel.NONE && panel != Panel.CONTROLS) {
+                    if (e.type == KeyEventType.KeyUp) backInside()
+                    return@onPreviewKeyEvent true
+                }
                 // The lists and the settings take the remote themselves.
                 if (panel == Panel.LIST || panel == Panel.TRACKS || panel == Panel.MIX || panel == Panel.SYNC || panel == Panel.MATCH) return@onPreviewKeyEvent false
                 // Back on the clock test channel closes its menu first.
@@ -731,12 +736,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     if (e.type == KeyEventType.KeyUp) com.raja.tv.ui.ClockTestChannel.menu = false
                     return@onPreviewKeyEvent true
                 }
-                if (n.keyCode == KeyEvent.KEYCODE_BACK) {
-                    // An open list or panel closes on the first press (the focus used to be let go first, and it took two).
-                    if (panel == Panel.NONE || panel == Panel.CONTROLS) return@onPreviewKeyEvent false
-                    if (e.type == KeyEventType.KeyUp) backInside()
-                    return@onPreviewKeyEvent true
-                }
+                if (n.keyCode == KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
                 // OK held down opens the settings (picture size, audio, subtitles): many remotes (TCL, Haier)
                 // have no menu key the app can see. A short OK does what it always did, on release.
                 if (ok && digits.isEmpty()) {

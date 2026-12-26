@@ -388,8 +388,13 @@ fun TvShowPage(show: Show) {
             )
             return@TitlePage
         }
-        if (seasons.size > 1) LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-            items(seasons) { s -> TvChip(S.SeasonN.f(s), s == now) { season = s } }
+        // Coming down to the seasons lands on the one that is open.
+        val open = remember { FocusRequester() }
+        if (seasons.size > 1) LazyRow(
+            Modifier.padding(bottom = 10.dp).focusProperties { enter = { open } }.focusGroup(), state = rememberLazyListState((seasons.indexOf(now) - 1).coerceAtLeast(0)),
+            contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items(seasons) { s -> TvChip(S.SeasonN.f(s), s == now, if (s == now) Modifier.focusRequester(open) else Modifier) { season = s } }
         }
         val density = LocalDensity.current
         key(now) {
