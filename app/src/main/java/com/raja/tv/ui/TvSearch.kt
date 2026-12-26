@@ -113,7 +113,7 @@ fun TvSearch(state: HomeState) {
                 placeholder = { Text(S.SearchStart.t, style = txt(16, color = K.Text3)) }, textStyle = txt(19, true),
                 leadingIcon = { AppIcon(R.drawable.ic_search, K.Text2, 22.dp) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), shape = CARD,
-                modifier = Modifier.padding(horizontal = SIDE).width(560.dp).focusRequester(box)
+                modifier = Modifier.padding(horizontal = SIDE).width(560.dp).focusRequester(box).remoteField(state.query)
             )
             val f = found
             if (f == null) return@Column
