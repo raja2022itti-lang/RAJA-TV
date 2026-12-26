@@ -110,7 +110,7 @@ fun TvHome(state: HomeState) {
     val resumes by Repo.resumes.collectAsState()
     val titles by Banner.titles.collectAsState()
     val matches = rememberMatches()
-    var note by remember { mutableStateOf<String?>(null) }
+    var asking by remember { mutableStateOf<Panel.Fixture?>(null) }
     LaunchedEffect(catalog.loadedAt) { runCatching { withContext(Dispatchers.IO) { Banner.load(catalog) } } }
 
     val films = remember(catalog) {
@@ -130,7 +130,7 @@ fun TvHome(state: HomeState) {
 
     fun openMatch(m: Panel.Fixture) {
         val ch = channelOf(m)
-        if (ch != null) playChannel(nav, ch) else note = S.NoMatchChannel.t
+        if (ch != null) playChannel(nav, ch) else asking = m
     }
 
     fun goOn(r: Resume) {
@@ -307,7 +307,6 @@ fun TvHome(state: HomeState) {
         }
         if (rows.isEmpty() && slide == null) Text(S.NoContent.t, style = txt(16, color = K.Text2), modifier = Modifier.align(Alignment.Center))
         Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = SIDE, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            TvNote(note) { note = null }
             // A film or series the customer asked for is in: opens it in the search.
             RequestReadyStrip { r ->
                 if (r.status == "available") {
@@ -315,6 +314,15 @@ fun TvHome(state: HomeState) {
                     scope.launch { runCatching { Repo.refresh() } }
                     nav.go(Screen.Search)
                 } else nav.go(Screen.Request(r.kind, r.title))
+            }
+        }
+        asking?.let { m ->
+            MatchChannelPicker(m, { ch ->
+                MatchPlace.pick(m, ch)
+                playChannel(nav, ch)
+            }) {
+                asking = null
+                runCatching { bannerFocus.requestFocus() }
             }
         }
     }

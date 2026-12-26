@@ -69,11 +69,15 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.raja.tv.R
 import com.raja.tv.data.AccountInfo
+import com.raja.tv.data.Channel
+import com.raja.tv.data.MatchFinder
 import com.raja.tv.data.Panel
 import com.raja.tv.data.Repo
 import com.raja.tv.data.Updater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.TimeZone
@@ -566,8 +570,10 @@ fun MatchStage(m: Panel.Fixture, modifier: Modifier = Modifier, buttons: @Compos
 @Composable
 fun rememberMatches(every: Long = 300_000L): List<Panel.Fixture>? {
     val list by produceState<List<Panel.Fixture>?>(Panel.lastFixtures) {
+        MatchPlace.ready()
         Panel.keptFixtures()?.let { value = withOwnChannels(it) }
         while (true) {
+            MatchPlace.ready()
             runCatching { value = withOwnChannels(Panel.fixtures()) }.onFailure { if (value == null) value = emptyList() }
             delay(every)
         }
@@ -578,27 +584,86 @@ fun rememberMatches(every: Long = 300_000L): List<Panel.Fixture>? {
 /** Live first, then those to come, then the finished. */
 private fun inOrder(l: List<Panel.Fixture>) = l.sortedWith(compareBy({ when (it.state) { "in" -> 0; "pre" -> 1; else -> 2 } }, { it.time }))
 
-/** The match's channel in this subscription (by the names the guide or the panel gives), or null. */
-fun channelOf(m: Panel.Fixture): com.raja.tv.data.Channel? {
-    val all = Repo.catalog.value.channels
-    for (n in m.channels) all.firstOrNull { it.name == n }?.let { return it }
-    val keys = m.channels.map { com.raja.tv.data.GuideKey.of(it) }.filter { it.isNotBlank() }
-    return keys.firstNotNullOfOrNull { k -> all.firstOrNull { com.raja.tv.data.GuideKey.of(it.name) == k } }
+/** The match's channel in this subscription, found once for each loading of its list (see [MatchFinder]). */
+object MatchPlace {
+    @Volatile private var finder: MatchFinder? = null
+    @Volatile private var of: List<Channel>? = null
+
+    /** Reads the subscription's names (off the screen's thread: the list can be very long). */
+    suspend fun ready() = withContext(Dispatchers.Default) {
+        val all = Repo.catalog.value.channels
+        if (of !== all) {
+            finder = MatchFinder(all)
+            of = all
+        }
+    }
+
+    fun find(names: List<String>): Channel? = finder?.find(names)
+
+    /** The channel the viewer picked for a match nobody names a channel for: kept for that match. */
+    fun picked(m: Panel.Fixture): Channel? {
+        val id = kept().firstOrNull { it.first == m.id }?.second ?: return null
+        return Repo.catalog.value.channels.firstOrNull { it.id == id }
+    }
+
+    fun pick(m: Panel.Fixture, ch: Channel) {
+        val list = (listOf(m.id to ch.id) + kept().filter { it.first != m.id }).take(12)
+        Repo.store.sp.edit().putString("match_picks", list.joinToString("\n") { it.first + "\t" + it.second }).apply()
+    }
+
+    private fun kept() = Repo.store.sp.getString("match_picks", "").orEmpty().split("\n").mapNotNull { l ->
+        l.split("\t").takeIf { it.size == 2 }?.let { it[0] to it[1] }
+    }
+}
+
+/** The match's channel: the one the viewer picked for it, else the one named for it, as this subscription has it. */
+fun channelOf(m: Panel.Fixture): Channel? = MatchPlace.picked(m) ?: MatchPlace.find(m.channels)
+
+/**
+ * For a match whose channel is not known (or not in this subscription): the sports channels, with what each shows
+ * now, to pick from. Those that usually show the competition come first; the one picked is kept for the match.
+ */
+@Composable
+fun MatchChannelPicker(m: Panel.Fixture, onPick: (Channel) -> Unit, onClose: () -> Unit) {
+    androidx.activity.compose.BackHandler { onClose() }
+    val list by produceState<List<Channel>?>(null, m.id) {
+        value = withContext(Dispatchers.Default) {
+            val home = m.code.startsWith("ksa.")
+            fun near(c: Channel) = MatchFinder.family(c.name).orEmpty().let {
+                if (MatchFinder.foreign(c.name).isNotEmpty()) 3
+                else if (it.startsWith(if (home) "thmanyah" else "bein")) 0
+                else if (it.startsWith(if (home) "ssc" else "thmanyah") || it.startsWith("ksa")) 1 else 2
+            }
+            runCatching { MatchChannel.pictureChoices().sortedBy { near(it) } }.getOrDefault(emptyList())
+        }
+    }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(list) { settle(first) }
+    Row(Modifier.fillMaxSize().background(Color(0xB3101116))) {
+        Column(Modifier.width(440.dp).fillMaxHeight().background(K.Bg).padding(start = SIDE, end = 20.dp, top = 28.dp)) {
+            Text(S.PickChannel.t, style = head(20))
+            Text(m.home.name + " × " + m.away.name, style = txt(15, true, K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(S.PickChannelWhy.t, style = txt(13, color = K.Text2), modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            val l = list
+            if (l == null) Text(S.Loading.t, style = txt(15, color = K.Text2))
+            else if (l.isEmpty()) TvBtn(S.LiveTv.t, modifier = Modifier.focusRequester(first), onClick = onClose)
+            else androidx.compose.foundation.lazy.LazyColumn(
+                // The selection stays in the list while it is open.
+                Modifier.focusProperties { exit = { FocusRequester.Cancel } }.focusGroup(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 30.dp)
+            ) {
+                items(l.size, key = { l[it].id }) { i ->
+                    val c = l[i]
+                    val on = remember(c.id) { com.raja.tv.data.Guide.nowAndNext(Repo.programmes(c), System.currentTimeMillis()).first }
+                    ChannelLine(c, on, System.currentTimeMillis(), false, if (i == 0) Modifier.focusRequester(first) else Modifier, {}) { onPick(c) }
+                }
+            }
+        }
+    }
 }
 
 /** Opens a channel among those of its category (the up and down keys go on from there). */
 fun playChannel(nav: Nav, ch: com.raja.tv.data.Channel) {
     val list = Repo.catalog.value.channels.filter { it.categoryId == ch.categoryId }
     nav.go(Screen.Player(com.raja.tv.player.LivePlay(list, list.indexOfFirst { it.id == ch.id }.coerceAtLeast(0))))
-}
-
-/** A short line at the bottom of the page, gone after a few seconds. */
-@Composable
-fun TvNote(text: String?, modifier: Modifier = Modifier, onGone: () -> Unit) {
-    if (text == null) return
-    LaunchedEffect(text) {
-        delay(4_000)
-        onGone()
-    }
-    Text(text, style = txt(15, true, Color(0xFF15171C)), modifier = modifier.clip(CARD).background(K.Text).padding(horizontal = 18.dp, vertical = 9.dp))
 }

@@ -11,7 +11,7 @@ PLOT = {"race": "سائق شاب يرجع للحلبة بعد غياب سنتي�
         "riyadh": "عائلة تحرس سر قصر قديم، والسر يطلع مع أول مطر."}
 K = list(T)
 now = int(time.time())
-LIVE = [("RAJA SPORT 1 4K", 1, "1"), ("RAJA SPORT 2 HD", 2, "1"), ("سرعة HD", 3, "1"), ("السينما", 4, "2"), ("التراث", 5, "3"), ("ليالي", 6, "2"), ("العائلة", 7, "3"), ("الأخبار", 8, "4")]
+LIVE = [("RAJA SPORT 1 4K", 1, "1"), ("AR| BEIN SPORT 01 FHD", 2, "1"), ("سرعة HD", 3, "1"), ("السينما", 4, "2"), ("التراث", 5, "3"), ("ليالي", 6, "2"), ("العائلة", 7, "3"), ("الأخبار", 8, "4")]
 PROG = ["ديربي الرياض", "الاستوديو التحليلي", "سباق الفجر، اللفة الأخيرة", "ليلة الأفلام", "قصر الطين، وثائقي", "ليالي الحارة، حلقة 12", "مساء الخير", "نشرة التاسعة"]
 films = ["race", "sea", "dunes", "city", "peak", "train", "road", "storm", "space", "forest"]
 shows = ["riyadh", "ramadan", "forest", "space", "storm"]
@@ -30,8 +30,8 @@ def schedule():
     k = now * 1000
     day = lambda h: k + int(h * 60000)  # minutes from now: the run stays inside one Riyadh day
     m = [dict(id="1", c="ksa.1", ko=k - 60000, h=HIL, a=NAS, hs="2", **{"as": "1"}, st="in", d="67'", ch=["RAJA SPORT 1 4K"], cm="فهد العتيبي"),
-         dict(id="2", c="ksa.1", ko=day(2), h=ITT, a=AHL, hs="", **{"as": ""}, st="pre", d="", ch=["RAJA SPORT 2 HD"], cm=""),
-         dict(id="3", c="ksa.kings.cup", ko=day(4), h=SHA, a=ETT, hs="", **{"as": ""}, st="pre", d="", ch=["RAJA SPORT 1 4K"], cm=""),
+         dict(id="2", c="ksa.1", ko=day(2), h=ITT, a=AHL, hs="", **{"as": ""}, st="pre", d="", ch=["beIN_SPORTS1_DIGITAL_Mono_AR.bein"], cm=""),
+         dict(id="3", c="ksa.kings.cup", ko=day(4), h=SHA, a=ETT, hs="", **{"as": ""}, st="pre", d="", ch=[], cm=""),
          dict(id="4", c="ksa.1", ko=k - 120000, h=AHL, a=SHA, hs="3", **{"as": "0"}, st="post", d="FT", ch=["RAJA SPORT 2 HD"], cm="")]
     return {"comps": [{"id": "ksa.1", "name": "الدوري السعودي"}, {"id": "ksa.kings.cup", "name": "كأس الملك"}], "m": m}
 

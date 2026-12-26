@@ -230,7 +230,7 @@ private fun CatRow(c: CatItem, open: Boolean, count: Int?, modifier: Modifier, o
 }
 
 @Composable
-private fun ChannelLine(ch: Channel, on: Programme?, now: Long, playing: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
+internal fun ChannelLine(ch: Channel, on: Programme?, now: Long, playing: Boolean, modifier: Modifier, onFocus: () -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
         modifier.fillMaxWidth().height(58.dp).clip(CARD)
@@ -266,17 +266,17 @@ private fun ChannelLine(ch: Channel, on: Programme?, now: Long, playing: Boolean
 fun TvMatches() {
     val nav = LocalNav.current
     val all = rememberMatches(120_000L)
-    var note by remember { mutableStateOf<String?>(null) }
+    var asking by remember { mutableStateOf<Panel.Fixture?>(null) }
     var picked by remember { mutableStateOf<String?>(null) }
     val watch = remember { FocusRequester() }
     val list = all.orEmpty()
     // The first live one this subscription can show, else the first of the day; or the one the viewer moved to.
-    val main = list.firstOrNull { it.id == picked } ?: list.firstOrNull { it.state == "in" && channelOf(it) != null } ?: list.firstOrNull()
+    val main = list.firstOrNull { it.id == picked } ?: remember(list) { list.firstOrNull { it.state == "in" && channelOf(it) != null } } ?: list.firstOrNull()
     LaunchedEffect(list.isEmpty()) { settle(watch) }
 
     fun open(m: Panel.Fixture) {
         val ch = channelOf(m)
-        if (ch != null) playChannel(nav, ch) else note = S.NoMatchChannel.t
+        if (ch != null) playChannel(nav, ch) else asking = m
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -303,6 +303,14 @@ fun TvMatches() {
             }
             Text(S.ScheduleKsaTime.t, style = txt(12, color = K.Text3), modifier = Modifier.padding(horizontal = SIDE, vertical = 12.dp))
         }
-        TvNote(note, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp)) { note = null }
+        asking?.let { m ->
+            MatchChannelPicker(m, { ch ->
+                MatchPlace.pick(m, ch)
+                playChannel(nav, ch)
+            }) {
+                asking = null
+                runCatching { watch.requestFocus() }
+            }
+        }
     }
 }
