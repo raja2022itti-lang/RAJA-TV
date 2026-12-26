@@ -105,6 +105,7 @@ private class HomeRow(
 fun TvHome(state: HomeState) {
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val catalog by Repo.catalog.collectAsState()
     val favorites by Repo.favorites.collectAsState()
     val resumes by Repo.resumes.collectAsState()
@@ -195,6 +196,8 @@ fun TvHome(state: HomeState) {
     LaunchedEffect(at, slides.size, down) {
         step.snapTo(0f)
         if (slides.size < 2 || down) return@LaunchedEffect
+        // The next picture is fetched meanwhile, so it comes with its title.
+        slides[(at + 1) % slides.size].title?.let { it.wide ?: it.poster }?.let { u -> coil.Coil.imageLoader(context).enqueue(coil.request.ImageRequest.Builder(context).data(u).build()) }
         // Timed by the clock: with the TV's animations turned off, the line fills at once and the banner still waits.
         val line = launch { step.animateTo(1f, tween(9_000, easing = LinearEasing)) }
         delay(9_000)

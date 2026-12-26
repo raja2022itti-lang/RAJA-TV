@@ -22,8 +22,8 @@ shot home-match 14; sleep 7; shot home-title 1
 k $DN; shot home-matches; k $LT; shot home-matches2; k $DN $LT; shot home-channels; k $DN $LT $LT $LT $LT; shot home-films; k $DN; shot home-shows
 k $BK; shot home-back; k $UP; shot bar 1
 tab 2; shot matches 3; k $DN $LT; shot second; k $OK; shot second-channel 5; k $BK; sleep 3
-k $DN $LT $LT; shot third; k $OK; shot picker 3; who picker; k $LT; who picker-left; k $DN $DN; shot picker-down; who picker-down; k $BK; shot picker-back; who picker-back
-k $DN $LT $LT $OK; sleep 2; k $OK; shot picked 6; k $BK; sleep 3; k $DN $LT $LT $OK; shot picked-again 5
+k $DN $LT $LT; shot third; k $OK; shot picker 3; k $LT; k $RT; shot picker-side; k $DN $DN; shot picker-down; k $BK; shot picker-back
+k $DN; shot picker-back-dn; tab 2; k $DN $LT $LT $OK; sleep 3; k $DN $OK; shot picked 6; k $BK; sleep 3; shot after-picked; k $DN $LT $LT $OK; shot picked-again 5
 fresh; k $DN $LT $LT; shot home-third; k $OK; shot home-picked 5
 adb logcat -d | grep -E "AndroidRuntime: (FATAL|Process|java|kotlin|[[:space:]]+at com.raja)" | head -80 > "$O/crash.txt"
 adb shell pidof $P > "$O/alive.txt"; cat "$O/crash.txt" "$O/alive.txt"

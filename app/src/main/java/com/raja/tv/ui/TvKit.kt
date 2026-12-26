@@ -539,7 +539,7 @@ fun MatchCard(m: Panel.Fixture, modifier: Modifier = Modifier, onFocus: () -> Un
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)) {
             Text(m.competition, style = txt(12, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            m.channels.firstOrNull()?.let {
+            (channelOf(m)?.name ?: m.channels.firstOrNull())?.let {
                 Spacer(Modifier.width(8.dp))
                 Text(plainName(it), style = txt(12, true), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
@@ -556,7 +556,7 @@ fun MatchStage(m: Panel.Fixture, modifier: Modifier = Modifier, buttons: @Compos
             if (m.state == "in") LiveMark(m.detail.ifBlank { S.ScheduleLive.t })
             else Text(if (m.state == "post") S.ScheduleEnded.t else m.competition, style = txt(13, color = K.Text2), maxLines = 1)
             if (m.state == "pre") Text(matchTime(m.time), style = head(38), maxLines = 1) else Score(m, 50)
-            val line = listOf(m.channels.firstOrNull()?.let { plainName(it) }, m.commentator.takeIf { it.isNotBlank() }?.let { S.ScheduleCommentator.f(it).removePrefix("🎙️ ") })
+            val line = listOf((channelOf(m)?.name ?: m.channels.firstOrNull())?.let { plainName(it) }, m.commentator.takeIf { it.isNotBlank() }?.let { S.ScheduleCommentator.f(it).removePrefix("🎙️ ") })
                 .filterNotNull().joinToString("، ".takeIf { !Lang.en } ?: ", ")
             if (line.isNotBlank()) Text(line, style = txt(14, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(6.dp))
@@ -625,7 +625,6 @@ fun channelOf(m: Panel.Fixture): Channel? = MatchPlace.picked(m) ?: MatchPlace.f
  */
 @Composable
 fun MatchChannelPicker(m: Panel.Fixture, onPick: (Channel) -> Unit, onClose: () -> Unit) {
-    androidx.activity.compose.BackHandler { onClose() }
     val list by produceState<List<Channel>?>(null, m.id) {
         value = withContext(Dispatchers.Default) {
             val home = m.code.startsWith("ksa.")
@@ -637,25 +636,26 @@ fun MatchChannelPicker(m: Panel.Fixture, onPick: (Channel) -> Unit, onClose: () 
             runCatching { MatchChannel.pictureChoices().sortedBy { near(it) } }.getOrDefault(emptyList())
         }
     }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(list) { settle(first) }
-    Row(Modifier.fillMaxSize().background(Color(0xB3101116))) {
-        Column(Modifier.width(440.dp).fillMaxHeight().background(K.Bg).padding(start = SIDE, end = 20.dp, top = 28.dp)) {
-            Text(S.PickChannel.t, style = head(20))
-            Text(m.home.name + " × " + m.away.name, style = txt(15, true, K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(S.PickChannelWhy.t, style = txt(13, color = K.Text2), modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
-            val l = list
-            if (l == null) Text(S.Loading.t, style = txt(15, color = K.Text2))
-            else if (l.isEmpty()) TvBtn(S.LiveTv.t, modifier = Modifier.focusRequester(first), onClick = onClose)
-            else androidx.compose.foundation.lazy.LazyColumn(
-                // The selection stays in the list while it is open.
-                Modifier.focusProperties { exit = { FocusRequester.Cancel } }.focusGroup(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 30.dp)
-            ) {
-                items(l.size, key = { l[it].id }) { i ->
-                    val c = l[i]
-                    val on = remember(c.id) { com.raja.tv.data.Guide.nowAndNext(Repo.programmes(c), System.currentTimeMillis()).first }
-                    ChannelLine(c, on, System.currentTimeMillis(), false, if (i == 0) Modifier.focusRequester(first) else Modifier, {}) { onPick(c) }
+    // A window of its own: above the top bar, and the selection cannot leave it. Back closes it.
+    androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val first = remember { FocusRequester() }
+        LaunchedEffect(list) { settle(first) }
+        Row(Modifier.fillMaxSize().background(Color(0xB3101116))) {
+            Column(Modifier.width(440.dp).fillMaxHeight().background(K.Bg).padding(start = SIDE, end = 20.dp, top = 28.dp)) {
+                Text(S.PickChannel.t, style = head(20))
+                Text(m.home.name + " × " + m.away.name, style = txt(15, true, K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(S.PickChannelWhy.t, style = txt(13, color = K.Text2), modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+                val l = list
+                if (l == null) Text(S.Loading.t, style = txt(15, color = K.Text2))
+                else if (l.isEmpty()) TvBtn(S.LiveTv.t, modifier = Modifier.focusRequester(first), onClick = onClose)
+                else androidx.compose.foundation.lazy.LazyColumn(
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 30.dp)
+                ) {
+                    items(l.size, key = { l[it].id }) { i ->
+                        val c = l[i]
+                        val on = remember(c.id) { com.raja.tv.data.Guide.nowAndNext(Repo.programmes(c), System.currentTimeMillis()).first }
+                        ChannelLine(c, on, System.currentTimeMillis(), false, if (i == 0) Modifier.focusRequester(first) else Modifier, {}) { onPick(c) }
+                    }
                 }
             }
         }
