@@ -99,10 +99,7 @@ fun MatchesScreen() {
             got.isEmpty() -> Message(S.ScheduleEmpty.t, null) { list = null; attempt++ }
             else -> {
                 LaunchedEffect(Unit) {
-                    repeat(5) {
-                        delay(120)
-                        runCatching { first.requestFocus() }
-                    }
+                    settle(first)
                 }
                 LazyColumn(
                     Modifier.fillMaxSize(),
@@ -125,10 +122,7 @@ fun MatchesScreen() {
 private fun Message(title: String, detail: String?, retry: (() -> Unit)?) {
     val focus = remember { FocusRequester() }
     if (retry != null) LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(120)
-            runCatching { focus.requestFocus() }
-        }
+        settle(focus)
     }
     Column(
         Modifier.fillMaxSize().padding(40.dp),

@@ -40,7 +40,7 @@ object Repo {
             .followSslRedirects(false)
             // Every hop, redirects included, must be HTTPS.
             .addNetworkInterceptor { chain ->
-                if (!chain.request().isHttps) throw IOException("Refused: not HTTPS")
+                if (!chain.request().isHttps && !com.raja.tv.BuildConfig.UITEST) throw IOException("Refused: not HTTPS")
                 chain.proceed(chain.request())
             }
             .build()
@@ -286,6 +286,15 @@ object Repo {
     suspend fun movieInfo(movie: Movie): MovieInfo? = withContext(Dispatchers.IO) {
         try {
             xtream()?.movieInfo(movie.id)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** The same about a series (its wide picture, story, kind). */
+    suspend fun showInfo(show: Show): MovieInfo? = withContext(Dispatchers.IO) {
+        try {
+            xtream()?.showInfo(show.id)
         } catch (e: Exception) {
             null
         }

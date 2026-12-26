@@ -76,10 +76,7 @@ fun RequestScreen(kind: String, title: String) {
     val scope = rememberCoroutineScope()
     val box = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(120)
-            runCatching { box.requestFocus() }
-        }
+        settle(box)
     }
     LaunchedEffect(Unit) { mine = runCatching { Panel.requests() }.getOrDefault(emptyList()) }
 

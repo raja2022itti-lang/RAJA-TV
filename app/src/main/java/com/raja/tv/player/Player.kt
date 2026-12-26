@@ -866,7 +866,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                         .align(Alignment.TopEnd)
                         .padding(32.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xE60A0D1F))
+                        .background(Color(0xE6101116))
                         .padding(horizontal = 26.dp, vertical = 8.dp)
                 )
             }
@@ -1056,35 +1056,34 @@ private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifie
     Row(
         modifier
             .fillMaxWidth()
-            .padding(28.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xE60A0D1F))
-            .padding(20.dp),
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xCC101116), 1f to Color(0xF5101116)))
+            .padding(start = 40.dp, end = 40.dp, top = 70.dp, bottom = 26.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Logo(ch.logo, 72.dp, ch.name)
-        Spacer(Modifier.width(16.dp))
+        Logo(ch.logo, 82.dp, ch.name)
+        Spacer(Modifier.width(20.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${ch.num}  ${ch.name}", style = txt(22, true), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text("$position / $total   ${clock.format(Date())}", style = txt(15, color = K.Text2))
+                Text(now?.title ?: com.raja.tv.ui.plainName(ch.name), style = com.raja.tv.ui.head(24), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(16.dp))
+                Text(clock.format(Date()), style = txt(18, true))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (ch.num > 0) Text("${ch.num}", style = txt(16, true, K.Accent))
+                if (now != null) Text(com.raja.tv.ui.plainName(ch.name), style = txt(16, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$position / $total", style = txt(13, color = K.Text3))
             }
             if (now != null) {
                 val span = (now.end - now.start).coerceAtLeast(1L)
                 val done = ((System.currentTimeMillis() - now.start).toFloat() / span).coerceIn(0f, 1f)
-                Text(
-                    S.NowShowing.f(now.title, com.raja.tv.ui.leftText(now.end, System.currentTimeMillis())),
-                    style = txt(16, color = K.Accent), maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Bar(done, 0f, Modifier.padding(vertical = 4.dp))
+                Bar(done, 0f, Modifier.padding(top = 8.dp, bottom = 5.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(com.raja.tv.ui.leftText(now.end, System.currentTimeMillis()), style = txt(14, true))
+                    Spacer(Modifier.weight(1f))
+                    if (next != null) Text(S.NextShowing.f(clock.format(Date(next.start)), next.title), style = txt(14, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
-            if (next != null) {
-                Text(S.NextShowing.f(clock.format(Date(next.start)), next.title), style = txt(15, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(
-                S.LiveHints.t,
-                style = txt(13, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis
-            )
+            Text(S.LiveHints.t, style = txt(12, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -1095,8 +1094,7 @@ private fun Bar(done: Float, ahead: Float, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(6.dp)
-            .clip(RoundedCornerShape(3.dp))
+            .height(4.dp)
             .background(Color(0x44FFFFFF))
     ) {
         if (ahead > 0f) Box(
@@ -1132,7 +1130,7 @@ private fun VodControls(
             .padding(horizontal = 40.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(title, style = txt(24, true), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(com.raja.tv.ui.plainName(title), style = com.raja.tv.ui.head(24), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Bar(
             if (duration > 0) position.toFloat() / duration else 0f,
             if (duration > 0) buffered.toFloat() / duration else 0f
@@ -1162,7 +1160,7 @@ private fun NextUp(title: String, seconds: Int, modifier: Modifier) {
             .padding(36.dp)
             .width(420.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF00A0D1F))
+            .background(Color(0xF5101116))
             .padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1191,7 +1189,7 @@ private fun ChannelList(channels: List<Channel>, current: Int, modifier: Modifie
     val focus = rememberListFocus()
     val guide by Repo.guide.collectAsState()
     LazyColumn(
-        modifier.background(Color(0xF00A0D1F)),
+        modifier.background(Color(0xF5101116)),
         state = state,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1225,7 +1223,7 @@ private fun EpisodeList(items: List<VodItem>, current: Int, modifier: Modifier, 
     val state = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
     val focus = rememberListFocus()
     LazyColumn(
-        modifier.background(Color(0xF00A0D1F)),
+        modifier.background(Color(0xF5101116)),
         state = state,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1372,7 +1370,7 @@ private fun TracksPanel(
     }
     val first = opts.indexOfFirst { it.selected }.coerceAtLeast(0)
     LazyColumn(
-        modifier.background(Color(0xF00A0D1F)),
+        modifier.background(Color(0xF5101116)),
         contentPadding = PaddingValues(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {

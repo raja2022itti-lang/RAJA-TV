@@ -91,7 +91,7 @@ fun MatchPicturePicker(modifier: Modifier, onPick: (Channel) -> Unit) {
         }.getOrDefault(emptyList())
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(list) { repeat(5) { delay(120); runCatching { focus.requestFocus() } } }
+    LaunchedEffect(list) { settle(focus) }
     Column(modifier.background(Color(0xF0070708)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(S.MatchToday.t, style = txt(22, true, K.Accent))
         Text(S.MatchPickPicture.t, style = txt(17, true))

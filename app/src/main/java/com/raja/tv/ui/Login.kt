@@ -88,10 +88,7 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(120)
-            runCatching { first.requestFocus() }
-        }
+        settle(first)
     }
 
     fun submit() {

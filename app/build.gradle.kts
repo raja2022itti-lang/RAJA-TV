@@ -20,13 +20,15 @@ android {
         // RAJA Panel (Cloudflare worker): the customer signs in with only a username and password.
         val panelUrl = System.getenv("RAJA_PANEL_URL") ?: "https://raja-tv.ctcnvzw6kj.workers.dev"
         manifestPlaceholders["appLabel"] = "@string/app_name"
+        // Only the screen test in CI (its own made-up server, on the emulator's host); never in an APK given to anyone.
+        buildConfigField("boolean", "UITEST", if (System.getenv("RAJA_UITEST") == "1") "true" else "false")
         buildConfigField("String", "PANEL_URL", "\"$panelUrl\"")
         // Test build (RAJA_EXPERIMENTAL=1, only the test workflow): installs next to the real app, never replaces it,
         // and never offers itself an update (its version code is above every release).
         if (System.getenv("RAJA_EXPERIMENTAL") == "1") {
             applicationId = "com.raja.tv.exp"
             versionCode = 900000 + buildNumber
-            versionName = "1.0.$buildNumber-pixelcleaner"
+            versionName = "1.0.$buildNumber-" + (System.getenv("RAJA_TEST_NAME") ?: "test")
             manifestPlaceholders["appLabel"] = "RAJA TV (تجريبي)"
         }
     }

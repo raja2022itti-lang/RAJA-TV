@@ -22,6 +22,8 @@ sealed interface Screen {
     data object AddUser : Screen
     data object Matches : Screen
     data object Downloads : Screen
+    /** «ملعب الأربعة»: four matches on one screen. */
+    data object Four : Screen
     data class Request(val kind: String, val title: String = "") : Screen
     data class MovieDetail(val movie: Movie) : Screen
     data class ShowDetail(val show: Show) : Screen
@@ -43,6 +45,12 @@ class Nav(first: Screen) {
         if (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
+    /** A section of the top bar: opened over the home screen, so Back always leads home. */
+    fun tab(s: Screen) {
+        while (stack.size > 1) stack.removeAt(stack.lastIndex)
+        if (s != stack[0]) stack.add(s)
+    }
+
     fun reset(s: Screen) {
         stack.clear()
         stack.add(s)
@@ -55,6 +63,14 @@ val LocalNav = staticCompositionLocalOf<Nav> { error("No Nav") }
 class HomeState {
     /** Which bottom button had focus on the home screen (focus comes back to it). */
     var homeButton by mutableIntStateOf(0)
+
+    /** The TV's home: the card opened last (its row, its place), to come back to it. */
+    var homeRow by mutableStateOf<String?>(null)
+    var homeCard by mutableIntStateOf(0)
+
+    /** The TV's film and series grids: the title opened last. */
+    var movieAt by mutableIntStateOf(-1)
+    var showAt by mutableIntStateOf(-1)
 
     /** On a phone: which tab is open (الرئيسية, القنوات, أفلام, مسلسلات). */
     var phoneTab by mutableIntStateOf(0)

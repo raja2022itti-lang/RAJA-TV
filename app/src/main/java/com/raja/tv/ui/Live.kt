@@ -118,10 +118,7 @@ fun CategoryColumn(
     val focus = remember { FocusRequester() }
     if (focusSelected) {
         LaunchedEffect(Unit) {
-            repeat(5) {
-                delay(120)
-                runCatching { focus.requestFocus() }
-            }
+            settle(focus)
         }
     }
     LazyColumn(
@@ -288,10 +285,7 @@ private fun PreviewChannels(state: HomeState, channels: List<Channel>, favorites
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (start - 3).coerceAtLeast(0))
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(120)
-            runCatching { focus.requestFocus() }
-        }
+        settle(focus)
     }
     // Moving through the list: the preview follows once the selection rests (quick scrolling stays smooth).
     LaunchedEffect(state.liveIndex) {
@@ -437,9 +431,8 @@ internal fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, 
     }
     Box(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CARD)
             .background(Color.Black)
-            .border(1.5.dp, K.Accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
     ) {
         AndroidView(
             factory = { ctx ->

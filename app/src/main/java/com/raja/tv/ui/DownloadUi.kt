@@ -105,10 +105,7 @@ fun DownloadsScreen() {
     val list = remember(all) { Downloads.ordered(all) }
     val first = remember { FocusRequester() }
     LaunchedEffect(list.isNotEmpty()) {
-        repeat(5) {
-            delay(120)
-            runCatching { first.requestFocus() }
-        }
+        settle(first)
     }
     val used = all.filter { it.state == State.DONE }.sumOf { it.done }
     Column(Modifier.fillMaxSize()) {

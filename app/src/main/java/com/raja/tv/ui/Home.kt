@@ -67,226 +67,7 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-// ------------------------------------------------------------------ home
-
-private class HomeButton(val icon: Int, val label: S, val busyLabel: S? = null, val onClick: () -> Unit)
-
-@Composable
-fun HomeScreen(state: HomeState) {
-    val nav = LocalNav.current
-    val scope = rememberCoroutineScope()
-    val catalog by Repo.catalog.collectAsState()
-    val refreshing by Repo.refreshing.collectAsState()
-    var note by remember { mutableStateOf<String?>(null) }
-
-    // The rows follow the subscription's data: newest by date added when the source gives it.
-    val movieRow = remember(catalog) {
-        val hidden = Repo.hiddenCategoryIds(catalog.movieCats)
-        newestFirst(catalog.movies.filter { it.categoryId !in hidden }, { it.added }, 20)
-    }
-    val showRow = remember(catalog) {
-        val hidden = Repo.hiddenCategoryIds(catalog.showCats)
-        newestFirst(catalog.shows.filter { it.categoryId !in hidden }, { it.added }, 20)
-    }
-
-    fun refresh() {
-        if (refreshing) return
-        note = null
-        scope.launch {
-            note = try {
-                Repo.refresh()
-                runCatching { Repo.refreshGuide(0) }
-                S.RefreshDone.t
-            } catch (e: Exception) {
-                S.RefreshFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
-            }
-        }
-    }
-
-    val buttons = listOf(
-        HomeButton(R.drawable.ic_tv, S.Channels) { nav.go(Screen.Channels) },
-        HomeButton(R.drawable.ic_movie, S.Movies) { nav.go(Screen.Movies) },
-        HomeButton(R.drawable.ic_series, S.Series) { nav.go(Screen.Series) },
-        HomeButton(R.drawable.ic_download, S.MyDownloads) { nav.go(Screen.Downloads) },
-        HomeButton(R.drawable.ic_settings, S.Settings) { nav.go(Screen.Settings) },
-        HomeButton(R.drawable.ic_refresh, S.Refresh, S.Refreshing) { refresh() }
-    )
-    val focus = remember { List(buttons.size) { FocusRequester() } }
-    val update by Updater.available.collectAsState()
-    val downloading by Updater.progress.collectAsState()
-    val context = LocalContext.current
-    // A new version is looked for when the home screen opens, and every hour while it stays open (a TV is often
-    // left on for days).
-    LaunchedEffect(Unit) {
-        runCatching { Updater.check() }
-        while (true) {
-            kotlinx.coroutines.delay(3_600_000L)
-            runCatching { Updater.check(force = true) }
-        }
-    }
-    LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(120)
-            runCatching { focus[state.homeButton.coerceIn(0, buttons.lastIndex)].requestFocus() }
-        }
-    }
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.radialGradient(listOf(K.Accent.copy(alpha = 0.09f), Color.Transparent), radius = 1100f))
-    ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 28.dp, vertical = 18.dp)
-        ) {
-            Row(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val (movies, moviesDated) = movieRow
-                    TitleRow(
-                        if (moviesDated) S.LatestMovies.t else S.MoviesFromList.t,
-                        if (moviesDated) null else S.SourceOrder.t,
-                        if (catalog.movies.isEmpty()) S.NoMovies.t else null
-                    ) {
-                        items(movies, key = { it.id }) { m ->
-                            TitleCard(m.name, m.poster, 92.dp) { nav.go(Screen.MovieDetail(m)) }
-                        }
-                    }
-                    val (shows, showsDated) = showRow
-                    TitleRow(
-                        if (showsDated) S.LatestSeries.t else S.SeriesFromList.t,
-                        if (showsDated) S.ByUpdateDate.t else S.SourceOrder.t,
-                        if (catalog.shows.isEmpty()) S.NoSeries.t else null
-                    ) {
-                        items(shows, key = { it.id }) { s ->
-                            TitleCard(s.name, s.poster, 92.dp) { nav.go(Screen.ShowDetail(s)) }
-                        }
-                    }
-                }
-                AccentDivider(Modifier.padding(horizontal = 18.dp))
-                Box(
-                    Modifier
-                        .width(240.dp)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BrandLogo(Modifier.width(220.dp))
-                }
-            }
-            val line = note ?: if (catalog.channels.isEmpty() && catalog.movies.isEmpty() && catalog.shows.isEmpty()) S.NoContent.t else null
-            if (line != null) {
-                Text(
-                    line,
-                    style = txt(14, color = K.Text2),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp)
-                )
-            }
-            RequestReadyStrip { r ->
-                if (r.status == "available") {
-                    state.query = r.found.ifBlank { r.title }
-                    refresh()
-                    nav.go(Screen.Search)
-                } else nav.go(Screen.Request(r.kind, r.title))
-            }
-            update?.let { v ->
-                // A newer version: one press downloads and installs it (no Downloader, no code).
-                Text(
-                    downloading?.let { S.UpdateDownloading.f(it) } ?: S.UpdateAvailable.f(v.name),
-                    style = txt(17, true, K.OnAccent),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp)
-                        .tvClick(RoundedCornerShape(14.dp), lift = false) {
-                            if (downloading == null) scope.launch {
-                                note = try {
-                                    if (Updater.install(context, v) == Updater.Result.NEEDS_PERMISSION) S.UpdateAllow.t else null
-                                } catch (e: Exception) {
-                                    S.UpdateFailed.f(com.raja.tv.data.Redact.of(e).ifBlank { S.Error.t })
-                                }
-                            }
-                        }
-                        .background(K.Accent)
-                        .padding(vertical = 10.dp)
-                )
-                val notes = notesOf(v)
-                if (notes.isNotEmpty()) {
-                    // What the update fixes, so the customer knows why to press it.
-                    Text(
-                        S.WhatsNew.t + "  " + notes.take(3).joinToString("  ·  "),
-                        style = txt(13, color = K.Text2),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp)
-                    )
-                }
-            }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
-            ) {
-                buttons.forEachIndexed { i, b ->
-                    BarButton(
-                        b.icon,
-                        if (refreshing && b.busyLabel != null) b.busyLabel.t else b.label.t,
-                        focus[i],
-                        onFocused = { state.homeButton = i },
-                        onClick = b.onClick
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** A titled row of posters (or a short note when there is nothing to show). */
-@Composable
-private fun TitleRow(title: String, note: String?, empty: String?, content: LazyListScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .width(4.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(K.Accent)
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(title, style = txt(18, true))
-            if (note != null) {
-                Spacer(Modifier.width(10.dp))
-                Text(note, style = txt(12, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        if (empty != null) {
-            Text(empty, style = txt(15, color = K.Text2), modifier = Modifier.padding(vertical = 40.dp))
-        } else {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(vertical = 6.dp, horizontal = 6.dp),
-                content = content
-            )
-        }
-    }
-}
+// ------------------------------------------------------------- cards
 
 /** A poster with its name over the bottom edge (the picture keeps its own colours). */
 @Composable
@@ -317,27 +98,6 @@ fun TitleCard(title: String, image: String?, width: Dp, modifier: Modifier = Mod
                 modifier = Modifier.fillMaxWidth()
             )
         }
-    }
-}
-
-@Composable
-private fun BarButton(icon: Int, label: String, focus: FocusRequester, onFocused: () -> Unit, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    Column(
-        Modifier
-            .width(150.dp)
-            .height(78.dp)
-            .focusRequester(focus)
-            .onFocusChanged { if (it.isFocused) onFocused() }
-            .tvClick(shape, onClick = onClick)
-            .background(Color(0xFF111112))
-            .border(1.5.dp, K.Accent.copy(alpha = 0.5f), shape),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        AppIcon(icon, K.Accent, 30.dp)
-        Spacer(Modifier.height(4.dp))
-        Text(label, style = txt(16, true), maxLines = 1)
     }
 }
 
@@ -398,10 +158,7 @@ fun SearchScreen(state: HomeState) {
     val q = state.query.trim().lowercase()
     val box = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(120)
-            runCatching { box.requestFocus() }
-        }
+        settle(box)
     }
     val results = remember(q, catalog) {
         if (q.length < 2) null
@@ -505,10 +262,7 @@ fun SettingsScreen() {
     val dateFormat = remember(Lang.code) { DateFormat.getDateInstance(DateFormat.LONG, Lang.locale) }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) {
-        repeat(5) {
-            delay(120)
-            runCatching { first.requestFocus() }
-        }
+        settle(first)
     }
 
     Column(Modifier.fillMaxSize()) {

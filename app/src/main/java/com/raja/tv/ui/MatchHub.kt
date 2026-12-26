@@ -31,19 +31,11 @@ import com.raja.tv.data.PanelDenied
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 
-private val gold = Color(0xffffc632)
+private val gold = K.Accent
 
+/** «ملعب الأربعة» on its own screen; its players stop while the app is out of sight. */
 @Composable
-fun MatchHub(content: @Composable () -> Unit = { MatchesScreen() }) {
-    var watching by remember { mutableStateOf(false) }
-    if (!watching) {
-        Column(Modifier.fillMaxSize()) {
-            Button(onClick = { watching = true }) { Text("ملعب الأربعة") }
-            Box(Modifier.weight(1f)) { content() }
-        }
-        return
-    }
-    BackHandler { watching = false }
+fun FourScreen() {
     val lifecycle = (LocalContext.current as ComponentActivity).lifecycle
     var started by remember { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(lifecycle) {
@@ -74,8 +66,8 @@ private fun FourBoard() {
             delay(15000)
         }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xff0c1220)).padding(8.dp)) {
-        Text("RAJA TV    |    ملعب الأربعة    " + guide?.optString("league").orEmpty(), color = gold)
+    Column(Modifier.fillMaxSize().background(K.Bg).padding(8.dp)) {
+        Text("ملعب الأربعة   " + guide?.optString("league").orEmpty(), style = head(18, gold))
         if (error.isNotEmpty()) Text(error, color = Color.White)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(Modifier.fillMaxWidth().weight(1f)) {

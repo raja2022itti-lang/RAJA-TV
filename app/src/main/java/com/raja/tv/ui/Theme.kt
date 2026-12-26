@@ -52,17 +52,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-/** RAJA TV's colours: black with a yellow accent. */
+/** RAJA TV's colours: charcoal, warm gold for where the viewer is and for what to press, soft white text. */
 object K {
-    val Bg = Color(0xFF070708)
-    val Surface = Color(0xFF171719)
-    val Surface2 = Color(0xFF292725)
-    val Accent = Color(0xFFFFD000)
-    val OnAccent = Color(0xFF171300)
-    val Text = Color(0xFFF2F4FA)
-    val Text2 = Color(0xFFCBCBCB)
-    val Text3 = Color(0xFF999999)
-    val Live = Color(0xFFFF5470)
+    val Bg = Color(0xFF15171C)
+    val Surface = Color(0xFF1F2228)
+    val Surface2 = Color(0xFF2C3038)
+    val Accent = Color(0xFFF6BD3A)
+    val OnAccent = Color(0xFF1B1403)
+    val Text = Color(0xFFF4F0E6)
+    val Text2 = Color(0xFFC3C6CE)
+    val Text3 = Color(0xFF8D919C)
+    val Live = Color(0xFFE8343F)
     val Gold = Color(0xFFFFC94A)
 }
 
@@ -72,6 +72,21 @@ fun txt(size: Int, bold: Boolean = false, color: Color = K.Text) = TextStyle(
     color = color,
     lineHeight = (size * 1.4).sp
 )
+
+/** The brand's heavy Kufi, for titles only; everything read at length keeps the TV's own font. */
+val Kufi = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.kufi, FontWeight.Black))
+
+fun head(size: Int, color: Color = K.Text) = TextStyle(
+    fontFamily = Kufi, fontSize = size.sp, fontWeight = FontWeight.Black, color = color, lineHeight = (size * 1.45).sp
+)
+
+/** Gives the selection to [r] once, as soon as it is on the screen (never again: the viewer may already be moving). */
+suspend fun settle(r: androidx.compose.ui.focus.FocusRequester) {
+    repeat(25) {
+        delay(40)
+        if (runCatching { r.requestFocus() }.isSuccess) return
+    }
+}
 
 /** Pressable with the remote: an accent ring and a slight lift show the selected item. */
 @Composable
@@ -280,6 +295,7 @@ fun rememberNow(): Long {
 /** A section's top line: the falcon, the title with a yellow bar, and the day and time at the far end. */
 @Composable
 fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
+    if (LocalInShell.current) return // the top bar already says where this is
     val now = rememberNow()
     val locale = Lang.locale
     val day = remember(locale) { SimpleDateFormat("EEEE، d MMMM", locale) }
@@ -310,22 +326,23 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** A thin yellow line under a header. */
+/** A thin line under a header. */
 @Composable
 fun AccentLine(modifier: Modifier = Modifier) {
+    if (LocalInShell.current) return
     Box(
         modifier
             .fillMaxWidth()
             .height(1.dp)
             .background(
                 androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    listOf(Color.Transparent, K.Accent.copy(alpha = 0.7f), Color.Transparent)
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.14f), Color.Transparent)
                 )
             )
     )
 }
 
-/** A vertical yellow line between panes. */
+/** A vertical line between panes. */
 @Composable
 fun AccentDivider(modifier: Modifier = Modifier) {
     Box(
@@ -334,7 +351,7 @@ fun AccentDivider(modifier: Modifier = Modifier) {
             .width(1.dp)
             .background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color.Transparent, K.Accent.copy(alpha = 0.6f), Color.Transparent)
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent)
                 )
             )
     )

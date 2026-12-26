@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -19,21 +20,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.raja.tv.data.Repo
 import com.raja.tv.player.PlayerScreen
 import com.raja.tv.ui.ChannelsScreen
-import com.raja.tv.ui.HomeScreen
 import com.raja.tv.ui.HomeState
 import com.raja.tv.ui.K
 import com.raja.tv.ui.Lang
 import com.raja.tv.ui.LocalNav
 import com.raja.tv.ui.LoginScreen
 import com.raja.tv.ui.RequestScreen
-import com.raja.tv.ui.MovieScreen
 import com.raja.tv.ui.MoviesScreen
 import com.raja.tv.ui.Nav
 import com.raja.tv.ui.Screen
 import com.raja.tv.ui.SearchScreen
 import com.raja.tv.ui.SeriesScreen
 import com.raja.tv.ui.SettingsScreen
-import com.raja.tv.ui.ShowScreen
 import com.raja.tv.ui.SplashScreen
 import com.raja.tv.ui.Ui
 
@@ -69,24 +67,37 @@ class MainActivity : ComponentActivity() {
                         .fillMaxSize()
                         .background(K.Bg)
                 ) {
-                    when (val s = nav.top) {
+                    val s = nav.top
+                    // The TV's sections live under one top bar, which stays while they change.
+                    if (!phone && com.raja.tv.ui.underBar(s)) com.raja.tv.ui.TvShell(s) {
+                        when (s) {
+                            Screen.Channels -> com.raja.tv.ui.TvLive(home)
+                            Screen.Matches -> com.raja.tv.ui.TvMatches()
+                            Screen.Movies -> com.raja.tv.ui.TvFilms(home)
+                            Screen.Series -> com.raja.tv.ui.TvShows(home)
+                            Screen.Downloads -> Box(Modifier.padding(top = com.raja.tv.ui.BAR)) { com.raja.tv.ui.DownloadsScreen() }
+                            Screen.Settings -> com.raja.tv.ui.TvSettings()
+                            else -> com.raja.tv.ui.TvHome(home)
+                        }
+                    } else when (s) {
                         Screen.Login -> LoginScreen { nav.reset(Screen.Splash) }
                         Screen.Splash -> SplashScreen { openLast ->
                             nav.reset(Screen.Home)
                             if (openLast != null) nav.go(Screen.Player(openLast))
                         }
-                        Screen.Home -> if (phone) com.raja.tv.ui.PhoneShell(home) else HomeScreen(home)
-                        Screen.Channels -> if (phone) ChannelsScreen(home) else com.raja.tv.ui.MatchHub { ChannelsScreen(home) }
+                        Screen.Home -> com.raja.tv.ui.PhoneShell(home)
+                        Screen.Channels -> ChannelsScreen(home)
+                        Screen.Four -> com.raja.tv.ui.FourScreen()
                         Screen.Movies -> MoviesScreen(home)
                         Screen.Series -> SeriesScreen(home)
                         Screen.Settings -> SettingsScreen()
                         Screen.Search -> SearchScreen(home)
                         Screen.AddUser -> LoginScreen(adding = true) { nav.reset(Screen.Splash) }
                         is Screen.Request -> RequestScreen(s.kind, s.title)
-                        Screen.Matches -> if (phone) com.raja.tv.ui.MatchesScreen() else com.raja.tv.ui.MatchHub()
+                        Screen.Matches -> com.raja.tv.ui.MatchesScreen()
                         Screen.Downloads -> com.raja.tv.ui.DownloadsScreen()
-                        is Screen.MovieDetail -> if (phone) com.raja.tv.ui.PhoneMovieScreen(s.movie) else MovieScreen(s.movie)
-                        is Screen.ShowDetail -> if (phone) com.raja.tv.ui.PhoneShowScreen(s.show) else ShowScreen(s.show)
+                        is Screen.MovieDetail -> if (phone) com.raja.tv.ui.PhoneMovieScreen(s.movie) else com.raja.tv.ui.TvMoviePage(s.movie)
+                        is Screen.ShowDetail -> if (phone) com.raja.tv.ui.PhoneShowScreen(s.show) else com.raja.tv.ui.TvShowPage(s.show)
                         // The video itself keeps the usual left-to-right timeline in both languages.
                         is Screen.Player -> CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             // Another app plays it when chosen in the settings (back here right after).
