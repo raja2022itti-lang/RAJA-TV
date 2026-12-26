@@ -18,6 +18,8 @@ import { STUDIO_PAGE } from "./studio.js";
 import { smartFetch } from "./sockfetch.js";
 import { blockedMatch } from "./blocked.js";
 
+/** The phone's version stays here until the owner lets it follow the newest (panel → settings → app versions). */
+export const PHONE_HELD_AT = "1.0.114";
 export const DOWNLOAD_URL = "https://github.com/raja2022itti-lang/-Download/releases/latest/download/RAJA-TV.apk";
 /** The Downloader app's short code for the download link (changeable in the panel's settings). */
 // The first panel (its Cloudflare account is not reachable any more): where «نقل البيانات» reads from.
@@ -67,6 +69,8 @@ export function migrate(db) {
     buffer_s REAL, stalls INTEGER NOT NULL DEFAULT 0, stall_s REAL NOT NULL DEFAULT 0, dropped INTEGER NOT NULL DEFAULT 0,
     minutes REAL NOT NULL DEFAULT 0, PRIMARY KEY(customer_id, device))`);
   // Added later: the supplier's WhatsApp for each server, and when its library was last searched.
+  // Added later: a TV or a phone ("" until the app says so).
+  if (!db.all(`PRAGMA table_info(devices)`).some((c) => c.name === "kind")) db.all(`ALTER TABLE devices ADD COLUMN kind TEXT NOT NULL DEFAULT ''`);
   const scols = db.all(`PRAGMA table_info(servers)`).map((c) => c.name);
   if (!scols.includes("whatsapp")) db.all(`ALTER TABLE servers ADD COLUMN whatsapp TEXT NOT NULL DEFAULT ''`);
   if (!scols.includes("library_at")) db.all(`ALTER TABLE servers ADD COLUMN library_at INTEGER NOT NULL DEFAULT 0`);
@@ -415,9 +419,33 @@ export class PanelApp {
     return out;
   }
 
-  /** For the app's own update button: the newest version's number and where to get it. */
+  /** The version a kind of device is held at ("" : it always gets the newest). The phone is held until the owner opens it. */
+  held(kind) {
+    const v = this.meta("hold_" + kind);
+    return v == null ? (kind === "phone" ? PHONE_HELD_AT : "") : v;
+  }
+
+  /** The owner's choice for each kind: { tv: "", phone: "1.0.114" }. */
+  setHold(b) {
+    for (const k of ["tv", "phone"]) {
+      if (b[k] === undefined) continue;
+      const v = str(b[k], 20).replace(/^v/, "");
+      if (v && !/^1\.0\.\d+$/.test(v)) return fail(400, "version", "رقم النسخة غير صحيح.");
+      this.setMeta("hold_" + k, v);
+    }
+    return json({ ok: true, tv: this.held("tv"), phone: this.held("phone") });
+  }
+
+  /**
+   * For the app's own update button: the newest version's number and where to get it. A kind held at a version is
+   * told that one (nothing newer). Apps before 1.0.114 do not say what they run on: they get the TV's.
+   */
   async version(url) {
-    const { tag, notes } = await this.latestRelease();
+    const kind = url.searchParams.get("k") === "phone" ? "phone" : "tv";
+    const hold = this.held(kind);
+    const newest = await this.latestRelease();
+    const n = (t) => Number((String(t).match(/(\d+)$/) || [])[1] || 0);
+    const { tag, notes } = hold && n(newest.tag) > n(hold) ? { tag: "v" + hold, notes: { ar: [], en: [] } } : newest;
     const m = tag.match(/(\d+)$/);
     if (!m) return fail(503, "unknown", "No version");
     // The app downloads straight from GitHub's file servers (fast, resumable); the panel's own link is the spare.
@@ -861,6 +889,7 @@ export class PanelApp {
     if (route === "matches" && method === "GET") return json({ ok: true, ...(await this.matches(new URL(request.url).searchParams.get("date"))) });
     if (route === "lines/refresh" && method === "POST") return json({ ok: true, checked: await this.refreshLines(60) });
     if (route === "requests/check" && method === "POST") return json({ ok: true, found: await this.checkLibraries(true) });
+    if (route === "hold" && method === "POST") return this.setHold(await this.body(request));
     if (route === "releases" && method === "GET") return await this.releases();
     if (route === "rollback" && method === "POST") return await this.rollback(await this.body(request));
     return fail(404, "not_found", "Not found");
@@ -897,7 +926,14 @@ export class PanelApp {
         if (x) run = { status: x.status, conclusion: x.conclusion, at: x.created_at, title: x.display_title || "" };
       } catch {}
     }
-    return json({ ok: true, current: list[0]?.version || "", list, ready: !!this.env.GH_DISPATCH_TOKEN, run });
+    return json({ ok: true, current: list[0]?.version || "", list, ready: !!this.env.GH_DISPATCH_TOKEN, run, kinds: this.kinds() });
+  }
+
+  /** For each kind of device: where it is held, and how many of those seen in the last 30 days run each version. */
+  kinds() {
+    const rows = this.db.all(`SELECT kind, app, COUNT(*) AS n FROM devices WHERE last_seen > ? GROUP BY kind, app ORDER BY n DESC`, Date.now() - 30 * 86400_000);
+    const of = (k) => rows.filter((r) => r.kind === k).map((r) => ({ app: r.app, n: r.n }));
+    return { tv: { held: this.held("tv"), apps: of("tv") }, phone: { held: this.held("phone"), apps: of("phone") }, unknown: of("") };
   }
 
   /** Starts rollback.yml on GitHub: it rebuilds [version] with a new number, so every TV gets it as an update. */
@@ -1215,13 +1251,13 @@ export class PanelApp {
     // Recent playback weighs most: the old totals fade by half every report.
     const fade = (a, x) => (old ? (old[a] || 0) / 2 : 0) + (x || 0);
     this.db.all(
-      `INSERT INTO devices(customer_id, device, model, app, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes)
-       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(customer_id, device) DO UPDATE SET model = excluded.model, app = excluded.app, last_seen = excluded.last_seen,
+      `INSERT INTO devices(customer_id, device, model, app, kind, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(customer_id, device) DO UPDATE SET model = excluded.model, app = excluded.app, kind = COALESCE(NULLIF(excluded.kind, ''), kind), last_seen = excluded.last_seen,
          watching = excluded.watching, height = COALESCE(excluded.height, height), kbps = COALESCE(excluded.kbps, kbps),
          buffer_s = COALESCE(excluded.buffer_s, buffer_s), stalls = excluded.stalls, stall_s = excluded.stall_s,
          dropped = excluded.dropped, minutes = excluded.minutes`,
-      c.id, device, str(b.model, 80), str(b.app, 40), now, now, str(b.watching, 120),
+      c.id, device, str(b.model, 80), str(b.app, 40), b.kind === "tv" || b.kind === "phone" ? b.kind : "", now, now, str(b.watching, 120),
       minutes ? n(b.height, 4320) : null, minutes ? n(b.kbps, 1e6) : null, minutes ? n(b.buffer, 600) : null,
       fade("stalls", n(b.stalls, 1000)), fade("stall_s", n(b.stall_s, 3600)), fade("dropped", n(b.dropped, 1e6)), fade("minutes", minutes));
     return json({ ok: true });
@@ -1939,7 +1975,7 @@ export class PanelApp {
        ORDER BY r.status = 'pending' DESC, r.id DESC LIMIT 200`);
     const ref_pct = Number(this.meta("ref_pct") || 25);
     const devices = this.db.all(
-      `SELECT customer_id, device, model, app, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes
+      `SELECT customer_id, device, model, app, kind, first_seen, last_seen, watching, height, kbps, buffer_s, stalls, stall_s, dropped, minutes
        FROM devices ORDER BY last_seen DESC`).map((d) => ({ ...d, quality: PanelApp.quality(d) }));
     const code = this.meta("downloader_code");
     const open = this.db.one(`SELECT COUNT(DISTINCT server_id || ':' || norm) AS n FROM requests WHERE status = 'new'`).n;

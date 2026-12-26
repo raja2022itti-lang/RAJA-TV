@@ -52,17 +52,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-/** RAJA TV's colours: charcoal, warm gold for where the viewer is and for what to press, soft white text. */
+/**
+ * RAJA TV's colours. On the TV: charcoal, warm gold for where the viewer is and for what to press, soft white text.
+ * The phone keeps the look it has had (black and yellow): its version is held apart from the TV's.
+ */
 object K {
-    val Bg = Color(0xFF15171C)
-    val Surface = Color(0xFF1F2228)
-    val Surface2 = Color(0xFF2C3038)
-    val Accent = Color(0xFFF6BD3A)
-    val OnAccent = Color(0xFF1B1403)
-    val Text = Color(0xFFF4F0E6)
-    val Text2 = Color(0xFFC3C6CE)
-    val Text3 = Color(0xFF8D919C)
-    val Live = Color(0xFFE8343F)
+    private fun of(tv: Long, phone: Long) = Color(if (Device.phone) phone else tv)
+    val Bg get() = of(0xFF15171C, 0xFF070708)
+    val Surface get() = of(0xFF1F2228, 0xFF171719)
+    val Surface2 get() = of(0xFF2C3038, 0xFF292725)
+    /** Under fields and list rows. */
+    val Low get() = of(0xFF1F2228, 0xFF111112)
+    val Accent get() = of(0xFFF6BD3A, 0xFFFFD000)
+    val OnAccent get() = of(0xFF1B1403, 0xFF171300)
+    val Text get() = of(0xFFF4F0E6, 0xFFF2F4FA)
+    val Text2 get() = of(0xFFC3C6CE, 0xFFCBCBCB)
+    val Text3 get() = of(0xFF8D919C, 0xFF999999)
+    val Live get() = of(0xFFE8343F, 0xFFFF5470)
     val Gold = Color(0xFFFFC94A)
 }
 
@@ -77,7 +83,7 @@ fun txt(size: Int, bold: Boolean = false, color: Color = K.Text) = TextStyle(
 val Kufi = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(R.font.kufi, FontWeight.Black))
 
 fun head(size: Int, color: Color = K.Text) = TextStyle(
-    fontFamily = Kufi, fontSize = size.sp, fontWeight = FontWeight.Black, color = color, lineHeight = (size * 1.45).sp
+    fontFamily = if (Device.phone) null else Kufi, fontSize = size.sp, fontWeight = if (Device.phone) FontWeight.Bold else FontWeight.Black, color = color, lineHeight = (size * 1.45).sp
 )
 
 /** Gives the selection to [r] once, as soon as it is on the screen (never again: the viewer may already be moving). */
@@ -336,7 +342,7 @@ fun AccentLine(modifier: Modifier = Modifier) {
             .height(1.dp)
             .background(
                 androidx.compose.ui.graphics.Brush.horizontalGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.14f), Color.Transparent)
+                    listOf(Color.Transparent, if (Device.phone) K.Accent.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.14f), Color.Transparent)
                 )
             )
     )
@@ -351,7 +357,7 @@ fun AccentDivider(modifier: Modifier = Modifier) {
             .width(1.dp)
             .background(
                 androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.12f), Color.Transparent)
+                    listOf(Color.Transparent, if (Device.phone) K.Accent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.12f), Color.Transparent)
                 )
             )
     )

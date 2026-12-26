@@ -35,6 +35,9 @@ object Updater {
     /** Download progress 0..100 while downloading, else null. */
     val progress = MutableStateFlow<Int?>(null)
 
+    /** The panel releases the TV's and the phone's versions apart. */
+    fun kind() = if (com.raja.tv.ui.Device.phone) "phone" else "tv"
+
     @Volatile
     private var checked = false
 
@@ -42,7 +45,7 @@ object Updater {
     suspend fun check(force: Boolean = false): Version? = withContext(Dispatchers.IO) {
         if (checked && !force) return@withContext available.value
         checked = true
-        val req = Request.Builder().url("${Panel.url}/api/version").build()
+        val req = Request.Builder().url("${Panel.url}/api/version?k=${kind()}&v=${BuildConfig.VERSION_CODE}").build()
         Repo.secureHttp.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             val o = JSONObject(r.body?.string().orEmpty())

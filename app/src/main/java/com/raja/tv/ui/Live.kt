@@ -137,7 +137,7 @@ fun CategoryColumn(
                     .then(if (i == start) Modifier.focusRequester(focus) else Modifier)
                     .onFocusChanged { if (it.isFocused && c.id != HomeState.SEARCH && c.id != HomeState.REQUEST) onSelect(c.id) }
                     .tvClick(RoundedCornerShape(10.dp), lift = false) { onOpen(c.id) }
-                    .background(if (on) K.Accent else K.Surface)
+                    .background(if (on) K.Accent else K.Low)
                     .border(1.dp, K.Accent.copy(alpha = if (on) 0f else 0.25f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -431,8 +431,9 @@ internal fun PreviewVideo(player: ExoPlayer, ch: Channel?, playingUrl: String?, 
     }
     Box(
         modifier
-            .clip(CARD)
+            .clip(if (Device.phone) RoundedCornerShape(14.dp) else CARD)
             .background(Color.Black)
+            .then(if (Device.phone) Modifier.border(1.5.dp, K.Accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp)) else Modifier)
     ) {
         AndroidView(
             factory = { ctx ->

@@ -140,7 +140,17 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
             Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first).focusProperties { if (!adding) up = language }) { user = it }
             PasswordField(pass, showPass, { pass = it }, { submit() }) { showPass = !showPass }
             ShowPasswordBox(showPass) { showPass = !showPass }
-            TvBtn(if (busy) S.SigningIn.t else S.SignIn.t, main = true, modifier = Modifier.fillMaxWidth()) { submit() }
+            if (Device.phone) Text(
+                if (busy) S.SigningIn.t else S.SignIn.t,
+                style = txt(22, true, K.OnAccent),
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .tvClick(RoundedCornerShape(16.dp), onClick = { submit() })
+                    .background(K.Accent)
+                    .padding(vertical = 14.dp)
+            )
+            else TvBtn(if (busy) S.SigningIn.t else S.SignIn.t, main = true, modifier = Modifier.fillMaxWidth()) { submit() }
             error?.let {
                 Text(
                     it,

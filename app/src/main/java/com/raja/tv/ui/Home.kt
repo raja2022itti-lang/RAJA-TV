@@ -79,7 +79,7 @@ fun TitleCard(title: String, image: String?, width: Dp, modifier: Modifier = Mod
             .aspectRatio(2f / 3f)
             .then(if (onFocus != null) Modifier.onFocusChanged { if (it.isFocused) onFocus() } else Modifier)
             .tvClick(shape, onClick = onClick)
-            .background(K.Surface)
+            .background(K.Low)
     ) {
         Picture(image, Modifier.fillMaxSize())
         Box(
@@ -107,7 +107,7 @@ fun ChannelCard(ch: Channel, onClick: () -> Unit) {
         Modifier
             .width(170.dp)
             .tvClick(RoundedCornerShape(14.dp), onClick = onClick)
-            .background(K.Surface)
+            .background(K.Low)
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -231,8 +231,8 @@ fun fieldColors() = OutlinedTextFieldDefaults.colors(
     focusedLabelColor = K.Accent,
     unfocusedLabelColor = K.Text2,
     cursorColor = K.Accent,
-    focusedContainerColor = K.Surface,
-    unfocusedContainerColor = K.Surface
+    focusedContainerColor = K.Low,
+    unfocusedContainerColor = K.Low
 )
 
 // -------------------------------------------------------------- settings
@@ -407,7 +407,7 @@ fun SettingsScreen() {
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(K.Surface)
+                    .background(K.Low)
                     .border(1.dp, K.Accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
                     .padding(22.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -508,7 +508,7 @@ private fun Toggle(label: String, on: Boolean, onClick: () -> Unit) {
             .widthIn(max = 760.dp)
             .fillMaxWidth()
             .tvClick(RoundedCornerShape(14.dp), lift = false, onClick = onClick)
-            .background(K.Surface)
+            .background(K.Low)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

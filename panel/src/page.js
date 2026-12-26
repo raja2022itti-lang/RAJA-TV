@@ -262,7 +262,7 @@ var META = {
 var POSTER_TABS = ["matches", "fresh", "ads", "offers", "discountStudio", "features"];
 // The settings, each on a page of its own.
 var SECS = { prices: ["💰", "أسعار الاشتراكات", "الأسعار وعرض الجمعة", "#B36A00"], ref: ["🎁", "نظام الولاء", "النسبة ومكافآت الإحالات", "#D3204F"], dl: ["⬇️", "كود ورابط التحميل", "اللي يوصل للعميل في رسالته", "#0B8A50"],
-  rel: ["🚀", "إصدارات التطبيق", "الرجوع لنسخة سابقة", "#7A3FF2"], crash: ["🛠️", "أعطال التطبيق", "آخر توقفات عند العملاء", "#B0342B"], mv: ["📦", "نقل البيانات", "من لوحة قديمة لهذي اللوحة", "#4A5080"], pf: ["🔐", "كلمة سر المدير", "تغيير كلمة السر", "#4A5080"] };
+  rel: ["🚀", "إصدارات التطبيق", "تحديثات التلفزيون والجوال", "#7A3FF2"], crash: ["🛠️", "أعطال التطبيق", "آخر توقفات عند العملاء", "#B0342B"], mv: ["📦", "نقل البيانات", "من لوحة قديمة لهذي اللوحة", "#4A5080"], pf: ["🔐", "كلمة سر المدير", "تغيير كلمة السر", "#4A5080"] };
 var NAV = [["home", "الرئيسية", '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5V14h4v5.5"/>'],
   ["customers", "العملاء", '<circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c.6-4 3-6 6.5-6s5.9 2 6.5 6"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.5M18.2 14.5c2 .8 3 2.6 3.3 5.5"/>'],
   ["requests", "الطلبات", '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/>'],
@@ -3196,6 +3196,27 @@ function viewSettings(main){
   if (S.sec === "rel") loadReleases();
 }
 
+// The TV's and the phone's updates, each open (gets the newest) or stopped at a version.
+function holdHtml(r){
+  if (!r.kinds) return "";
+  var num = function(v){ return Number(String(v).split(".")[2] || 0); };
+  var one = function(k, icon, name){
+    var x = r.kinds[k], held = x.held, total = x.apps.reduce(function(a, b){ return a + b.n; }, 0);
+    var list = r.list.map(function(v){ return v.version; });
+    if (held && list.indexOf(held) < 0) list.push(held);
+    list.sort(function(a, b){ return num(b) - num(a); });
+    return '<div class="card stack"><div class="row"><b>' + icon + ' ' + name + '</b><span class="sp"></span>' +
+      (held ? '<span class="chip off">موقوف على ' + esc(held) + '</span>' : '<span class="chip ok">يوصله آخر تحديث</span>') + '</div>' +
+      '<div class="small muted">' + (total ? total + ' جهاز خلال 30 يوم: ' + x.apps.slice(0, 4).map(function(a){ return '<span dir="ltr">' + esc(a.app) + '</span> (' + a.n + ')'; }).join("، ") : "ما فيه أجهزة معروفة للحين") + '</div>' +
+      '<div class="row"><select data-pick="' + k + '" style="flex:1">' + list.slice(0, 15).map(function(v){ return '<option' + (v === (held || r.current) ? " selected" : "") + '>' + esc(v) + '</option>'; }).join("") + '</select>' +
+      '<button class="btn sm" data-hold="' + k + '" data-at="1">أوقف عليها</button></div>' +
+      (held ? '<button class="btn acc full" data-hold="' + k + '">افتح التحديثات ل' + name.replace(/^ا/, "") + '</button>' : "") + '</div>';
+  };
+  var u = r.kinds.unknown.reduce(function(a, b){ return a + b.n; }, 0);
+  return one("tv", "📺", "التلفزيون") + one("phone", "📱", "الجوال") +
+    (u ? '<div class="small muted">' + u + ' جهاز على نسخ قديمة ما تقول للوحة إذا هي تلفزيون أو جوال. تتحدد أول ما تتحدث.</div>' : "");
+}
+
 // The versions the customers can be sent back to. A rollback rebuilds the old version with a new number,
 // so every TV gets it as a normal update (nothing is uninstalled or lost).
 function loadReleases(){
@@ -3203,14 +3224,14 @@ function loadReleases(){
   if (!box) return;
   api("releases").then(function(r){
     if (!document.getElementById("rel")) return;
-    var h = '<div class="small muted">لو نزل تحديث فيه مشكلة، ارجع لنسخة سابقة: توصل لكل العملاء كتحديث عادي خلال دقائق، بدون حذف ولا فقدان بيانات. أي تحديث جديد بعدها يرجّع آخر نسخة.</div>';
+    var h = holdHtml(r) + '<h3>الرجوع لنسخة سابقة</h3><div class="small muted">لو نزل تحديث فيه مشكلة، ارجع لنسخة سابقة: توصل لكل العملاء كتحديث عادي خلال دقائق، بدون حذف ولا فقدان بيانات. أي تحديث جديد بعدها يرجّع آخر نسخة.</div>';
     if (r.run){
       if (r.run.status !== "completed") h += '<div class="chip soon">⏳ جاري الرجوع الحين… (حوالي 5 دقايق)</div>';
       else if (r.run.conclusion === "success") h += '<div class="chip ok">✓ آخر رجوع نجح ووصل للعملاء</div>';
       else h += '<div class="chip off">✗ آخر رجوع ما كمل (' + esc(r.run.conclusion || "") + ')</div>';
     }
     if (!r.ready) h += '<div class="err">زر الرجوع يحتاج مفتاح GitHub (GH_DISPATCH_TOKEN) في إعدادات Cloudflare للوحة.</div>';
-    h += '<div class="kv"><span>العملاء على</span><code dir="ltr">' + esc(r.current || "؟") + '</code></div>';
+    h += '<div class="kv"><span>آخر نسخة منشورة</span><code dir="ltr">' + esc(r.current || "؟") + '</code></div>';
     r.list.slice(0, 10).forEach(function(v){
       var tag = v.version === r.current ? '<span class="chip ok">الحالية</span>' : "";
       if (v.rollbackOf) tag += ' <span class="chip">رجوع لـ ' + esc(v.rollbackOf) + '</span>';
@@ -3218,6 +3239,18 @@ function loadReleases(){
       h += '<div class="row"><code dir="ltr">' + esc(v.version) + '</code><span class="small muted">' + esc(v.date) + '</span>' + tag + '<span class="sp"></span>' + btn + '</div>';
     });
     box.innerHTML = h;
+    box.querySelectorAll("[data-hold]").forEach(function(b){
+      b.onclick = function(){
+        var k = b.dataset.hold, stop = b.dataset.at, who = k === "tv" ? "التلفزيون" : "الجوال", v = "";
+        if (stop) v = box.querySelector('[data-pick="' + k + '"]').value;
+        if (!confirm(stop ? "توقيف تحديثات " + who + " على " + v + "؟\n\nما يوصلهم أي تحديث أحدث منها لين تفتحها." : "فتح تحديثات " + who + "؟\n\nيوصلهم آخر تحديث: " + r.current)) return;
+        var body = {};
+        body[k] = v;
+        b.disabled = true;
+        api("hold", "POST", body).then(function(){ toast(stop ? "توقفت تحديثات " + who : "انفتحت تحديثات " + who); loadReleases(); })
+          .catch(function(e){ b.disabled = false; toast(e.message); });
+      };
+    });
     box.querySelectorAll("button[data-v]").forEach(function(b){
       b.onclick = function(){
         var v = b.dataset.v;
