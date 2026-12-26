@@ -13,6 +13,6 @@ adb install -r "$1"; for i in $(adb shell ime list -s | tr -d '\r'); do adb shel
 fresh; sign backup; shot home
 tab 7; sleep 2; k $LT $DN; shot users; k $OK; sleep 2; shot adduser; sign demo; shot home2
 tab 7; sleep 2; k $DN $DN $DN $DN $DN $DN; shot stream; k $LT; k $DN $DN $DN $DN; k $OK; shot backup-set
-tab 1; k $LT; sleep 2; k $OK; sleep 3; k 9; shot play 7; shot cut 7; shot cut2 9; shot moved 9; shot moved2 9
+tab 1; k $LT; sleep 2; k $OK; sleep 3; k 9; shot play 7; shot cut 7; shot cut2 9; shot cut3 12; shot moved 25; shot moved2 25; shot moved3 25
 tab 7; sleep 2; k $DN $DN $DN $DN $DN $DN $LT $UP $UP $UP $OK; shot hls-on; echo "== HLS" >> "$O/server.log"; tab 1; k $LT; sleep 2; k $OK; sleep 3; k 8; shot hls-play 14
 adb logcat -d | grep -E "AndroidRuntime: (FATAL|Process|java|kotlin|[[:space:]]+at com.raja)" | head -60 > "$O/crash.txt"; adb shell pidof $P > "$O/alive.txt"; cat "$O/crash.txt" "$O/alive.txt"
