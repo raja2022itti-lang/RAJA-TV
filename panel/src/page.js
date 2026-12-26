@@ -1977,7 +1977,7 @@ function adDeal(seen, name, n){
 function adSpec(subject, seen){
   var S0 = AD_SUBJECTS[subject], r = function(n){ return Math.floor(Math.random() * n); };
   var ti = adDeal(seen, "t" + subject, S0.t.length), si = adDeal(seen, "s" + subject, S0.s.length);
-  var idx = S0.p.map(function(_, k){ return k; }).sort(function(){ return Math.random() - 0.5; }).slice(0, 4);
+  var idx = S0.p.map(function(_, k){ return k; }).filter(function(k){ return S0.p.indexOf(S0.p[k]) === k; }).sort(function(){ return Math.random() - 0.5; }).slice(0, 4);
   return { title: S0.t[ti], sub: S0.s[si], points: idx.map(function(k){ return S0.p[k]; }), icons: idx.map(function(k){ return S0.i[k]; }),
     foot: S0.f[r(S0.f.length)], look: r(12), theme: r(12) };
 }
