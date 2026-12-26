@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -87,15 +88,33 @@ fun typed(s: String): String = buildString {
     }
 }
 
-/** On a TV, OK on an empty field opens the keyboard (some remotes send Enter, which went on to the next field). */
+/**
+ * A field used with a remote. Up and down leave it: Compose does that only for remotes it takes for a D-pad, and
+ * with the others (the TV's own remote over HDMI, a phone as a remote) the selection stayed in the field for good.
+ * OK on an empty field opens the keyboard (some remotes send Enter, which went on to the next field).
+ */
 @Composable
-private fun Modifier.okOpensKeyboard(value: String): Modifier {
+internal fun Modifier.remoteField(value: String): Modifier {
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     return onPreviewKeyEvent { e ->
-        if (!Device.phone && value.isEmpty() && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
-            if (e.type == KeyEventType.KeyUp) keyboard?.show()
-            true
-        } else false
+        val move = when (e.key) {
+            Key.DirectionDown -> FocusDirection.Down
+            Key.DirectionUp -> FocusDirection.Up
+            else -> null
+        }
+        when {
+            Device.phone -> false
+            move != null -> {
+                if (e.type == KeyEventType.KeyDown) focus.moveFocus(move)
+                true
+            }
+            value.isEmpty() && (e.key == Key.Enter || e.key == Key.NumPadEnter) -> {
+                if (e.type == KeyEventType.KeyUp) keyboard?.show()
+                true
+            }
+            else -> false
+        }
     }
 }
 
@@ -236,7 +255,7 @@ private fun PasswordField(value: String, visible: Boolean, onChange: (String) ->
         },
         colors = fieldColors(),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth().okOpensKeyboard(value)
+        modifier = Modifier.fillMaxWidth().remoteField(value)
     )
 }
 
@@ -279,6 +298,6 @@ private fun Field(
         keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Next),
         colors = fieldColors(),
         shape = RoundedCornerShape(14.dp),
-        modifier = modifier.fillMaxWidth().okOpensKeyboard(value)
+        modifier = modifier.fillMaxWidth().remoteField(value)
     )
 }

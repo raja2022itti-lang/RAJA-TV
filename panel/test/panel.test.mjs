@@ -63,7 +63,7 @@ test("whole flow", async () => {
   assert.equal(r.status, 200);
   assert.equal(r.body.server, "http://x.com:8080"); assert.equal(r.body.username, "ali"); assert.equal(r.body.name, "Ali");
   // Typed on a TV: Arabic digits, a capital first letter, a stray space.
-  assert.equal((await call(app, "POST", "/api/login", { username: "Ali ", password: "١١١" })).body.username, "ali");
+  assert.equal((await call(app, "POST", "/api/login", { username: "Ali ", password: "٩٩٩" })).body.username, "ali");
   r = await call(app, "POST", "/api/login", { username: "ali", password: "111" });
   assert.equal(r.status, 404);
   assert.equal(r.body.error, "unknown");
