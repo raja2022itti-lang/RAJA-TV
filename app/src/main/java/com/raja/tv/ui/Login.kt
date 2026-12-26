@@ -35,6 +35,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -69,6 +74,31 @@ suspend fun signInWith(a: Account) {
     Repo.signIn(account)
 }
 
+/**
+ * What was typed, as the server knows it: an Arabic keyboard's digits become 0-9, and spaces and
+ * unseen marks (direction marks, a keyboard's stray space) go.
+ */
+fun typed(s: String): String = buildString {
+    for (c in s) when {
+        c in '٠'..'٩' -> append('0' + (c - '٠'))
+        c in '۰'..'۹' -> append('0' + (c - '۰'))
+        c.isWhitespace() || c.category == CharCategory.FORMAT || c.category == CharCategory.CONTROL -> {}
+        else -> append(c)
+    }
+}
+
+/** On a TV, OK on an empty field opens the keyboard (some remotes send Enter, which went on to the next field). */
+@Composable
+private fun Modifier.okOpensKeyboard(value: String): Modifier {
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    return onPreviewKeyEvent { e ->
+        if (!Device.phone && value.isEmpty() && (e.key == Key.Enter || e.key == Key.NumPadEnter)) {
+            if (e.type == KeyEventType.KeyUp) keyboard?.show()
+            true
+        } else false
+    }
+}
+
 /** The reason a sign-in failed, in the viewer's language. */
 fun signInError(e: Exception): String = when (e) {
     is PanelDenied -> panelMessage(e.code, com.raja.tv.data.Redact.of(e))
@@ -85,7 +115,8 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
-    var showPass by remember { mutableStateOf(false) }
+    // On a TV the letters are picked one by one with the remote: they are shown, or a slip cannot be seen.
+    var showPass by remember { mutableStateOf(!Device.phone) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -104,7 +135,7 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
         error = null
         scope.launch {
             try {
-                signInWith(Account(Account.XTREAM, user = user.trim(), pass = pass.trim(), panel = true))
+                signInWith(Account(Account.XTREAM, user = typed(user), pass = typed(pass), panel = true))
                 onDone()
             } catch (e: Exception) {
                 error = signInError(e)
@@ -125,16 +156,22 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 48.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
+            // On a TV the fields stay in the upper half: the on-screen keyboard takes the lower one.
+            verticalArrangement = if (Device.phone) Arrangement.spacedBy(14.dp, Alignment.CenterVertically) else Arrangement.spacedBy(10.dp, Alignment.Top)
         ) {
-            if (!adding) {
+            if (!adding && Device.phone) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     Btn(S.OtherLanguage.t, modifier = Modifier.focusRequester(language)) { Lang.set(if (Lang.en) "ar" else "en") }
                 }
-            } else {
+            } else if (adding) {
                 Text(S.AddUserTitle.t, style = txt(22, true, K.Accent))
             }
-            Text(S.LoginHint.t, style = txt(16, color = K.Text2))
+            if (Device.phone || adding) Text(S.LoginHint.t, style = txt(16, color = K.Text2))
+            else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(S.LoginHint.t, style = txt(15, color = K.Text2), modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(12.dp))
+                TvBtn(S.OtherLanguage.t, small = true, modifier = Modifier.focusRequester(language)) { Lang.set(if (Lang.en) "ar" else "en") }
+            }
             // A saved account could not be opened safely (lost key or damaged data): nothing of it is shown.
             if (Repo.store.signInAgain) Text(S.SignInAgain.t, style = txt(15, true, K.Accent))
             Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first).focusProperties { if (!adding) up = language }) { user = it }
@@ -199,7 +236,7 @@ private fun PasswordField(value: String, visible: Boolean, onChange: (String) ->
         },
         colors = fieldColors(),
         shape = RoundedCornerShape(14.dp),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().okOpensKeyboard(value)
     )
 }
 
@@ -242,6 +279,6 @@ private fun Field(
         keyboardOptions = KeyboardOptions(keyboardType = type, imeAction = ImeAction.Next),
         colors = fieldColors(),
         shape = RoundedCornerShape(14.dp),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth().okOpensKeyboard(value)
     )
 }

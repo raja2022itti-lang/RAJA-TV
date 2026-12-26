@@ -31,6 +31,12 @@ const LOGIN_LIMIT = 12; // failed app logins per IP per window
 const LOGIN_WINDOW_MS = 10 * 60 * 1000;
 const ADMIN_LIMIT = 8;
 
+/** Details as typed on a TV: an Arabic keyboard's digits become 0-9; spaces and unseen marks go. */
+export const typed = (s) => String(s || "")
+  .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660))
+  .replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
+  .replace(/[\s\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "");
+
 export function migrate(db) {
   db.all("CREATE TABLE IF NOT EXISTS four_tickets(token TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires INTEGER NOT NULL)");
   db.all(`CREATE TABLE IF NOT EXISTS servers(
@@ -524,13 +530,16 @@ export class PanelApp {
       return fail(429, "too_many", "محاولات كثيرة. انتظر 10 دقائق وحاول مرة ثانية.");
     }
     const b = await this.body(request);
-    const username = str(b.username, 120);
-    const password = str(b.password, 120);
+    const username = typed(str(b.username, 120));
+    const password = typed(str(b.password, 120));
     if (!username || !password) return fail(400, "missing", "اكتب اسم المستخدم وكلمة المرور.");
-    const rows = this.db.all(
+    const find = (user) => this.db.all(
       `SELECT c.*, s.url AS server_url, s.name AS server_name FROM customers c JOIN servers s ON s.id = c.server_id
-       WHERE c.username = ? AND c.password = ? ORDER BY c.enabled DESC, c.id DESC`,
+       WHERE ${user} AND c.password = ? ORDER BY c.enabled DESC, c.id DESC`,
       username, password);
+    let rows = find("c.username = ?");
+    // A keyboard's capital first letter: the same name in other letters is taken, with the exact password.
+    if (!rows.length) rows = find("c.username = ? COLLATE NOCASE");
     if (!rows.length) {
       this.failed("app:" + ip);
       const servers = this.db.all(`SELECT url FROM servers ORDER BY id`).map((r) => r.url);
