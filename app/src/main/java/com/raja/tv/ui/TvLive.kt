@@ -166,7 +166,7 @@ fun TvLive(state: HomeState) {
         }
         Column(Modifier.width(392.dp).fillMaxHeight()) {
             val ch = shown
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(CARD).background(Color.Black)) {
                 PreviewVideo(player, ch, handed?.second, Modifier.fillMaxSize())
                 if (ScheduleChannel.isIt(ch)) ScheduleBroadcast(Modifier.fillMaxSize())
                 if (NewChannel.isIt(ch)) NewBroadcast(Modifier.fillMaxSize())

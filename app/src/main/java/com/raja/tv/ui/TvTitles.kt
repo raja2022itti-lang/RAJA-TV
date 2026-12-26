@@ -236,7 +236,7 @@ private fun mark(ms: Long): String {
 @Composable
 private fun TitlePage(
     name: String, poster: String?, info: MovieInfo?, rating: String?, facts: List<String?>, plot: String?, people: String?,
-    buttons: @Composable RowScope.() -> Unit, below: @Composable ColumnScope.() -> Unit
+    below: androidx.compose.ui.unit.Dp, buttons: @Composable RowScope.() -> Unit, under: @Composable ColumnScope.() -> Unit
 ) {
     Box(Modifier.fillMaxSize()) {
         val wide = info?.backdrop?.takeIf { it.startsWith("http") }
@@ -249,16 +249,15 @@ private fun TitlePage(
             AsyncImage(poster, null, contentScale = ContentScale.Fit, modifier = Modifier.align(Alignment.TopEnd).padding(end = 64.dp, top = 34.dp).height(260.dp).clip(CARD))
         }
         PageScrim()
-        Column(Modifier.fillMaxSize().padding(top = 34.dp)) {
-            Column(Modifier.padding(horizontal = SIDE).fillMaxWidth(0.62f).height(286.dp), verticalArrangement = Arrangement.Bottom) {
+        Column(Modifier.fillMaxSize().padding(top = 26.dp)) {
+            Column(Modifier.padding(horizontal = SIDE).fillMaxWidth(0.62f).height(196.dp), verticalArrangement = Arrangement.Bottom) {
                 Text(name, style = head(32), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Facts(rating, facts, Modifier.padding(top = 2.dp, bottom = 8.dp))
                 plot?.let { Text(it, style = txt(15, color = K.Text2), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 people?.let { Text(it, style = txt(13, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)) }
-                Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), content = buttons)
             }
-            Spacer(Modifier.height(16.dp))
-            below()
+            Row(Modifier.padding(start = SIDE, end = SIDE, top = 14.dp, bottom = below), horizontalArrangement = Arrangement.spacedBy(10.dp), content = buttons)
+            under()
         }
     }
 }
@@ -279,7 +278,7 @@ fun TvMoviePage(movie: Movie) {
     fun play() = nav.go(Screen.Player(VodPlay(listOf(VodItem(key, movie.name, playUrl(key, movie.url), movie.poster)), 0)))
     val i = info
     TitlePage(
-        plainName(movie.name), movie.poster, i, i?.rating ?: movie.rating, listOf(i?.year, i?.duration, i?.genre?.take(40)), i?.plot, i?.cast?.let { S.Cast.f(it) },
+        plainName(movie.name), movie.poster, i, i?.rating ?: movie.rating, listOf(i?.year, i?.duration, i?.genre?.take(40)), i?.plot, i?.cast?.let { S.Cast.f(it) }, 34.dp,
         buttons = {
             TvBtn(if (resume != null) S.ResumeAt.f(mark(resume.positionMs)) else S.WatchFilm.t, R.drawable.ic_play, main = true, modifier = Modifier.focusRequester(first)) { play() }
             if (resume != null) TvBtn(S.FromStart.t) {
@@ -301,7 +300,7 @@ fun TvMoviePage(movie: Movie) {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalBringIntoViewSpec provides remember(density) { KeepNext(with(density) { 130.dp.toPx() }) }) {
                 LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(similar, key = { it.id }) { m -> PosterCard(m.name, m.poster, 88.dp) { nav.go(Screen.MovieDetail(m)) } }
+                    items(similar, key = { it.id }) { m -> PosterCard(m.name, m.poster, 104.dp) { nav.go(Screen.MovieDetail(m)) } }
                 }
             }
         }
@@ -370,7 +369,7 @@ fun TvShowPage(show: Show) {
     TitlePage(
         plainName(show.name), show.poster, i, i?.rating ?: show.rating,
         listOf(i?.year, if (seasons.isNotEmpty()) S.SeasonsCount.f(seasons.size) else null, episodes?.let { S.EpisodesCount.f(it.size) }, i?.genre?.take(30)),
-        i?.plot ?: show.plot, null,
+        i?.plot ?: show.plot, null, 14.dp,
         buttons = {
             if (last != null) TvBtn(S.GoOnEpisode.f(last.season, last.number), R.drawable.ic_play, main = true, modifier = Modifier.focusRequester(first)) {
                 val l = all.filter { it.season == last.season }

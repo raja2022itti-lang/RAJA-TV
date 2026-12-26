@@ -51,6 +51,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -76,6 +77,7 @@ import com.raja.tv.data.Repo
 import com.raja.tv.data.Resume
 import com.raja.tv.ui.BrandLogo
 import com.raja.tv.ui.K
+import com.raja.tv.ui.Lang
 import com.raja.tv.ui.S
 import com.raja.tv.ui.Logo
 import com.raja.tv.ui.tvClick
@@ -605,7 +607,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         onExit()
     }
 
-    BackHandler(enabled = panel != Panel.NONE || digits.isNotEmpty() || nextIn >= 0) {
+    fun backInside() {
         when {
             digits.isNotEmpty() -> digits = ""
             nextIn >= 0 -> {
@@ -615,6 +617,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             else -> closePanel()
         }
     }
+
+    BackHandler(enabled = panel != Panel.NONE || digits.isNotEmpty() || nextIn >= 0) { backInside() }
 
     fun liveKey(code: Int, repeat: Int): Boolean {
         // On the clock test channel: the numbers fire test events, ◀ ▶ change the channel under the clock.
@@ -727,7 +731,12 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                     if (e.type == KeyEventType.KeyUp) com.raja.tv.ui.ClockTestChannel.menu = false
                     return@onPreviewKeyEvent true
                 }
-                if (n.keyCode == KeyEvent.KEYCODE_BACK) return@onPreviewKeyEvent false
+                if (n.keyCode == KeyEvent.KEYCODE_BACK) {
+                    // An open list or panel closes on the first press (the focus used to be let go first, and it took two).
+                    if (panel == Panel.NONE || panel == Panel.CONTROLS) return@onPreviewKeyEvent false
+                    if (e.type == KeyEventType.KeyUp) backInside()
+                    return@onPreviewKeyEvent true
+                }
                 // OK held down opens the settings (picture size, audio, subtitles): many remotes (TCL, Haier)
                 // have no menu key the app can see. A short OK does what it always did, on release.
                 if (ok && digits.isEmpty()) {
@@ -1047,7 +1056,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     }
 }
 
-private val clock = SimpleDateFormat("HH:mm", Locale.US)
+private val clock = SimpleDateFormat("h:mm", Locale.US)
 
 @Composable
 private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifier) {
@@ -1083,7 +1092,7 @@ private fun LiveBanner(ch: Channel, position: Int, total: Int, modifier: Modifie
                     if (next != null) Text(S.NextShowing.f(clock.format(Date(next.start)), next.title), style = txt(14, color = K.Text2), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Text(S.LiveHints.t, style = txt(12, color = K.Text3), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+            Text(S.LiveHints.t, style = txt(12, color = K.Text3).copy(textDirection = if (Lang.en) TextDirection.Ltr else TextDirection.Rtl), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }
@@ -1148,7 +1157,7 @@ private fun VodControls(
         }
         Text(
             S.VodHints.t + (if (hasList) S.VodHintsEpisodes.t else ""),
-            style = txt(13, color = K.Text3)
+            style = txt(13, color = K.Text3).copy(textDirection = if (Lang.en) TextDirection.Ltr else TextDirection.Rtl)
         )
     }
 }

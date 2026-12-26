@@ -300,7 +300,7 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier) {
     val locale = Lang.locale
     val day = remember(locale) { SimpleDateFormat("EEEE، d MMMM", locale) }
     val dayEn = remember(locale) { SimpleDateFormat("EEEE, d MMMM", locale) }
-    val clock = remember { SimpleDateFormat("HH:mm", java.util.Locale.US) }
+    val clock = remember { SimpleDateFormat("h:mm", java.util.Locale.US) }
     Row(
         modifier
             .fillMaxWidth()

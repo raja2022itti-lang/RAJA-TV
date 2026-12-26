@@ -211,10 +211,10 @@ private fun TeamSide(t: Panel.Side, modifier: Modifier, start: Boolean) {
 }
 
 @Composable
-internal fun Badge(t: Panel.Side, size: androidx.compose.ui.unit.Dp = 46.dp) {
+internal fun Badge(t: Panel.Side, size: androidx.compose.ui.unit.Dp = 46.dp, onColor: Boolean = false) {
     // The team's logo when it loads (kept by the image cache); its colour and short name until then or without one.
     var failed by remember(t.logo) { mutableStateOf(t.logo.isBlank()) }
-    val bg = if (!failed) Color.White else colorOf(t.color) ?: K.Surface2
+    val bg = if (!failed || onColor) Color.White else colorOf(t.color) ?: K.Surface2
     val light = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) > 0.6f
     Box(
         Modifier.size(size).clip(CircleShape).background(bg),

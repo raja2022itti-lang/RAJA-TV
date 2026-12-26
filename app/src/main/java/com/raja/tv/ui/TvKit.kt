@@ -497,7 +497,7 @@ private fun Modifier.sides(m: Panel.Fixture): Modifier {
 @Composable
 private fun Team(t: Panel.Side, other: Boolean, badge: Dp, size: Int, modifier: Modifier) {
     Column(modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Badge(t, badge)
+        Badge(t, badge, onColor = true)
         Spacer(Modifier.height(5.dp))
         Text(t.name.ifBlank { S.NotAvailable.t }, style = head(size, inkOn(teamColor(t.color, other))), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -548,7 +548,7 @@ fun MatchCard(m: Panel.Fixture, modifier: Modifier = Modifier, onFocus: () -> Un
 fun MatchStage(m: Panel.Fixture, modifier: Modifier = Modifier, buttons: @Composable () -> Unit) {
     Row(modifier.clip(CARD).sides(m), verticalAlignment = Alignment.CenterVertically) {
         Team(m.home, false, 88.dp, 22, Modifier.weight(1f))
-        Column(Modifier.width(330.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.width(388.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (m.state == "in") LiveMark(m.detail.ifBlank { S.ScheduleLive.t })
             else Text(if (m.state == "post") S.ScheduleEnded.t else m.competition, style = txt(13, color = K.Text2), maxLines = 1)
             if (m.state == "pre") Text(matchTime(m.time), style = head(38), maxLines = 1) else Score(m, 50)
