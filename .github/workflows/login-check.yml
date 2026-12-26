@@ -1,0 +1,86 @@
+# The new TV screens: a test APK for the owner (installs beside the real app; never published to customers),
+# and a walk through every screen on an Android TV emulator with a made-up server, its pictures kept on a branch.
+name: Login check
+
+on:
+  push:
+    branches: [ci/login-before, ci/login-after]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: login-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      RAJA_EXPERIMENTAL: "1"
+      RAJA_TEST_NAME: newui
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - name: Screen test build
+        env:
+          RAJA_UITEST: "1"
+          RAJA_PANEL_URL: "http://10.0.2.2:8787"
+        run: |
+          chmod +x gradlew
+          if ! ./gradlew :app:testDebugUnitTest :app:assembleDebug > build.log 2>&1; then
+            grep -E "^e: |FAILED|What went wrong|AssertionError|Error:" build.log | head -n 40
+            exit 1
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/uitest.apk"
+      - name: Test APK for the owner
+        run: |
+          if ! ./gradlew :app:assembleRelease > build.log 2>&1; then
+            grep -E "^e: |What went wrong|ERROR" -A3 build.log | head -n 40
+            exit 1
+          fi
+          cp app/build/outputs/apk/release/app-release.apk RAJA-TV-newui-test.apk
+          "$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | tail -n 1)" dump badging RAJA-TV-newui-test.apk | grep -E "^package|application-label:"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RAJA-TV-newui-test
+          path: RAJA-TV-newui-test.apk
+          retention-days: 14
+      - name: Pre-release in this private repo (for the owner's test)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "newui-test-${{ github.run_number }}" RAJA-TV-newui-test.apk --repo "$GITHUB_REPOSITORY" --prerelease --target "$GITHUB_SHA" \
+            --title "New UI TEST ${{ github.run_number }} (not for customers)" --notes "Test build, package com.raja.tv.exp. Not published to customers."
+      - name: Allow the emulator's acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Walk through the screens
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          ram-size: 3072M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/uitest/login.sh "$RUNNER_TEMP/uitest.apk"
+      - name: Keep the pictures
+        if: always()
+        run: |
+          cd "$HOME/shots" || exit 0
+          git init -q -b ${{ github.ref_name == 'ci/login-before' && 'shots-before' || 'shots-after' }} && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Screens of ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ${{ github.ref_name == 'ci/login-before' && 'shots-before' || 'shots-after' }}
