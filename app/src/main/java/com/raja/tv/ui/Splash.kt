@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,10 +76,13 @@ fun SplashScreen(onDone: (Play?) -> Unit) {
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            BrandLogo(Modifier.width(260.dp))
+            val come = remember { androidx.compose.animation.core.Animatable(if (Device.phone || Ui.motion == Motion.OFF) 1f else 0f) }
+            LaunchedEffect(Unit) { come.animateTo(1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+            BrandLogo(Modifier.width(if (Device.phone) 260.dp else 320.dp).graphicsLayer { alpha = come.value; scaleX = 0.9f + come.value * 0.1f; scaleY = scaleX })
             val e = error
             if (e == null) {
-                CircularProgressIndicator(color = K.Accent)
+                if (Device.phone) CircularProgressIndicator(color = K.Accent)
+                else androidx.compose.material3.LinearProgressIndicator(Modifier.width(220.dp).height(3.dp), color = K.Accent, trackColor = K.Surface2)
                 Text(S.LoadingContent.t, style = txt(16, color = K.Text2))
             } else {
                 Text(e, style = txt(16, color = K.Text2))

@@ -14,7 +14,9 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -66,7 +68,7 @@ private fun FourBoard() {
             delay(15000)
         }
     }
-    Column(Modifier.fillMaxSize().background(K.Bg).padding(8.dp)) {
+    Column(Modifier.fillMaxSize().background(K.Bg).padding(horizontal = 20.dp, vertical = 12.dp)) {
         Text("ملعب الأربعة   " + guide?.optString("league").orEmpty(), style = head(18, gold))
         if (error.isNotEmpty()) Text(error, color = Color.White)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -83,7 +85,7 @@ private fun FourBoard() {
                     }
                 }
                 Column(Modifier.weight(1f).padding(8.dp), horizontalAlignment = Alignment.End) {
-                    Text("ترتيب الفرق", color = gold)
+                    if (guide?.optString("table").orEmpty().isNotBlank()) Text("ترتيب الفرق", style = head(15))
                     Text(guide?.optString("table").orEmpty(), color = Color.White)
                 }
             }
@@ -97,11 +99,12 @@ private fun Tile(slot: JSONObject?, audible: Boolean, select: () -> Unit, modifi
     val path = slot?.optString("path").orEmpty()
     val target = Feed(slot?.optString("rev").orEmpty(), path, slot?.optString("label").orEmpty())
     var focused by remember { mutableStateOf(false) }
-    Box(modifier.padding(2.dp).background(Color.Black)
-        .border(2.dp, if (focused) Color.White else if (audible) gold else Color.DarkGray)
+    Box(modifier.padding(4.dp).clip(CARD).background(if (path.isBlank()) K.Surface else Color.Black)
+        .border(3.dp, if (focused) gold else Color.Transparent, CARD)
         .onFocusChanged { focused = it.isFocused }.clickable(onClick = select)) {
         if (path.isBlank()) {
-            Text("بانتظار البث", Modifier.align(Alignment.Center), color = Color.LightGray)
+            Text("بانتظار البث", Modifier.align(Alignment.Center).padding(top = 74.dp), style = txt(14, color = K.Text3))
+            BrandMark(Modifier.align(Alignment.Center).width(86.dp).height(56.dp).graphicsLayer { alpha = 0.35f })
         } else {
             var visible by remember { mutableStateOf<Feed?>(null) }
             val current = visible

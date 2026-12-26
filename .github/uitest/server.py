@@ -33,7 +33,11 @@ def schedule():
          dict(id="2", c="ksa.1", ko=day(2), h=ITT, a=AHL, hs="", **{"as": ""}, st="pre", d="", ch=["beIN_SPORTS1_DIGITAL_Mono_AR.bein"], cm=""),
          dict(id="3", c="ksa.kings.cup", ko=day(4), h=SHA, a=ETT, hs="", **{"as": ""}, st="pre", d="", ch=[], cm=""),
          dict(id="4", c="ksa.1", ko=k - 120000, h=AHL, a=SHA, hs="3", **{"as": "0"}, st="post", d="FT", ch=["RAJA SPORT 2 HD"], cm="")]
-    return {"comps": [{"id": "ksa.1", "name": "الدوري السعودي"}, {"id": "ksa.kings.cup", "name": "كأس الملك"}], "m": m}
+    names = ["Alpha", "Beta", "Gamma", "Delta", "Sigma", "Omega", "Kappa", "Lambda", "Zeta", "Theta"]
+    cols = ["c8102e", "003da5", "00843d", "6a1b9a", "ff6f00", "00838f", "ad1457", "37474f", "5d4037", "283593"]
+    for i in range(10):
+        m.append(dict(id=str(20 + i), c="xyz.1" if i % 2 else "eng.1", ko=day(1 + i * .1), h=side(names[i], names[i][:3].upper(), cols[i], names[i]), a=side(names[-1 - i] + " B", names[-1 - i][:3].upper(), cols[-1 - i], names[-1 - i]), hs="0" if i < 3 else "", **{"as": "1" if i < 3 else ""}, st="in" if i < 3 else "pre" if i < 8 else "post", d="%d'" % (12 + i * 9) if i < 3 else "", ch=[], cm=""))
+    return {"comps": [{"id": "eng.1", "name": "الدوري الإنجليزي"}, {"id": "xyz.1", "name": "دوري الدرجة الثالثة"}, {"id": "ksa.1", "name": "الدوري السعودي"}, {"id": "ksa.kings.cup", "name": "كأس الملك"}], "m": m}
 
 
 def guide():
@@ -45,7 +49,7 @@ def guide():
 def api(q):
     a = q.get("action", [""])[0]
     if a == "": return {"user_info": {"auth": 1, "status": "Active", "exp_date": str(now + 198 * 86400), "active_cons": "1", "max_connections": "2"}}
-    if a == "get_live_categories": return [{"category_id": str(i + 1), "category_name": n} for i, n in enumerate(["الرياضة", "الأفلام", "منوعات", "الأخبار", "الأطفال", "وثائقي", "4K UHD"])]
+    if a == "get_live_categories": return [{"category_id": str(i + 1), "category_name": n} for i, n in enumerate(["AR| الرياضة", "### الأفلام ###", "منوعات", "الأخبار", "الأطفال", "وثائقي", "4K UHD"])]
     if a == "get_live_streams":
         l = [dict(stream_id=i + 1, num=i + 1, name=n, stream_icon="%s/art/l_%d.png" % (B, k), category_id=c, epg_channel_id="demo" + "abcdefgh"[i]) for i, (n, k, c) in enumerate(LIVE)]
         return l + [dict(stream_id=100 + i, num=9 + i, name="RAJA SPORT %d HD" % (i + 3), stream_icon="", category_id="1") for i in range(24)]

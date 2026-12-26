@@ -110,7 +110,8 @@ fun TvHome(state: HomeState) {
     val favorites by Repo.favorites.collectAsState()
     val resumes by Repo.resumes.collectAsState()
     val titles by Banner.titles.collectAsState()
-    val matches = rememberMatches()
+    val today = rememberMatches()
+    val matches = remember(today) { today?.let { homeMatches(it) } }
     var asking by remember { mutableStateOf<Panel.Fixture?>(null) }
     LaunchedEffect(catalog.loadedAt) { runCatching { withContext(Dispatchers.IO) { Banner.load(catalog) } } }
 
@@ -339,7 +340,10 @@ private fun BannerPicture(s: Slide) {
     Box(Modifier.fillMaxSize().padding(bottom = 90.dp).graphicsLayer { scaleX = grow.value; scaleY = grow.value }) {
         val wide = s.title?.wide
         when {
-            s.match != null -> androidx.compose.foundation.Image(painterResource(R.drawable.stadium), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            s.match != null -> {
+                androidx.compose.foundation.Image(painterResource(R.drawable.stadium), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                MatchColours(s.match, Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.46f))
+            }
             wide != null -> AsyncImage(wide, null, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.4f), modifier = Modifier.fillMaxSize())
             else -> {
                 // No wide picture on this server: its colours behind, and the poster itself on the far side.
@@ -359,15 +363,13 @@ private fun BannerText(s: Slide) {
     if (m != null) {
         if (m.state == "in") LiveMark(S.LiveNow.t) else Text(matchTime(m.time) + "  " + S.ScheduleKsaTime.t, style = txt(15, true, K.Accent))
         Row(Modifier.padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Badge(m.home, 54.dp)
-            Text(m.home.name, style = head(30), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(m.home.name, style = head(34), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (m.state == "in") {
                 Text(m.home.score.ifBlank { "0" }, style = head(40, K.Accent))
                 Box(Modifier.width(12.dp).height(3.dp).background(K.Text3))
                 Text(m.away.score.ifBlank { "0" }, style = head(40, K.Accent))
             } else Text("×", style = head(26, K.Text3))
-            Text(m.away.name, style = head(30), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Badge(m.away, 54.dp)
+            Text(m.away.name, style = head(34), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         }
         Facts(null, listOf(m.detail.takeIf { m.state == "in" }, m.competition, channelOf(m)?.let { plainName(it.name) }, m.commentator))
         return

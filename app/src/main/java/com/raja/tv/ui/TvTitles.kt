@@ -75,7 +75,7 @@ fun TvFilms(state: HomeState) {
     val catalog by Repo.catalog.collectAsState()
     val favorites by Repo.favorites.collectAsState()
     val resumes by Repo.resumes.collectAsState()
-    val cats = remember(catalog) { Repo.visible(catalog.movieCats) }
+    val cats = remember(catalog) { plainCats(Repo.visible(catalog.movieCats)) }
     val dated = remember(catalog) { catalog.movies.any { it.added > 0L } }
     val going = resumes.any { it.key.startsWith("movie:") }
     val items = remember(cats, Lang.code, dated, going) {
@@ -117,7 +117,7 @@ fun TvShows(state: HomeState) {
     val catalog by Repo.catalog.collectAsState()
     val favorites by Repo.favorites.collectAsState()
     val resumes by Repo.resumes.collectAsState()
-    val cats = remember(catalog) { Repo.visible(catalog.showCats) }
+    val cats = remember(catalog) { plainCats(Repo.visible(catalog.showCats)) }
     val dated = remember(catalog) { catalog.shows.any { it.added > 0L } }
     val going = remember(resumes) { resumes.mapNotNull { it.showId }.distinct() }
     val items = remember(cats, Lang.code, dated, going.isNotEmpty()) {

@@ -215,13 +215,13 @@ fun Poster(title: String, url: String?, note: String?, modifier: Modifier = Modi
  * name ("beIN 1", "SSC 2") instead of an empty box.
  */
 @Composable
-fun Logo(url: String?, size: Dp, name: String = "") {
+fun Logo(url: String?, size: Dp, name: String = "", bare: Boolean = false) {
     var shown by remember(url) { mutableStateOf(false) }
     Box(
         Modifier
             .size(size)
             .clip(RoundedCornerShape(8.dp))
-            .background(K.Surface2),
+            .background(if (bare) Color.Transparent else K.Surface2),
         contentAlignment = Alignment.Center
     ) {
         if (!shown && name.isNotBlank()) {

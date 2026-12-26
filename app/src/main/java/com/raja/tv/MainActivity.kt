@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                             Screen.Movies -> com.raja.tv.ui.TvFilms(home)
                             Screen.Series -> com.raja.tv.ui.TvShows(home)
                             Screen.Downloads -> Box(Modifier.padding(top = com.raja.tv.ui.BAR)) { com.raja.tv.ui.DownloadsScreen() }
+                            Screen.Search -> com.raja.tv.ui.TvSearch(home)
                             Screen.Settings -> com.raja.tv.ui.TvSettings()
                             else -> com.raja.tv.ui.TvHome(home)
                         }

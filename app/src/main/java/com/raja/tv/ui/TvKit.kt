@@ -123,7 +123,7 @@ private val sections = listOf(
 )
 
 /** The screens that sit under the top bar. */
-fun underBar(s: Screen) = s == Screen.Settings || sections.any { it.screen == s }
+fun underBar(s: Screen) = s == Screen.Settings || s == Screen.Search || sections.any { it.screen == s }
 
 @Composable
 fun TvShell(current: Screen, content: @Composable () -> Unit) {
@@ -145,7 +145,7 @@ fun TvShell(current: Screen, content: @Composable () -> Unit) {
 private fun TvBar(current: Screen) {
     val nav = LocalNav.current
     val now = rememberNow()
-    val here = sections.indexOfFirst { it.screen == current }.let { if (it < 0) sections.size + 1 else it }
+    val here = sections.indexOfFirst { it.screen == current }.let { if (it >= 0) it else if (current == Screen.Search) sections.size else sections.size + 1 }
     val spots = remember { List(sections.size + 2) { FocusRequester() } }
     val info by produceState<AccountInfo?>(null, Repo.store.account?.user) { value = Repo.accountInfo() }
     val clock = remember { SimpleDateFormat("h:mm", java.util.Locale.US) }
@@ -177,7 +177,7 @@ private fun TvBar(current: Screen) {
             )
             Spacer(Modifier.width(12.dp))
         }
-        BarIcon(R.drawable.ic_search, Modifier.focusRequester(spots[sections.size])) { nav.go(Screen.Search) }
+        BarIcon(R.drawable.ic_search, Modifier.focusRequester(spots[sections.size]), current == Screen.Search) { if (current != Screen.Search) nav.go(Screen.Search) }
         BarIcon(R.drawable.ic_settings, Modifier.focusRequester(spots[sections.size + 1]), current == Screen.Settings) { nav.tab(Screen.Settings) }
         Spacer(Modifier.width(12.dp))
         Text(clock.format(Date(now)), style = txt(19, true))
@@ -326,7 +326,19 @@ fun Facts(rating: String?, facts: List<String?>, modifier: Modifier = Modifier) 
 
 /** A name as the server spells it, without its country tag ("AR - ", "|AR| ", "[AR] "). */
 fun plainName(name: String): String =
-    name.replace(Regex("^\\s*(?:\\[[^]]{1,6}]|\\|[^|]{1,6}\\||[A-Z]{2,3}\\s*[-:|])\\s*"), "").trim().ifBlank { name }
+    name.replace(EDGES, "").replace(TAG, "").replace(EDGES, "").trim().ifBlank { name }
+
+private val TAG = Regex("^\\s*(?:\\[[^]]{1,6}]|\\|[^|]{1,6}\\||[A-Z]{2,3}\\s*[-:|])\\s*")
+
+/** Decoration around a name ("#### SPORTS ####", "★ افلام ★"). */
+private val EDGES = Regex("^[\\s#*=~•●★☆✦▬━─_]+|[\\s#*=~•●★☆✦▬━─_]+$")
+
+/** The subscription's categories with plain names; two that would read the same keep the server's own spelling. */
+fun plainCats(cats: List<com.raja.tv.data.Category>): List<com.raja.tv.data.Category> {
+    val plain = cats.map { plainName(it.name) }
+    val twice = plain.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+    return cats.mapIndexed { i, c -> if (plain[i] in twice) c else c.copy(name = plain[i]) }
+}
 
 /**
  * A film or series: its poster, the name under it (running when it is long and selected). Posters come with
@@ -406,6 +418,7 @@ fun WideCard(
 @Composable
 fun ChannelTile(name: String, logo: String?, modifier: Modifier = Modifier, onFocus: () -> Unit = {}, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val color = logoColor(logo)
     Column(Modifier.width(132.dp)) {
         Box(
             modifier
@@ -416,11 +429,50 @@ fun ChannelTile(name: String, logo: String?, modifier: Modifier = Modifier, onFo
                     if (it.isFocused) onFocus()
                 }
                 .tvClick(CARD, onClick = onClick)
-                .background(K.Surface2),
+                .background(color ?: K.Surface2),
             contentAlignment = Alignment.Center
-        ) { Logo(logo, 62.dp, name) }
+        ) { Logo(logo, 62.dp, name, bare = color != null) }
         CardName(plainName(name), focused)
     }
+}
+
+/** Logos' colours already worked out (a colour, or none for a grey or white logo). */
+private val logoColors = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
+/** The logo's own main colour, deep enough to stand behind it; null for a grey logo, or until it is read. */
+@Composable
+private fun logoColor(url: String?): Color? {
+    if (url.isNullOrBlank()) return null
+    val context = LocalContext.current
+    val c by produceState(logoColors[url] ?: 0, url) {
+        if (logoColors.containsKey(url)) return@produceState
+        val r = coil.Coil.imageLoader(context).execute(ImageRequest.Builder(context).data(url).size(32).allowHardware(false).memoryCacheKey("tint:$url").build())
+        val b = (r.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return@produceState
+        value = withContext(Dispatchers.Default) { runCatching { mainColor(b) }.getOrDefault(0) }
+        logoColors[url] = value
+    }
+    return if (c == 0) null else Color(c)
+}
+
+/** The strongest hue of a small picture, darkened; 0 when it has none to speak of. */
+private fun mainColor(b: android.graphics.Bitmap): Int {
+    val weight = FloatArray(12)
+    val hue = FloatArray(12)
+    val hsv = FloatArray(3)
+    var seen = 0
+    for (y in 0 until b.height) for (x in 0 until b.width) {
+        val p = b.getPixel(x, y)
+        if (p ushr 24 < 128) continue
+        seen++
+        android.graphics.Color.colorToHSV(p, hsv)
+        if (hsv[1] < 0.35f || hsv[2] < 0.25f) continue
+        val i = (hsv[0] / 30f).toInt().coerceIn(0, 11)
+        weight[i] += hsv[1] * hsv[2]
+        hue[i] += hsv[0] * hsv[1] * hsv[2]
+    }
+    val i = weight.indices.maxBy { weight[it] }
+    if (seen == 0 || weight[i] < seen * 0.06f) return 0
+    return android.graphics.Color.HSVToColor(floatArrayOf(hue[i] / weight[i], 0.62f, 0.30f))
 }
 
 /**
@@ -581,8 +633,47 @@ fun rememberMatches(every: Long = 300_000L): List<Panel.Fixture>? {
     return list?.let { l -> remember(l) { inOrder(l) } }
 }
 
-/** Live first, then those to come, then the finished. */
-private fun inOrder(l: List<Panel.Fixture>) = l.sortedWith(compareBy({ when (it.state) { "in" -> 0; "pre" -> 1; else -> 2 } }, { it.time }))
+private val BIG = listOf("fifa.world", "ksa.1", "uefa.champions", "ksa.kings", "eng.1", "esp.1", "uefa.europa", "afc", "caf", "uefa", "conmebol.america", "ita.1", "ger.1", "fra.1", "ksa", "fifa", "eng.league_cup", "eng.fa", "esp.copa")
+
+/** How widely a competition is followed here: 0 the most. */
+private fun rank(m: Panel.Fixture) = BIG.indexOfFirst { m.code.startsWith(it) }.let { if (it < 0) BIG.size else it }
+
+/** Live first, then those to come, then the finished; in each, those this subscription shows, and the big competitions, before the rest. */
+private fun inOrder(l: List<Panel.Fixture>): List<Panel.Fixture> {
+    val shown = l.filter { channelOf(it) != null }.mapTo(HashSet()) { it.id }
+    return l.sortedWith(compareBy({ when (it.state) { "in" -> 0; "pre" -> 1; else -> 2 } }, { if (it.id in shown) 0 else 1 }, { rank(it) }, { it.time }))
+}
+
+/** The home's row: what is on and coming that people follow, a dozen at most (the whole day is on its own page). */
+fun homeMatches(l: List<Panel.Fixture>): List<Panel.Fixture> {
+    val on = l.filter { it.state != "post" }
+    val known = on.filter { rank(it) < BIG.size || channelOf(it) != null }
+    return known.ifEmpty { on }.ifEmpty { l }.take(12)
+}
+
+/** A match across the banner's far side: both teams' colours on a slant, with their badges large. */
+@Composable
+fun MatchColours(m: Panel.Fixture, modifier: Modifier = Modifier) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val home = teamColor(m.home.color, false)
+    val away = teamColor(m.away.color, true)
+    Row(
+        modifier.drawBehind {
+            val cut = size.height * 0.2f
+            val mid = size.width / 2f
+            fun slab(from: Float, to: Float, c: Color) = drawPath(Path().apply {
+                moveTo(from + cut, 0f); lineTo(to + cut, 0f); lineTo(to - cut, size.height); lineTo(from - cut, size.height); close()
+            }, c)
+            // The home side stands next to the text.
+            slab(if (rtl) mid else cut, if (rtl) size.width - cut else mid, home)
+            slab(if (rtl) -cut * 2 else mid, if (rtl) mid else size.width + cut * 2, away)
+        },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Badge(m.home, 104.dp, onColor = true) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Badge(m.away, 104.dp, onColor = true) }
+    }
+}
 
 /** The match's channel in this subscription, found once for each loading of its list (see [MatchFinder]). */
 object MatchPlace {

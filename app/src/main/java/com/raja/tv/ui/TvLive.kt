@@ -79,7 +79,7 @@ fun TvLive(state: HomeState) {
     val favorites by Repo.favorites.collectAsState()
     val guide by Repo.guide.collectAsState()
     val now = rememberNow()
-    val cats = remember(catalog) { Repo.visible(catalog.liveCats) }
+    val cats = remember(catalog) { plainCats(Repo.visible(catalog.liveCats)) }
     val counts = remember(catalog) { catalog.channels.groupingBy { it.categoryId }.eachCount() }
     val items = remember(cats, Lang.code) {
         catItems(
@@ -290,18 +290,32 @@ fun TvMatches() {
                 }
                 return@Column
             }
-            MatchStage(main, Modifier.fillMaxWidth().padding(horizontal = SIDE).height(236.dp)) {
+            val density = LocalDensity.current
+            val rows = remember(list) {
+                listOf(S.LiveNow to list.filter { it.state == "in" }, S.ComingUp to list.filter { it.state == "pre" }, S.Finished to list.filter { it.state == "post" }).filter { it.second.isNotEmpty() }
+            }
+            val state = rememberLazyListState()
+            MatchStage(main, Modifier.fillMaxWidth().padding(horizontal = SIDE).height(218.dp)) {
                 TvBtn(if (main.state == "in") S.WatchMatch.t else S.OpenChannel.t, R.drawable.ic_play, main = true, modifier = Modifier.focusRequester(watch)) { open(main) }
                 TvBtn(S.FourMatches.t, R.drawable.ic_grid) { nav.go(Screen.Four) }
             }
-            Text(S.MatchesToday.t, style = head(17), modifier = Modifier.padding(start = SIDE, end = SIDE, top = 22.dp, bottom = 12.dp))
-            val density = LocalDensity.current
-            CompositionLocalProvider(LocalBringIntoViewSpec provides remember(density) { KeepNext(with(density) { 150.dp.toPx() }) }) {
-                LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(list, key = { it.id }) { m -> MatchCard(m, onFocus = { picked = m.id }) { open(m) } }
+            // The main match stays in sight; the rows move under it.
+            CompositionLocalProvider(LocalBringIntoViewSpec provides remember(density) { PinRow(with(density) { 48.dp.toPx() }) }) {
+                LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp), state = state, contentPadding = PaddingValues(bottom = 90.dp)) {
+                    items(rows, key = { it.first.name }) { (title, of) ->
+                        Row(Modifier.padding(start = SIDE, end = SIDE, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(title.t, style = head(16))
+                            Spacer(Modifier.width(10.dp))
+                            Text("${of.size}", style = txt(14, true, K.Text3))
+                        }
+                        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(density) { KeepNext(with(density) { 150.dp.toPx() }) }) {
+                            LazyRow(contentPadding = PaddingValues(horizontal = SIDE), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                items(of, key = { it.id }) { m -> MatchCard(m, onFocus = { picked = m.id }) { open(m) } }
+                            }
+                        }
+                    }
                 }
             }
-            Text(S.ScheduleKsaTime.t, style = txt(12, color = K.Text3), modifier = Modifier.padding(horizontal = SIDE, vertical = 12.dp))
         }
         asking?.let { m ->
             MatchChannelPicker(m, { ch ->
