@@ -1,12 +1,12 @@
 {
   "ar": [
-    "الضغط على المباراة يفتح قناتها، وإذا كانت غير معروفة تختارها من قنواتك الرياضية ونحفظ اختيارك.",
-    "صفحة المباريات مرتبة: المباشر، ثم القادمة، ثم المنتهية، والبطولات الكبيرة أول.",
-    "بحث جديد أسرع، وبنر المباراة بألوان الفريقين، وبلاطات القنوات بألوان شعاراتها."
+    "إصلاح تسجيل الدخول: كلمة المرور تظهر وأنت تكتبها، والكيبورد ما عاد يغطيها.",
+    "التنقل من خانات الكتابة لزر الدخول يشتغل مع كل الريموتات.",
+    "الأرقام العربية في اسم المستخدم وكلمة المرور صارت مقبولة."
   ],
   "en": [
-    "Pressing a match opens its channel; when it isn't known, pick it from your sports channels and it is kept.",
-    "The matches page in order: live, coming up, finished, with the big competitions first.",
-    "A new, quicker search, a match banner in both teams' colours, and channel tiles in their logos' colours."
+    "Sign-in fixed: the password shows as you type it, and the keyboard no longer covers it.",
+    "Moving from the fields to the sign-in button works with every remote.",
+    "Arabic digits in the username and password are accepted."
   ]
 }
