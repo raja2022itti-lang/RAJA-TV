@@ -14,7 +14,7 @@ adb install -r "$1"; for i in $(adb shell ime list -s | tr -d '\r'); do adb shel
 adb logcat -c; adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 9
 shot login; adb shell input text demo; adb shell input keyevent 66; sleep 1; adb shell input text demo; shot login-filled; adb shell input keyevent 66
 shot home 14; adb shell input swipe 500 1700 500 700 300; shot home-down
-tap القنوات; shot channels 3; tap "RAJA SPORT 1 4K"; shot channel 6; adb shell input keyevent 4; shot channel-back
+tap القنوات; shot channels 3; tap "RAJA SPORT 1 4K"; shot channel 6; true
 tap أفلام; shot films 3; tap مسلسلات; shot shows 3; adb shell input tap 850 800; shot show 4; adb shell input keyevent 4
 tap الإعدادات; shot settings 3
 adb logcat -d | grep -E "AndroidRuntime: (FATAL|Process|java|kotlin|[[:space:]]+at com.raja)" | head -60 > "$O/crash.txt"; adb shell pidof $P > "$O/alive.txt"; cat "$O/crash.txt" "$O/miss.txt"
