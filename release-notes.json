@@ -1,10 +1,10 @@
 {
   "ar": [
-    "التلفزيون: الواجهة الجديدة بشريط أقسام فوق، والبث المباشر في شاشة وحدة، وصفحة لمباريات اليوم.",
-    "الجوال: رجع للشكل السابق."
+    "الضغط على المباراة يفتح قناتها حتى لو اسمها مكتوب بشكل مختلف في اشتراكك.",
+    "إذا كانت قناة المباراة غير معروفة، تطلع لك قنواتك الرياضية تختار منها، ونحفظ اختيارك."
   ],
   "en": [
-    "TV: the new interface with sections along the top, live TV on one screen, and a page for today's matches.",
-    "Phone: back to its previous look."
+    "Pressing a match opens its channel however your subscription spells it.",
+    "When a match's channel isn't known, pick it from your sports channels; your choice is kept."
   ]
 }

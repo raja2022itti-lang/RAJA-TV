@@ -21,10 +21,15 @@ tab() { fresh; k $UP; for i in $(seq 1 "$1"); do k $LT; done; k $OK; }
 shot home-match 14; sleep 7; shot home-title 1
 k $DN; shot home-matches; k $LT; shot home-matches2; k $DN $LT; shot home-channels; k $DN $LT $LT $LT $LT; shot home-films; k $DN; shot home-shows
 k $BK; shot home-back; k $UP; shot bar 1
-tab 2; shot matches 3; k $DN $LT; shot second; k $OK; shot second-channel 5; k $BK; sleep 3
-k $DN $LT $LT; shot third; k $OK; shot picker 3; k $LT; k $RT; shot picker-side; k $DN $DN; shot picker-down; k $BK; shot picker-back
-k $DN; shot picker-back-dn; tab 2; k $DN $LT $LT $OK; sleep 3; k $DN $OK; shot picked 6; k $BK; sleep 3; shot after-picked; k $DN $LT $LT $OK; shot picked-again 5
-fresh; k $DN $LT $LT; shot home-third; k $OK; shot home-picked 5
+tab 1; shot live 3; k $DN $DN; shot live-cat; k $LT; shot live-channel 5; k $DN $DN; shot live-channel3 5
+k $OK; shot player 2; k $OK; shot player-list; k $BK; shot player-closed; k $BK; shot live-again 4; k $LT; shot live-buttons; k $BK; shot live-back
+tab 2; shot matches 3; k $DN $LT; shot matches-second; k $OK; shot match-channel 4; k $BK; shot matches-return 3; k $LT $OK; shot four 3
+tab 3; shot films 3; k $LT $LT; shot films-cat; k $DN $LT $LT; shot films-grid; k $DN $DN $DN; shot films-deep
+k $OK; shot film 4; k $DN; shot film-similar; k $UP $OK; shot film-playing 45; k $BK; sleep 1; who after-film; k $BK; shot film-resume 3; k $BK; shot films-return 3; k $BK; shot films-top
+tab 4; shot series 3; k $DN $OK; shot show 4; who show; k $DN; who show-dn; k $DN; who show-dn2; shot show-dn; k $LT; who show-dn-lt; shot show-episode; k $OK; sleep 45; k $BK; sleep 1; k $BK; shot show-resume 3
+tab 5; shot downloads 2
+tab 7; shot settings 2; k $DN $DN $DN $DN; shot settings-play; k $LT $OK; shot settings-switch
+fresh; shot home-continue 2; k $DN; shot home-continue2; k $UP $UP $LT $LT $LT $LT $LT $LT $OK; shot search 2
 adb logcat -d | grep -E "AndroidRuntime: (FATAL|Process|java|kotlin|[[:space:]]+at com.raja)" | head -80 > "$O/crash.txt"
 adb shell pidof $P > "$O/alive.txt"; cat "$O/crash.txt" "$O/alive.txt"
 cd "$O" && for f in *.png; do convert "$f" -resize 1280x -quality 85 "${f%.png}.jpg" && rm "$f"; done; ls
