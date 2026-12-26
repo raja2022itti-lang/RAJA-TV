@@ -195,7 +195,10 @@ fun TvHome(state: HomeState) {
     LaunchedEffect(at, slides.size, down) {
         step.snapTo(0f)
         if (slides.size < 2 || down) return@LaunchedEffect
-        step.animateTo(1f, tween(9_000, easing = LinearEasing))
+        // Timed by the clock: with the TV's animations turned off, the line fills at once and the banner still waits.
+        val line = launch { step.animateTo(1f, tween(9_000, easing = LinearEasing)) }
+        delay(9_000)
+        line.cancel()
         at = (at + 1) % slides.size
     }
     fun atBanner() {
@@ -258,6 +261,8 @@ fun TvHome(state: HomeState) {
         val pin = remember(density) { PinRow(with(density) { 46.dp.toPx() }) }
         val sideways = remember(density) { KeepNext(with(density) { 150.dp.toPx() }) }
         val list = rememberLazyListState(rows.indexOfFirst { it.id == back }.coerceAtLeast(0))
+        // Under the banner it is always the first row that shows, also when one arrives later above it.
+        LaunchedEffect(down, rows.map { it.id }) { if (!down) list.scrollToItem(0) }
         CompositionLocalProvider(LocalBringIntoViewSpec provides pin) {
             LazyColumn(
                 Modifier
@@ -347,6 +352,7 @@ private fun BannerText(s: Slide) {
             Text(m.home.name, style = head(30), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (m.state == "in") {
                 Text(m.home.score.ifBlank { "0" }, style = head(40, K.Accent))
+                Box(Modifier.width(12.dp).height(3.dp).background(K.Text3))
                 Text(m.away.score.ifBlank { "0" }, style = head(40, K.Accent))
             } else Text("×", style = head(26, K.Text3))
             Text(m.away.name, style = head(30), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))

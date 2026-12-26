@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
@@ -88,6 +89,7 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    val language = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         settle(first)
     }
@@ -127,7 +129,7 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
         ) {
             if (!adding) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Btn(S.OtherLanguage.t) { Lang.set(if (Lang.en) "ar" else "en") }
+                    Btn(S.OtherLanguage.t, modifier = Modifier.focusRequester(language)) { Lang.set(if (Lang.en) "ar" else "en") }
                 }
             } else {
                 Text(S.AddUserTitle.t, style = txt(22, true, K.Accent))
@@ -135,7 +137,7 @@ fun LoginScreen(adding: Boolean = false, onDone: () -> Unit) {
             Text(S.LoginHint.t, style = txt(16, color = K.Text2))
             // A saved account could not be opened safely (lost key or damaged data): nothing of it is shown.
             if (Repo.store.signInAgain) Text(S.SignInAgain.t, style = txt(15, true, K.Accent))
-            Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first)) { user = it }
+            Field(S.Username.t, user, KeyboardType.Text, modifier = Modifier.focusRequester(first).focusProperties { if (!adding) up = language }) { user = it }
             PasswordField(pass, showPass, { pass = it }, { submit() }) { showPass = !showPass }
             ShowPasswordBox(showPass) { showPass = !showPass }
             TvBtn(if (busy) S.SigningIn.t else S.SignIn.t, main = true, modifier = Modifier.fillMaxWidth()) { submit() }

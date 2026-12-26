@@ -22,7 +22,7 @@ object Lang {
 
     fun init(s: Store) {
         store = s
-        code = s.language ?: if (Locale.getDefault().language == "en") "en" else "ar"
+        code = s.language ?: if (Locale.getDefault().language == "en" && !com.raja.tv.BuildConfig.UITEST) "en" else "ar"
     }
 
     fun set(c: String) {

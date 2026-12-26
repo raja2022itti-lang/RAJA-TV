@@ -68,6 +68,7 @@ jobs:
           arch: x86
           profile: tv_1080p
           ram-size: 3072M
+          disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash .github/uitest/walk.sh "$RUNNER_TEMP/uitest.apk"
       - name: Keep the pictures

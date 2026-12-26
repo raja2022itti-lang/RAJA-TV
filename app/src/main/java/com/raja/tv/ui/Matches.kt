@@ -213,24 +213,23 @@ private fun TeamSide(t: Panel.Side, modifier: Modifier, start: Boolean) {
 @Composable
 internal fun Badge(t: Panel.Side, size: androidx.compose.ui.unit.Dp = 46.dp) {
     // The team's logo when it loads (kept by the image cache); its colour and short name until then or without one.
-    var shown by remember(t.logo) { mutableStateOf(false) }
-    val bg = if (shown) Color.White else colorOf(t.color) ?: K.Surface2
+    var failed by remember(t.logo) { mutableStateOf(t.logo.isBlank()) }
+    val bg = if (!failed) Color.White else colorOf(t.color) ?: K.Surface2
     val light = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) > 0.6f
     Box(
         Modifier.size(size).clip(CircleShape).background(bg),
         contentAlignment = Alignment.Center
     ) {
-        if (!shown) Text(
+        if (failed) Text(
             t.code.ifBlank { t.name.take(3) }.take(4).uppercase(),
             style = txt((size.value * 0.28f).toInt(), true, if (light) Color.Black else Color.White),
             maxLines = 1
         )
-        if (t.logo.isNotBlank()) coil.compose.AsyncImage(
+        if (!failed) coil.compose.AsyncImage(
             model = t.logo,
             contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-            onSuccess = { shown = true },
-            onError = { shown = false },
+            onError = { failed = true },
             modifier = Modifier.size(size * 0.74f)
         )
     }
