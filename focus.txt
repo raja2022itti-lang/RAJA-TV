@@ -1,0 +1,5 @@
+text="" class="android.view.View" bounds="[1525,470][1848,566]" text="كمّل من 0:45" class="android.widget.TextView" bounds="[1561,490][1756,546]"  <- after-film
+text="" class="android.view.View" bounds="[1416,470][1848,566]" text="شاهد من أول حلقة" class="android.widget.TextView" bounds="[1452,490][1756,546]"  <- show
+text="" class="android.view.View" bounds="[1697,577][1848,673]" text="الموسم 1" class="android.widget.TextView" bounds="[1723,606][1822,644]"  <- show-dn
+text="" class="android.view.View" bounds="[1485,672][1859,882]" text="الحلقة 1" class="android.widget.TextView" bounds="[1767,890][1848,923]" text="" class="android.view.View" bounds="[1120,678][1472,876]"  <- show-dn2
+text="" class="android.view.View" bounds="[1109,672][1483,882]" text="الحلقة 2" class="android.widget.TextView" bounds="[1391,890][1472,926]" text="" class="android.view.View" bounds="[744,678][1096,876]"  <- show-dn-lt
