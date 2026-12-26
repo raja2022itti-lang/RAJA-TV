@@ -330,7 +330,7 @@ export class PanelApp {
             "cache-control": "no-store, max-age=0",
             "x-frame-options": "DENY",
             // Which panel this is (to check that a deploy reached it).
-            "x-panel-look": "raja-yellow",
+            "x-panel-look": "raja-colours",
             "referrer-policy": "no-referrer",
           },
         });

@@ -668,3 +668,19 @@ test("loyalty: invite codes, rewards as free days or balance, each once", async 
   assert.equal(d.customers.find((c) => c.id === a.id).balance, 38);
   assert.equal((await call(app, "POST", "/admin/api/ref-pct", { pct: 10 })).status, 200);
 });
+
+test("the admin page: its script parses, every page has a place in the menu, and the ads' pictures are there", async () => {
+  const { existsSync } = await import("node:fs");
+  const { PAGE } = await import("../src/page.js");
+  const js = PAGE.split("<script>")[1].split("</script>")[0];
+  new Function(js);
+  const pick = (name) => new Function("return " + js.match(new RegExp("var " + name + " = ([\\s\\S]*?);\\n"))[1])();
+  const tabs = pick("TABS").map((t) => t[0]), meta = pick("META"), nav = pick("NAV").map((n) => n[0]);
+  assert.deepEqual([...tabs].sort(), Object.keys(meta).sort());
+  for (const k of tabs) assert.ok(nav.includes(meta[k].g), k);
+  for (const k of pick("POSTER_TABS")) assert.equal(meta[k].g, "posters");
+  const pal = pick("PAL");
+  assert.ok(pal.length >= 8); // a set of eight never repeats a palette
+  for (const p of pal) for (const h of [...p.g, p.ink, p.a, p.on, p.b, p.p, p.po, ...p.t]) assert.match(h, /^#[0-9A-F]{6}$/);
+  for (const n of js.match(/var AD_ART = (\[[^\]]*\])/)[1].match(/[a-z]+/g)) assert.ok(existsSync(new URL("../public/ad-art/" + n + ".webp", import.meta.url)), n);
+});

@@ -1,10 +1,10 @@
-// The admin page (one file, no outside scripts), in RAJA TV's black and yellow. Keep it free of backticks and dollar-brace.
+// The admin page (one file, no outside scripts). Keep it free of backticks and dollar-brace.
 export const PAGE = String.raw`<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070708">
+<meta name="theme-color" content="#11121D">
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <meta name="robots" content="noindex">
@@ -14,71 +14,138 @@ export const PAGE = String.raw`<!doctype html>
 @font-face{font-family:RAJA-sans;src:url(/offer-fonts/sans.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:RAJA-amiri;src:url(/offer-fonts/amiri.woff2) format("woff2");font-weight:100 900;font-display:swap}
 
-/* RAJA TV's look: black and yellow, like the app. */
-:root{--bg:#070708;--s1:#121214;--s2:#1d1c1a;--line:#2e2a1a;--acc:#FFD000;--on-acc:#171300;--t1:#f2f4fa;--t2:#cbcbcb;--t3:#8a8a86;--red:#ff5a5f;--gold:#ffb340;--green:#3ddc84;--r:14px}
+/* RAJA Panel's look: an ink-blue night, the falcon's gold for what you press, and a colour of its own for each section. */
+:root{--bg:#11121D;--s1:#1B1D2C;--s2:#262940;--line:rgba(255,255,255,.09);--acc:#FFCB1F;--on-acc:#1D1400;--t1:#F5F6FC;--t2:#BEC2D8;--t3:#8A8FAB;--red:#FF6476;--gold:#FFB340;--green:#3DDC97;--r:18px;--c:#FFCB1F;--head:RAJA-kufi,-apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--t1);font:16px/1.5 -apple-system,"SF Arabic","Segoe UI",Tahoma,sans-serif}
-body{padding:0 0 calc(84px + env(safe-area-inset-bottom))}
+html,body{margin:0;background:var(--bg);color:var(--t1);font:16px/1.55 -apple-system,"SF Arabic",RAJA-sans,"Segoe UI",Tahoma,sans-serif}
+body{padding:0 0 calc(92px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
+button{touch-action:manipulation}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:760px;margin:0 auto;padding:16px}
-header{position:sticky;top:0;z-index:5;background:rgba(7,7,8,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-header .wrap{display:flex;align-items:center;gap:10px;padding-top:calc(12px + env(safe-area-inset-top));padding-bottom:12px}
-.logo{font-weight:800;font-size:20px;letter-spacing:.5px;display:flex;align-items:center;gap:8px;direction:ltr}.logo b{color:var(--acc)}
+header{position:sticky;top:0;z-index:5;background:rgba(17,18,29,.93);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+header .wrap{display:flex;align-items:center;gap:10px;padding-top:calc(10px + env(safe-area-inset-top));padding-bottom:10px;min-height:58px}
+.logo{font-weight:800;font-size:19px;display:flex;align-items:center;gap:8px;direction:ltr}.logo b{color:var(--acc)}
 .logo img{height:34px;width:auto}
 .brand{display:block;width:200px;max-width:70%;margin:0 auto 4px}
-body{background:radial-gradient(900px 500px at 90% -10%,rgba(255,208,0,.10),transparent 60%) var(--bg) fixed}
+.back{display:flex;align-items:center;gap:6px;background:var(--s2);border:0;border-radius:99px;padding:8px 14px 8px 16px;font-weight:700;font-size:14px;min-height:40px;cursor:pointer}
 .sp{flex:1}
-h2{font-size:18px;margin:22px 0 10px}
+h1,h2{font-family:var(--head);line-height:1.4}
+h2{font-size:18px;font-weight:800;margin:26px 0 10px}
 .muted{color:var(--t2)}.small{font-size:13px}.dim{color:var(--t3)}
-.card{background:var(--s1);border:1px solid rgba(255,208,0,.16);border-radius:var(--r);padding:14px}
-.stack>*+*{margin-top:10px}
+.card{background:var(--s1);border-radius:var(--r);padding:16px}
+.stack>*+*{margin-top:12px}
+.card.stack>code{display:block}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-label{display:block;font-size:13px;color:var(--t2);margin:0 0 4px}
-input,select,textarea{width:100%;background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:12px;outline:none;min-height:46px}
+label{display:block;font-size:13px;color:var(--t2);margin:0 0 5px}
+input,select,textarea{width:100%;background:var(--s2);border:1.5px solid transparent;border-radius:14px;padding:12px 14px;outline:none;min-height:48px}
 input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+input::placeholder,textarea::placeholder{color:var(--t3)}
+input[type=radio],input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0;flex:none;accent-color:var(--acc)}
+input[type=range]{padding:0;background:none;border:0;accent-color:var(--acc);min-height:40px}
+input[type=color]{padding:4px;height:48px}
 input[dir=ltr],textarea[dir=ltr]{text-align:left}
 textarea{min-height:150px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:14px}
-.btn{border:0;border-radius:12px;padding:11px 16px;background:var(--s2);border:1px solid var(--line);cursor:pointer;min-height:44px;font-weight:600}
-.btn.acc{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.btn{border:0;border-radius:14px;padding:11px 16px;background:rgba(255,255,255,.09);cursor:pointer;min-height:46px;font-weight:700}
+.btn.acc{background:var(--acc);color:var(--on-acc)}
 .btn.red{color:var(--red)}
-.btn.sm{padding:7px 11px;min-height:36px;font-size:14px}
+.btn.sm{padding:8px 13px;min-height:40px;font-size:14px;border-radius:12px}
 .btn.full{width:100%}
 .btn:disabled{opacity:.5}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:12px;text-align:center}
-.stat b{display:block;font-size:24px}
-.stat.g b{color:var(--green)}.stat.r b{color:var(--red)}
-.cust{display:flex;flex-direction:column;gap:8px}
-.cust .top{display:flex;align-items:center;gap:8px}
-.cust .nm{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip{font-size:12px;border-radius:99px;padding:2px 9px;background:var(--s2);color:var(--t2);white-space:nowrap}
-.chip.ok{background:rgba(61,220,132,.15);color:var(--green)}
-.chip.off{background:rgba(255,84,112,.15);color:var(--red)}
-.chip.soon{background:rgba(255,201,74,.15);color:var(--gold)}
-.kv{font-size:14px;color:var(--t2);display:flex;gap:12px;flex-wrap:wrap}
-.kv code{color:var(--t1);font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:embed}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:rgba(14,14,15,.97);border-top:1px solid var(--line);display:flex;overflow-x:auto;scrollbar-width:none;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-nav.tabs button{flex:1 0 auto;min-width:44px;background:none;border:0;padding:8px 0;border-radius:10px;color:var(--t2);font-size:10px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;font-weight:600;cursor:pointer}
-nav.tabs button i{display:block;font-style:normal;font-size:20px;line-height:1.2}
-nav.tabs button.on{color:var(--acc);background:rgba(255,208,0,.10)}
-.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:var(--s1);border-radius:20px 20px 0 0;width:100%;max-width:760px;max-height:92vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));background:var(--t1);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:30;max-width:90vw;text-align:center}
-.err{background:rgba(255,84,112,.12);border:1px solid rgba(255,84,112,.4);color:#ffd5dc;border-radius:12px;padding:10px 12px;font-size:14px}
-.ok{background:rgba(61,220,132,.10);border:1px solid rgba(61,220,132,.4);border-radius:12px;padding:10px 12px;font-size:14px}
+.btn:active,.tile:active,.num:active,.li:active{transform:scale(.98)}
+.hero{position:relative;overflow:hidden;border-radius:24px;padding:18px 20px;margin-bottom:14px;background:var(--c);color:#fff;display:flex;align-items:center;gap:12px}
+.hero:before,.hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.14)}
+.hero:before{width:170px;height:170px;left:-46px;top:-60px}.hero:after{width:96px;height:96px;left:92px;bottom:-58px}
+.hero>*{position:relative;z-index:1}
+.hero h1{margin:0;font-size:22px;font-weight:900}.hero p{margin:3px 0 0;font-size:14px;line-height:1.6}
+.hero i{font-style:normal;font-size:44px;line-height:1;margin-inline-start:auto}
+.hero.ink{color:#1D1400}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.num{border:0;border-radius:20px;padding:14px 16px;text-align:start;cursor:pointer;background:var(--k);color:var(--ki,#fff);min-height:92px;display:flex;flex-direction:column;justify-content:space-between}
+.num b{font:900 34px/1.1 var(--head)}.num span{font-size:14px;font-weight:700}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;overflow:hidden;border:0;border-radius:22px;padding:16px;min-height:138px;text-align:start;cursor:pointer;background:var(--k);color:#fff;display:flex;flex-direction:column;justify-content:flex-end}
+.tile:before{content:"";position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.15);left:-26px;top:-34px}
+.tile i{position:absolute;left:14px;top:12px;font-style:normal;font-size:40px;line-height:1}
+.tile b{font:900 18px/1.5 var(--head)}.tile span{font-size:13px;line-height:1.5}
+.pills{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 14px;padding:2px 16px}
+.pills::-webkit-scrollbar{display:none}
+.pill{flex:none;border:0;border-radius:99px;padding:9px 15px;min-height:42px;background:var(--s1);color:var(--t2);font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap}
+.pill.on{background:var(--k,var(--acc));color:var(--ki,#fff)}
+.pill b{font-weight:800;margin-inline-start:5px}
+.seg{display:flex;background:var(--s1);border-radius:16px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:none;border-radius:12px;min-height:44px;padding:6px 4px;font-weight:700;font-size:14px;color:var(--t2);cursor:pointer}
+.seg button.on{background:var(--c);color:#fff}
+.lst{background:var(--s1);border-radius:20px;overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:13px 14px;min-height:60px;text-align:start;cursor:pointer;color:var(--t1);text-decoration:none;font-weight:700}
+.li+.li{border-top:1px solid var(--line)}
+.li i{flex:none;width:40px;height:40px;border-radius:13px;background:var(--k,var(--s2));display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px}
+.li div{flex:1;min-width:0}.li small{display:block;font-weight:500;font-size:13px;color:var(--t2);line-height:1.5}
+.li:after{content:"‹";color:var(--t3);font-size:24px;line-height:1}
+.li .n{background:var(--red);color:#2A0308;border-radius:99px;min-width:26px;padding:2px 8px;font-size:13px;font-weight:800;text-align:center}
+.cust{display:flex;flex-direction:column;gap:10px}
+.cust .top{display:flex;align-items:center;gap:12px}
+.av{flex:none;width:46px;height:46px;border-radius:16px;display:flex;align-items:center;justify-content:center;font:900 20px var(--head);background:#1E7F5A;color:#fff}
+.k-soon .av{background:#B36A00}.k-off .av{background:#A32B3F}
+.cust .nm{font-weight:800;flex:1;min-width:0;line-height:1.5}
+.cust .nm span{display:block;font-weight:500;font-size:13px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cust .left{display:flex;justify-content:space-between;gap:10px;font-size:14px;background:var(--s2);border-radius:12px;padding:9px 12px}
+.cust .left b{color:var(--green)}.k-soon .left b{color:var(--gold)}.k-off .left b{color:var(--red)}
+.chip{font-size:12.5px;border-radius:99px;padding:3px 10px;background:rgba(255,255,255,.08);color:var(--t2);white-space:nowrap;font-weight:600}
+.chip.ok{background:rgba(61,220,151,.16);border:0;color:var(--green);padding:3px 10px}
+.chip.off{background:rgba(255,100,118,.16);color:var(--red)}
+.chip.soon{background:rgba(255,179,64,.16);color:var(--gold)}
+.kv{font-size:14px;color:var(--t2);display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center}
+.kv code,.chip code{color:var(--t1);font-family:ui-monospace,Menlo,monospace;direction:ltr;unicode-bidi:embed}
+.acts{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;background:#1B1D2C;display:flex;justify-content:center;padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+nav.tabs button{position:relative;flex:1;max-width:150px;background:none;border:0;padding:6px 0 4px;color:var(--t3);font-size:12px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:54px}
+nav.tabs svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button.on{color:var(--acc)}
+nav.tabs button.on svg{fill:rgba(255,203,31,.22)}
+nav.tabs em{position:absolute;top:0;left:calc(50% + 6px);font-style:normal;background:var(--red);color:#2A0308;border-radius:99px;min-width:20px;padding:0 5px;font-size:12px;line-height:20px;font-weight:800}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(min-width:620px){.pgrid{grid-template-columns:repeat(3,1fr)}.tiles,.nums{grid-template-columns:repeat(4,1fr)}}
+.pt{border:0;background:none;padding:0;cursor:pointer;display:block;width:100%}
+.pt img{display:block;width:100%;border-radius:18px;background:var(--s2);aspect-ratio:9/16;object-fit:cover}
+.pc .row{margin-top:8px;gap:6px;flex-wrap:nowrap}.pc .btn{flex:1;padding:8px 4px;min-height:42px;font-size:13px}
+.view img{display:block;margin:0 auto;max-width:100%;max-height:62vh;border-radius:18px}
+.view pre{white-space:pre-line;font:inherit;font-size:14px;background:var(--s2);border-radius:14px;padding:12px;margin:0;max-height:150px;overflow:auto}
+details.help,details.fold{background:var(--s1);border-radius:16px;margin-bottom:12px}
+details.help{background:none}
+details>summary{cursor:pointer;list-style:none;font-weight:700;display:flex;align-items:center;gap:8px;min-height:44px}
+details>summary::-webkit-details-marker{display:none}
+details.help>summary{font-size:14px;color:var(--t2);min-height:36px}
+details.help>div{font-size:14px;color:var(--t2);background:var(--s1);border-radius:14px;padding:12px 14px}
+details.fold>summary{padding:8px 16px;min-height:56px}
+details.fold>summary:after{content:"⌄";margin-inline-start:auto;font-size:22px;line-height:1;color:var(--t3);transform:translateY(-4px)}
+details.fold[open]>summary:after{transform:rotate(180deg) translateY(-2px)}
+details.fold>.in{padding:0 16px 16px}
+.card details.fold{background:var(--s2)}
+.sheet-bg{position:fixed;inset:0;background:rgba(6,6,14,.72);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--s1);border-radius:26px 26px 0 0;width:100%;max-width:760px;max-height:92vh;overflow:auto;padding:12px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet:before{content:"";display:block;width:42px;height:5px;border-radius:9px;background:var(--s2);margin:0 auto 12px}
+.sheet h2{margin-top:0}.sheet .card{background:var(--s2)}.sheet .lst{background:var(--s2)}
+.sheet .li i{background:var(--s1)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(104px + env(safe-area-inset-bottom));background:var(--t1);color:var(--bg);padding:11px 18px;border-radius:22px;font-weight:700;z-index:30;width:max-content;max-width:90vw;text-align:center}
+.err{background:rgba(255,100,118,.14);color:#FFD5DB;border-radius:14px;padding:11px 14px;font-size:14px}
+.ok{background:rgba(61,220,151,.13);border-radius:14px;padding:11px 14px;font-size:14px}
 .center{min-height:80vh;display:flex;align-items:center;justify-content:center}
 .toggle{display:flex;align-items:center;gap:10px;font-size:15px}
-.toggle input{width:22px;height:22px;min-height:0;accent-color:var(--acc)}
 .hidden{display:none!important}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wait{display:flex;align-items:center;gap:12px}
+.wait:before{content:"";flex:none;width:22px;height:22px;border-radius:50%;border:3px solid var(--s2);border-top-color:var(--acc);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
 @media(max-width:420px){.grid2{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:4s!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app"></div>
 <script>
 "use strict";
-var S = { data: null, tab: "customers", q: "", server: "", status: "" };
+var S = { data: null, tab: "home", sec: "", q: "", server: "", status: "" };
 var app = document.getElementById("app");
 
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); }
@@ -182,19 +249,104 @@ function ago(ms){
   return "قبل " + Math.floor(h / 24) + " يوم";
 }
 
+// ------------------------------------------------------------ the pages: five in the bar, the rest inside them
+// Every page: its key, emoji and name. [META]: the bar page it sits under, its colour and one line about it.
+var TABS = [["home","🏠","الرئيسية"],["customers","👥","العملاء"],["add","➕","عميل جديد"],["requests","📩","الطلبات"],["posters","🖼️","البوسترات"],["matches","⚽","المباريات"],["fresh","🎬","جديد السيرفرات"],["ads","📣","دعاية"],["offers","🔥","عروض وخصومات"],["discountStudio","🎨","استوديو العروض والخصومات"],["features","✨","ميزات التطبيق"],["servers","🖥️","السيرفرات"],["unknown","❓","أعمال بدون دولة"],["settings","⚙️","المزيد"]];
+var META = {
+  home: { g: "home", c: "#FFCB1F" }, customers: { g: "customers", c: "#2F6BFF" }, add: { g: "customers", c: "#2F6BFF" }, requests: { g: "requests", c: "#0B7C89" },
+  posters: { g: "posters", c: "#7A3FF2" }, matches: { g: "posters", c: "#0B8A50", s: "بوستر لكل مباراة بالقناة والوقت" }, fresh: { g: "posters", c: "#7A3FF2", s: "أحدث الأفلام والمسلسلات" },
+  ads: { g: "posters", c: "#C24A05", s: "8 إعلانات لـ RAJA TV" }, offers: { g: "posters", c: "#D3204F", s: "عروض جاهزة ونسبة خصم" },
+  discountStudio: { g: "posters", c: "#1767D2", s: "صمّم عرضك بنفسك" }, features: { g: "posters", c: "#0C7F8C", s: "بوستر لكل ميزة مع نصه" },
+  servers: { g: "settings", c: "#2F6BFF" }, unknown: { g: "settings", c: "#7A3FF2" }, settings: { g: "settings", c: "#4A5080" }
+};
+var POSTER_TABS = ["matches", "fresh", "ads", "offers", "discountStudio", "features"];
+// The settings, each on a page of its own.
+var SECS = { prices: ["💰", "أسعار الاشتراكات", "الأسعار وعرض الجمعة", "#B36A00"], ref: ["🎁", "نظام الولاء", "النسبة ومكافآت الإحالات", "#D3204F"], dl: ["⬇️", "كود ورابط التحميل", "اللي يوصل للعميل في رسالته", "#0B8A50"],
+  rel: ["🚀", "إصدارات التطبيق", "الرجوع لنسخة سابقة", "#7A3FF2"], crash: ["🛠️", "أعطال التطبيق", "آخر توقفات عند العملاء", "#B0342B"], mv: ["📦", "نقل البيانات", "من لوحة قديمة لهذي اللوحة", "#4A5080"], pf: ["🔐", "كلمة سر المدير", "تغيير كلمة السر", "#4A5080"] };
+var NAV = [["home", "الرئيسية", '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5V14h4v5.5"/>'],
+  ["customers", "العملاء", '<circle cx="9" cy="8" r="3.6"/><path d="M2.5 20c.6-4 3-6 6.5-6s5.9 2 6.5 6"/><path d="M16 4.8a3.4 3.4 0 0 1 0 6.5M18.2 14.5c2 .8 3 2.6 3.3 5.5"/>'],
+  ["requests", "الطلبات", '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/>'],
+  ["posters", "البوسترات", '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m4.5 17.5 5-5 3.5 3.5 2.5-2.5 4.5 4.5"/>'],
+  ["settings", "المزيد", '<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>']];
+function tabOf(k){ return TABS.filter(function(t){ return t[0] === k; })[0]; }
+// Moving between pages keeps the address, so the phone's back swipe and a refresh stay in the panel.
+function readHash(){
+  var h = decodeURIComponent(location.hash.slice(1)).split("/");
+  S.tab = META[h[0]] ? h[0] : "home"; S.sec = S.tab === "settings" && SECS[h[1]] ? h[1] : "";
+}
+function go(tab, sec){
+  S.tab = tab; S.sec = sec || "";
+  try { history.pushState(null, "", "#" + tab + (sec ? "/" + sec : "")); } catch (e) {}
+  render(); window.scrollTo(0, 0);
+}
+window.addEventListener("popstate", function(){
+  document.querySelectorAll(".sheet-bg").forEach(function(s){ s.remove(); });
+  if (!S.data) return; readHash(); render(); window.scrollTo(0, 0);
+});
+readHash();
+function hero(emoji, title, sub, ink){ return '<div class="hero' + (ink ? ' ink' : '') + '"><div><h1>' + title + '</h1>' + (sub ? '<p>' + sub + '</p>' : '') + '</div><i>' + emoji + '</i></div>'; }
+function help(text, title){ return '<details class="help"><summary>ⓘ ' + (title || "كيف تشتغل؟") + '</summary><div>' + text + '</div></details>'; }
+function waiting(text){ return '<div class="card muted wait">' + text + '</div>'; }
+
 function render(){
-  var nreq = S.data.requests_new || 0;
-  var tabs = [["customers","👥","العملاء"],["add","➕","إضافة"],["requests","📩","الطلبات" + (nreq ? " (" + nreq + ")" : "")],["matches","⚽","المباريات"],["fresh","🎬","الجديد"],["unknown","❓","غير معروف"],["ads","📣","دعاية"],["offers","🔥","عروض"],["discountStudio","🎨","استوديو العروض والخصومات"],["features","✨","الميزات"],["servers","🖥️","السيرفرات"],["settings","⚙️","الإعدادات"]];
+  var m = META[S.tab], sec = S.tab === "settings" && S.sec, root = S.tab === m.g && !sec, nreq = S.data.requests_new || 0, y = window.scrollY, same = S.drawn === S.tab + "/" + S.sec;
   app.innerHTML =
-    '<header><div class="wrap"><div class="logo"><img src="/mark.webp" alt="">RAJA <b>Panel</b></div><div class="sp"></div>' +
+    '<header><div class="wrap">' + (root ? '<div class="logo"><img src="/mark.webp" alt="">RAJA <b>Panel</b></div>' : '<button class="back" id="back"><span aria-hidden="true">→</span> ' + tabOf(m.g)[2] + '</button>') + '<div class="sp"></div>' +
     '<span class="small muted" id="hc">' + counts() + '</span></div></header>' +
-    '<main class="wrap" id="main"></main>' +
-    '<nav class="tabs">' + tabs.map(function(t){
-      return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? "on" : "") + '"><i>' + t[1] + '</i>' + t[2] + '</button>';
+    '<main class="wrap" id="main" style="--c:' + (sec ? SECS[S.sec][3] : m.c) + '"></main>' +
+    '<nav class="tabs">' + NAV.map(function(t){
+      return '<button data-tab="' + t[0] + '" class="' + (m.g === t[0] ? "on" : "") + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + t[2] + '</svg>' + t[1] + (t[0] === "requests" && nreq ? '<em>' + nreq + '</em>' : '') + '</button>';
     }).join("") + '</nav>';
-  app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; render(); window.scrollTo(0,0); }; });
-  var main = document.getElementById("main");
-  ({ customers: viewCustomers, add: viewAdd, requests: viewRequests, matches: viewMatches, fresh: viewFresh, unknown: viewUnknown, ads: viewAds, offers: viewOffers, discountStudio: viewDiscountStudio, features: viewFeatures, servers: viewServers, settings: viewSettings })[S.tab](main);
+  app.querySelectorAll("nav.tabs button").forEach(function(b){ b.onclick = function(){ go(b.dataset.tab); }; });
+  if (!root) document.getElementById("back").onclick = function(){ go(m.g); };
+  var main = document.getElementById("main"), tab = S.tab, view = { home: viewHome, customers: viewCustomers, add: viewAdd, requests: viewRequests, posters: viewPosters, matches: viewMatches, fresh: viewFresh, unknown: viewUnknown, ads: viewAds, offers: viewOffers, discountStudio: viewDiscountStudio, features: viewFeatures, servers: viewServers, settings: viewSettings }[tab];
+  S.drawn = S.tab + "/" + S.sec;
+  if (POSTER_TABS.indexOf(tab) < 0){ view(main); if (same) window.scrollTo(0, y); return; }
+  // The poster pages: the way to the other ones on top, and the posters' font loaded before any is drawn.
+  main.innerHTML = '<div class="pills" id="pp">' + POSTER_TABS.map(function(k){ var t = tabOf(k); return '<button class="pill' + (k === tab ? ' on" style="--k:' + META[k].c : '') + '" data-go="' + k + '">' + t[1] + ' ' + (k === "discountStudio" ? "الاستوديو" : k === "fresh" ? "الجديد" : k === "offers" ? "عروض" : k === "features" ? "الميزات" : t[2]) + '</button>'; }).join("") + '</div><div id="pv" style="min-width:0">' + waiting("جاري التجهيز…") + '</div>';
+  wireGo(main);
+  var on = main.querySelector(".pill.on"), bar = document.getElementById("pp"); if (on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
+  var pv = document.getElementById("pv"); posterFonts().then(function(){ if (document.body.contains(pv)) view(pv); });
+}
+function wireGo(root){ root.querySelectorAll("[data-go]").forEach(function(b){ b.onclick = function(){ var k = b.dataset.go.split("/"); if (b.dataset.st != null){ S.status = b.dataset.st; S.q = ""; S.server = ""; } go(k[0], k[1]); }; }); }
+function posterTiles(){ return '<div class="tiles">' + POSTER_TABS.map(function(k){ var t = tabOf(k); return '<button class="tile" style="--k:' + META[k].c + '" data-go="' + k + '"><i>' + t[1] + '</i><b>' + (k === "discountStudio" ? "استوديو العروض" : t[2]) + '</b><span>' + META[k].s + '</span></button>'; }).join("") + '</div>'; }
+function viewPosters(main){ main.innerHTML = hero("🖼️", "البوسترات", "اختر النوع، وكل بوستر جاهز للنشر في الحالة") + posterTiles(); wireGo(main); }
+
+// ------------------------------------------------------------ home: how things stand, what needs you, and the shortcuts
+function viewHome(main){
+  var n = { ok: 0, soon: 0, off: 0 }, cs = S.data.customers, soon = [];
+  cs.forEach(function(c){ var s = statusOf(c).k; n[s]++; if (s === "soon") soon.push(c); });
+  soon.sort(function(a, b){ return expOf(a) < expOf(b) ? -1 : 1; });
+  var refs = (S.data.referrals || []).filter(function(r){ return r.status === "pending"; }).length, req = S.data.requests_new || 0, day = "";
+  try { day = arDate(dayStr(0)); } catch (e) {}
+  var num = function(go1, st, v, t, k, ki){ return '<button class="num" style="--k:' + k + (ki ? ';--ki:' + ki : '') + '" data-go="' + go1 + '"' + (st == null ? '' : ' data-st="' + st + '"') + '><b>' + v + '</b><span>' + t + '</span></button>'; };
+  var todo = [];
+  if (req) todo.push('<button class="li" data-go="requests"><i style="--k:#0B7C89">📩</i><div>طلبات أفلام ومسلسلات<small>تنتظر ترسلها للمورد</small></div><span class="n">' + req + '</span></button>');
+  if (refs) todo.push('<button class="li" data-go="settings/ref"><i style="--k:#D3204F">🎁</i><div>مكافآت إحالة<small>اختر أيام مجانية أو رصيد</small></div><span class="n">' + refs + '</span></button>');
+  soon.slice(0, 5).forEach(function(c){ var d = daysLeft(c); todo.push('<button class="li" data-c="' + c.id + '"><i style="--k:#B36A00">⏳</i><div>' + esc(c.name || c.username) + '<small>' + (d === 0 ? "ينتهي اليوم" : d === 1 ? "ينتهي بكرة" : "ينتهي بعد " + d + " أيام") + ' · ' + esc(serverName(c.server_id)) + '</small></div></button>'); });
+  main.innerHTML = hero("🦅", "أهلاً بك", (day ? day + "<br>" : "") + (S.data.servers.length ? "عندك " + cs.length + " عميل على " + S.data.servers.length + " سيرفر" : "ابدأ بإضافة سيرفراتك من «المزيد»"), true) +
+    '<div class="nums">' + num("customers", "ok", n.ok, "فعّال", "#0B8A50") + num("customers", "soon", n.soon, "ينتهي خلال أسبوع", "#FFB340", "#2A1700") + num("customers", "off", n.off, "منتهي أو موقوف", "#C62F48") + num("requests", null, req, "طلبات جديدة", "#2F6BFF") + '</div>' +
+    '<button class="btn acc full" data-go="add" style="margin-top:12px;min-height:54px">➕ أضف عميل جديد</button>' +
+    '<h2>يحتاج انتباهك</h2>' + (todo.length ? '<div class="lst">' + todo.join("") + '</div>' + (soon.length > 5 ? '<button class="btn full" data-go="customers" data-st="soon" style="margin-top:8px">كل اللي ينتهون قريباً (' + soon.length + ')</button>' : '') : '<div class="card muted">كل شي تمام، ما فيه شي ينتظرك 👍</div>') +
+    '<h2>سوّ بوستر</h2>' + posterTiles();
+  wireGo(main);
+  main.querySelectorAll("[data-c]").forEach(function(b){ b.onclick = function(){ var c = cs.filter(function(x){ return x.id === +b.dataset.c; })[0]; S.q = c.username; S.status = S.server = ""; go("customers"); }; });
+}
+
+// ------------------------------------------------------------ made posters: a grid; a tap opens one large with its buttons
+// [o]: name (the files), texts (each poster's message, when it has one).
+function posterGrid(box, list, o){
+  box.innerHTML = '<div class="pgrid">' + list.map(function(u, i){
+    return '<div class="pc"><button class="pt" data-v="' + i + '" aria-label="فتح البوستر ' + (i + 1) + '"><img src="' + u + '" alt="بوستر ' + (i + 1) + '"></button><div class="row"><button class="btn acc" data-s="' + i + '">نشر</button>' + (o.texts && o.texts[i] ? '<button class="btn" data-t="' + i + '">نسخ النص</button>' : '') + '</div></div>'; }).join("") + '</div>';
+  var share = function(i){ var t = o.texts && o.texts[i]; if (t) copyText(t); shareCanvases([list[i]], o.name, t); };
+  box.querySelectorAll("[data-s]").forEach(function(b){ b.onclick = function(){ share(+b.dataset.s); }; });
+  box.querySelectorAll("[data-t]").forEach(function(b){ b.onclick = function(){ copyText(o.texts[+b.dataset.t], b); }; });
+  box.querySelectorAll("[data-v]").forEach(function(b){ b.onclick = function(){
+    var i = +b.dataset.v, t = o.texts && o.texts[i];
+    sheet('<div class="view stack"><img src="' + list[i] + '" alt="">' + (t ? '<pre>' + esc(t) + '</pre>' : '') + '<div class="row"><button class="btn acc" id="vs" style="flex:2">📤 نشر</button>' + (t ? '<button class="btn" id="vt" style="flex:1">نسخ النص</button>' : '') + '<button class="btn" id="vx">إغلاق</button></div></div>', function(sh, close){
+      sh.querySelector("#vx").onclick = close; sh.querySelector("#vs").onclick = function(){ share(i); }; if (t) sh.querySelector("#vt").onclick = function(){ copyText(t, this); };
+    });
+  }; });
 }
 
 // ------------------------------------------------------------ the servers' newest titles (WhatsApp posters)
@@ -257,8 +409,8 @@ var AR_COUNTRIES = [["سعودي","السعودية"],["كويتي","الكوي�
   ["سوداني","السودان"],["ليبي","ليبيا"],["تونسي","تونس"],["جزائري","الجزائر"],["مغربي","المغرب"],["موريتاني","موريتانيا"],
   ["صومالي","الصومال"],["جيبوتي","جيبوتي"],["قمري","جزر القمر"],["خليجي","خليجي (أكثر من دولة خليجية)"],["عربي مشترك","عربي مشترك"]];
 function viewUnknown(main){
-  main.innerHTML = '<h2>غير معروف</h2><div class="card small muted">هنا المسلسلات والبرامج العربية الجديدة اللي ما قدرنا نعرف دولتها: لا السيرفر يذكرها في قسمها، ولا لقيناها في ويكيبيديا أو Wikidata. هي أعمال عربية، بس دولتها غير معروفة. حدد دولتها وسنة إنتاجها، وتطلع في قناة «جديد الأفلام والمسلسلات» عند كل العملاء. لو ما تعرفها خلّها، وما يطلع شي غلط.</div>' +
-    '<div id="unk" class="stack" style="margin-top:12px"><div class="card muted">جاري التحميل…</div></div>';
+  main.innerHTML = hero("❓", "أعمال بدون دولة", "حدد دولتها وسنتها وتطلع في قناة «الجديد» عند العملاء") + help('هنا المسلسلات والبرامج العربية الجديدة اللي ما قدرنا نعرف دولتها: لا السيرفر يذكرها في قسمها، ولا لقيناها في ويكيبيديا أو Wikidata. هي أعمال عربية، بس دولتها غير معروفة. حدد دولتها وسنة إنتاجها، وتطلع في قناة «جديد الأفلام والمسلسلات» عند كل العملاء. لو ما تعرفها خلّها، وما يطلع شي غلط.') +
+    '<div id="unk" class="stack">' + waiting("جاري التحميل…") + '</div>';
   api("unknown").then(function(r){
     var box = document.getElementById("unk"); if (!box) return;
     var row = function(x, i, group){
@@ -281,14 +433,14 @@ function viewUnknown(main){
   }).catch(function(e){ var box = document.getElementById("unk"); if (box) box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 function viewFresh(main){
-  main.innerHTML = '<h2>جديد السيرفرات</h2><div class="small muted">أحدث الأفلام والمسلسلات في كل سيرفر، ومعها 5 بوسترات جاهزة لحالة الواتساب. تتجدد كل ساعة.</div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn sm" id="fnow">🔄 حدّث الحين</button></div><div id="fres" class="stack" style="margin-top:12px"><div class="card muted">جاري التجهيز…</div></div>';
+  main.innerHTML = hero("🎬", "جديد السيرفرات", "أحدث الأفلام والمسلسلات، وكل بوستر بألوان صورته") +
+    '<div id="fres" class="stack"></div><button class="btn full" id="fnow" style="margin-top:12px">🔄 اسحب الجديد الحين</button><div class="small dim" style="margin-top:6px;text-align:center">يتجدد لحاله كل ساعة</div>';
   document.getElementById("fnow").onclick = function(){ loadFresh(true); };
   loadFresh(false);
 }
 function loadFresh(force){
   var box = document.getElementById("fres");
-  box.innerHTML = '<div class="card muted">جاري سحب الجديد من السيرفرات… (ممكن ياخذ دقيقة)</div>';
+  box.innerHTML = waiting("جاري سحب الجديد من السيرفرات… (ممكن ياخذ دقيقة)");
   api("fresh" + (force ? "?force=1" : "")).then(function(r){
     F.data = r;
     if (!document.getElementById("fres")) return;
@@ -303,15 +455,17 @@ function loadFresh(force){
     logo.onload = logo.onerror = function(){
       Promise.all(five.map(function(o){ return loadImg(o.x.b || o.x.p || picOf(o.x)).then(function(img){ o.img = img; return o.x.b ? loadImg(o.x.p || picOf(o.x)).then(function(p){ o.poster = p; }) : (o.poster = img); }); })).then(function(){
         F.posters = five.map(function(o){ return keep(drawFresh(o, logo.complete && logo.naturalWidth ? logo : null)); });
-        var h = '<button class="btn acc full" id="fshare">📤 نشر 5 بوسترات للحالة</button><div class="small muted">آخر تحديث: ' + new Date(r.at).toLocaleTimeString("ar-SA", { hour: "numeric", minute: "2-digit" }) + '</div>' +
-          '<div class="row" style="gap:8px;overflow-x:auto">' + F.posters.map(function(c){ return '<img src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
+        var h = '<button class="btn acc full" id="fshare">📤 نشر الـ' + F.posters.length + ' كلها</button><div id="fgrid"></div>';
         if (missed) h += '<div class="card stack">' + missed + '</div>';
+        h += '<h2>كل سيرفر لحاله</h2>';
         r.servers.forEach(function(s, k){
-          h += '<div class="card stack"><div class="row"><b>🖥️ ' + esc(s.name) + '</b>' + (s.app ? '<span class="small muted">📱 من تطبيق عميل</span>' : '') + '<span class="sp"></span><button class="btn sm" data-sv="' + k + '">📤 نشر</button></div>' +
-            s.items.map(function(x, j){ return '<div class="row small" style="gap:6px;align-items:center"><span style="flex:1">' + (x.k === "movie" ? "🎬" : "📺") + ' ' + esc(x.n) + (x.se ? ' · م' + x.se + ' ح' + x.ep : '') + ' <span class="muted">' + esc(x.c || "") + '</span></span>' +
-              '<button class="btn sm" data-cv="' + k + ':' + j + '">🖼️ ' + (x.cv ? 'غيّر' : 'صورة') + '</button>' + (x.cv ? '<button class="btn sm" data-cx="' + k + ':' + j + '">✕</button>' : '') + '</div>'; }).join("") + '</div>';
+          h += '<details class="fold"' + (F.open === k ? ' open' : '') + ' data-k="' + k + '"><summary>🖥️ ' + esc(s.name) + ' <span class="chip">' + s.items.length + '</span>' + (s.app ? '<span class="small muted">من تطبيق عميل</span>' : '') + '</summary><div class="in stack"><button class="btn acc full" data-sv="' + k + '">📤 نشر بوسترات هذا السيرفر</button>' +
+            s.items.map(function(x, j){ return '<div class="row small" style="flex-wrap:nowrap"><span style="flex:1;min-width:0">' + (x.k === "movie" ? "🎬" : "📺") + ' <b>' + esc(x.n) + '</b>' + (x.se ? ' · م' + x.se + ' ح' + x.ep : '') + ' <span class="muted">' + esc(x.c || "") + '</span></span>' +
+              '<button class="btn sm" data-cv="' + k + ':' + j + '">' + (x.cv ? 'غيّر الصورة' : 'صورة') + '</button>' + (x.cv ? '<button class="btn sm" data-cx="' + k + ':' + j + '" aria-label="حذف الصورة">✕</button>' : '') + '</div>'; }).join("") + '</div></details>';
         });
         box.innerHTML = h;
+        posterGrid(document.getElementById("fgrid"), F.posters, { name: "RAJA-TV-new" });
+        box.querySelectorAll("details[data-k]").forEach(function(d){ d.ontoggle = function(){ if (d.open) F.open = +d.dataset.k; else if (F.open === +d.dataset.k) F.open = null; }; });
         document.getElementById("fshare").onclick = function(){ shareCanvases(F.posters, "RAJA-TV-new"); };
         var itemOf = function(v){ var p = v.split(":"); return r.servers[+p[0]].items[+p[1]]; };
         box.querySelectorAll("button[data-cv]").forEach(function(b){ b.onclick = function(){ pickCover(itemOf(b.dataset.cv), function(){ loadFresh(false); }); }; });
@@ -323,47 +477,127 @@ function loadFresh(force){
           var s = r.servers[+b.dataset.sv];
           b.disabled = true; b.textContent = "…";
           Promise.all(s.items.slice(0, 5).map(function(x){ return loadImg(x.b || x.p || picOf(x)).then(function(img){ return loadImg(x.p || picOf(x)).then(function(p){ return keep(drawFresh({ x: x, s: s, img: img, poster: p }, logo)); }); }); }))
-            .then(function(list){ b.disabled = false; b.textContent = "📤 نشر"; shareCanvases(list, "RAJA-TV-" + s.name); });
+            .then(function(list){ b.disabled = false; b.textContent = "📤 نشر بوسترات هذا السيرفر"; shareCanvases(list, "RAJA-TV-" + s.name); });
         }; });
       });
     };
     logo.src = "/mark.webp";
   }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
-// ---- advertising posters (1080×1920): a wall of the newest, new episodes, tonight's matches, subscribe, a server
+// ---- the posters' colours: twelve bright palettes (three-colour background, three accents), dealt so that the posters
+// of one set never share one. g: background from top to foot; ink/sub: text; a, b, p: accents (on, po: ink on a and p).
+var PF = "RAJA-kufi, -apple-system, \"SF Arabic\", \"Geeza Pro\", system-ui, sans-serif";
+var PAL = [
+  { n: "غروب", g: ["#FF6B35", "#E02D6B", "#4F1A94"], ink: "#FFFFFF", sub: "#FFE6DA", a: "#FFE14D", on: "#4A0A3C", b: "#4FE8DA", p: "#3A1187", po: "#FFFFFF", card: "rgba(48,8,70,.42)", t: ["#FFFFFF", "#FFF0A8"] },
+  { n: "ملعب", g: ["#10AE57", "#067A49", "#03352E"], ink: "#FFFFFF", sub: "#D5F8E3", a: "#FFF04D", on: "#05382C", b: "#7CF0FF", p: "#FF4B3E", po: "#FFFFFF", card: "rgba(0,40,30,.42)", t: ["#FFFFFF", "#F4FF9E"] },
+  { n: "نيون", g: ["#3B0CA8", "#8A12C9", "#F72585"], ink: "#FFFFFF", sub: "#EBDDFF", a: "#4DF3FF", on: "#1A0650", b: "#FFE14D", p: "#3DFFB0", po: "#1A0650", card: "rgba(22,4,70,.45)", t: ["#FFFFFF", "#A8F8FF"] },
+  { n: "بحر", g: ["#139FE0", "#0A5FD0", "#071A62"], ink: "#FFFFFF", sub: "#D6EEFF", a: "#FFD84D", on: "#0A1C5E", b: "#FF8CC3", p: "#FF4D6D", po: "#FFFFFF", card: "rgba(4,20,80,.42)", t: ["#FFFFFF", "#FFEFA6"] },
+  { n: "برتقال", light: 1, g: ["#FFDB45", "#FFB224", "#FF7F1F"], ink: "#2A0F00", sub: "#4F2503", a: "#C9153F", on: "#FFFFFF", b: "#0B6E78", p: "#33117A", po: "#FFFFFF", card: "rgba(255,255,255,.78)", t: ["#2A0F00", "#5C1400"] },
+  { n: "توت", g: ["#F43F7F", "#B8158F", "#380B85"], ink: "#FFFFFF", sub: "#FFDDEB", a: "#FFF04D", on: "#4A0A5C", b: "#5CF2E3", p: "#4B17C9", po: "#FFFFFF", card: "rgba(50,4,80,.42)", t: ["#FFFFFF", "#FFF4A3"] },
+  { n: "فيروز", g: ["#0BAF95", "#0B7FA8", "#0A2A62"], ink: "#FFFFFF", sub: "#D3FBF3", a: "#FFD166", on: "#08284F", b: "#FF9DBB", p: "#F9426B", po: "#FFFFFF", card: "rgba(4,30,70,.42)", t: ["#FFFFFF", "#FFEDB8"] },
+  { n: "نار", g: ["#FF5A2B", "#D8122C", "#54061E"], ink: "#FFFFFF", sub: "#FFE0D6", a: "#FFE14D", on: "#5A0620", b: "#FFFFFF", p: "#FFFFFF", po: "#C4102C", card: "rgba(60,0,16,.42)", t: ["#FFFFFF", "#FFEC8F"] },
+  { n: "ورق", light: 1, g: ["#FFF9EC", "#FFEFD2", "#FFDFB2"], ink: "#1B1740", sub: "#4B4673", a: "#F2452A", on: "#FFFFFF", b: "#0B9B72", p: "#5B4BFF", po: "#FFFFFF", card: "#FFFFFF", t: ["#1B1740", "#3A2FA0"] },
+  { n: "ليلك", g: ["#8D5BFA", "#6231DE", "#1F0E63"], ink: "#FFFFFF", sub: "#E9DFFF", a: "#C6FF3D", on: "#1F0E5C", b: "#FF9ADF", p: "#FF4FA0", po: "#FFFFFF", card: "rgba(24,8,80,.42)", t: ["#FFFFFF", "#E3FFA3"] },
+  { n: "ليمون", light: 1, g: ["#DDFF5C", "#79E66F", "#17B077"], ink: "#04301F", sub: "#0A4630", a: "#04301F", on: "#DDFF5C", b: "#5A2BE0", p: "#E8286A", po: "#FFFFFF", card: "rgba(255,255,255,.72)", t: ["#04301F", "#0A5A3A"] },
+  { n: "ليل الصقر", g: ["#1F2C78", "#43208A", "#120C33"], ink: "#FFFFFF", sub: "#DCDDFF", a: "#FFCB1F", on: "#1D1400", b: "#3DE0E8", p: "#FF3F6C", po: "#FFFFFF", card: "rgba(8,6,40,.5)", t: ["#FFF3B8", "#FFC61A"] }
+];
+var PX = PAL[0], AD_V = 4;
+function palette(i){ if (i == null) i = Math.floor(Math.random() * PAL.length); PX = PAL[((i % PAL.length) + PAL.length) % PAL.length]; return PX; }
+// The next palette, never one already used in the same set.
+function dealPal(seen, used){ var k, n = 0; do { k = adDeal(seen, "pal", PAL.length); } while (used[k] && n++ < 40); used[k] = 1; return k; }
+function pa(al){ return hexA(PX.a, al); }
+function inkOn(hex){ return lum(hex) > 150 ? (PX.light ? "#1B1230" : PX.on === "#FFFFFF" ? "#1B1230" : PX.on) : "#FFFFFF"; }
+// The three accents in turn, so rows and tiles are not all one colour.
+function acc(i){ return [PX.a, PX.b, PX.p][i % 3]; }
+function tgrad(c, y0, y1){ var g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, PX.t[0]); g.addColorStop(1, PX.t[1]); return g; }
+function pfont(c, size, weight){ c.font = (weight || "900") + " " + size + "px " + PF; }
+function soft(c, on){ c.shadowColor = on && !PX.light ? "rgba(0,0,0,.38)" : "transparent"; c.shadowBlur = on ? 22 : 0; c.shadowOffsetY = on ? 6 : 0; }
+// The panel's Arabic poster font, loaded before anything is drawn (a canvas does not wait for it).
+var FONTS_READY = null;
+function posterFonts(){
+  if (!FONTS_READY) FONTS_READY = !document.fonts ? Promise.resolve() : Promise.race([
+    Promise.all(["900", "700"].map(function(w){ return document.fonts.load(w + " 40px RAJA-kufi", "رجا 150"); })).catch(function(){}),
+    new Promise(function(d){ setTimeout(d, 4000); })]);
+  return FONTS_READY;
+}
+// Real scenes for the ads (small copies of the owner's own pictures), loaded once.
+var AD_ART = ["stadium", "cinema", "race", "riyadh", "ramadan", "family", "lounge", "eid", "green"], AD_ART_READY = null;
+// The scenes that suit each advertising subject, in the subjects' order.
+var AD_SCENE = [["family", "lounge"], ["stadium", "green"], ["cinema"], ["lounge", "cinema"], ["family"], ["lounge", "race"], ["stadium", "race", "lounge"], ["lounge", "family"], ["cinema", "lounge"], ["lounge", "cinema"], ["lounge", "family"],
+  ["cinema", "stadium", "family"], ["cinema", "stadium", "family"], ["family", "lounge"], ["stadium", "race"], ["ramadan"], ["eid"], ["eid"], ["riyadh"], ["riyadh"], ["race", "cinema"], ["lounge", "family"], ["lounge", "cinema"]];
+function adArt(){
+  if (!AD_ART_READY) AD_ART_READY = Promise.all(AD_ART.map(function(n){ return new Promise(function(d){
+    var i = new Image(); i.onload = function(){ d([n, i]); }; i.onerror = function(){ d([n, null]); }; i.src = "/ad-art/" + n + ".webp"; setTimeout(function(){ d([n, i.complete && i.naturalWidth ? i : null]); }, 8000);
+  }); })).then(function(l){ var o = {}; l.forEach(function(x){ o[x[0]] = x[1]; }); return o; });
+  return AD_ART_READY;
+}
+function star(c, x, y, r1, r2, n, rot){
+  c.beginPath(); for (var i = 0; i < n * 2; i++){ var r = i % 2 ? r2 : r1, an = (rot || 0) + i * Math.PI / n; c[i ? "lineTo" : "moveTo"](x + Math.cos(an) * r, y + Math.sin(an) * r); } c.closePath();
+}
+// The falcon on its dark round badge, so it stays clear on every colour. [w]: the falcon's width.
+function mark(c, logo, x, y, w){
+  if (!logo) return;
+  var h = w * (logo.naturalHeight / logo.naturalWidth || 1), cx = x + w / 2, cy = y + h / 2, r = w * 0.66;
+  c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 26; c.shadowOffsetY = 8; c.fillStyle = "#15131F"; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill(); c.restore();
+  c.lineWidth = Math.max(4, w * 0.035); c.strokeStyle = "#FFCB1F"; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+  c.drawImage(logo, x, y, w, h);
+}
+// A picture filling a box, its middle kept.
+function fillImg(c, img, x, y, w, h){
+  var s = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * s, ih = img.naturalHeight * s;
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); c.restore();
+}
+// ---- advertising posters (1080×1920)
 var AD_THEME = 0;
 function adBase(c, W, H){
-  c.fillStyle = "#070708"; c.fillRect(0, 0, W, H);
-  var t = AD_THEME % 12, g, k2;
-  if (t >= 6){
-    c.save();
-    if (t === 6){ c.fillStyle = "rgba(255,208,0,.09)"; for (var y6 = 30; y6 < H; y6 += 60) for (var x6 = 30; x6 < W; x6 += 60){ c.beginPath(); c.arc(x6, y6, 5, 0, Math.PI * 2); c.fill(); } }
-    else if (t === 7){ g = c.createLinearGradient(W, 0, 0, H); g.addColorStop(0, "rgba(255,208,0,.35)"); g.addColorStop(0.35, "rgba(255,208,0,0)"); g.addColorStop(0.75, "rgba(255,208,0,0)"); g.addColorStop(1, "rgba(255,208,0,.2)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    else if (t === 8){ c.fillStyle = "rgba(255,208,0,.07)"; [-0.35, 0, 0.35].forEach(function(a){ c.save(); c.translate(W / 2, -40); c.rotate(a); c.beginPath(); c.moveTo(-40, 0); c.lineTo(40, 0); c.lineTo(320, H * 1.1); c.lineTo(-320, H * 1.1); c.closePath(); c.fill(); c.restore(); }); }
-    else if (t === 9){ c.strokeStyle = "rgba(255,208,0,.10)"; c.lineWidth = 3; var hr = 70, hw = hr * Math.sqrt(3);
-      for (var row = 0; row * hr * 1.5 < H + hr; row++) for (var col = -1; col * hw < W + hw; col++){ var cx = col * hw + (row % 2 ? hw / 2 : 0), cy = row * hr * 1.5; c.beginPath(); for (k2 = 0; k2 < 6; k2++){ var an = Math.PI / 6 + k2 * Math.PI / 3; c[k2 ? "lineTo" : "moveTo"](cx + hr * Math.cos(an), cy + hr * Math.sin(an)); } c.closePath(); c.stroke(); } }
-    else if (t === 10){ c.strokeStyle = "rgba(255,208,0,.12)"; c.lineWidth = 3; for (var wv = 0; wv < 14; wv++){ c.beginPath(); for (var xw = 0; xw <= W; xw += 20){ var yw = 200 + wv * 130 + Math.sin(xw / 140 + wv) * 40; c[xw ? "lineTo" : "moveTo"](xw, yw); } c.stroke(); } }
-    else { g = c.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 1300); g.addColorStop(0, "rgba(255,208,0,.10)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
-      c.strokeStyle = "rgba(255,208,0,.7)"; c.lineWidth = 6; c.strokeRect(28, 28, W - 56, H - 56); c.lineWidth = 2; c.strokeRect(48, 48, W - 96, H - 96); }
-    c.restore(); return;
+  var t = AD_THEME % 12, i, j, g, r = ddRng(t * 7 + PAL.indexOf(PX) * 13 + 3), w = PX.light ? "rgba(255,255,255," : "rgba(255,255,255,", soft1 = PX.light ? 0.45 : 0.10;
+  g = c.createLinearGradient(W * 0.15, 0, W * 0.85, H); g.addColorStop(0, PX.g[0]); g.addColorStop(0.5, PX.g[1]); g.addColorStop(1, PX.g[2]); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // Two soft lights in the accents, on every background.
+  var glow = function(x, y, rad, col, al){ var q = c.createRadialGradient(x, y, 10, x, y, rad); q.addColorStop(0, hexA(col, al)); q.addColorStop(1, hexA(col, 0)); c.fillStyle = q; c.fillRect(x - rad, y - rad, rad * 2, rad * 2); };
+  // (as light, not as paint: two strong colours laid over each other turn grey)
+  c.save(); if (!PX.light) c.globalCompositeOperation = "screen"; glow(W * (r() < 0.5 ? 0.05 : 0.95), H * 0.16, 720, PX.b, PX.light ? 0.16 : 0.34); glow(W * (r() < 0.5 ? 0.1 : 0.9), H * 0.72, 760, PX.a, PX.light ? 0.10 : 0.22); c.restore();
+  var deco = PX.light ? ["#FFFFFF", "#FFFFFF", "#FFFFFF"] : [PX.a, PX.b, PX.p];
+  c.save();
+  if (t === 0){ // big overlapping discs
+    if (!PX.light) c.globalCompositeOperation = "screen"; [[0.92, 0.10, 330, deco[1]], [0.04, 0.30, 250, deco[2]], [0.98, 0.62, 280, deco[0]], [0.02, 0.86, 340, deco[1]]].forEach(function(o){ c.globalAlpha = PX.light ? 0.34 : 0.26; c.fillStyle = o[3]; c.beginPath(); c.arc(W * o[0], H * o[1], o[2], 0, 7); c.fill(); });
+  } else if (t === 1){ // sun rays from the foot
+    c.translate(W / 2, H * 0.62); for (i = 0; i < 24; i += 2){ c.fillStyle = w + soft1 + ")"; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 1700, i * Math.PI / 12, (i + 1) * Math.PI / 12); c.closePath(); c.fill(); }
+  } else if (t === 2){ // slanted ribbons in the three accents
+    [[-0.05, 60, deco[0]], [0.05, 26, deco[1]], [0.11, 90, deco[2]], [0.74, 70, deco[1]], [0.83, 28, deco[0]]].forEach(function(o){ c.save(); c.globalAlpha = 0.5; if (!PX.light) c.globalCompositeOperation = "screen"; c.translate(W / 2, H * o[0] + 160); c.rotate(-0.42); c.fillStyle = o[2]; c.fillRect(-1300, 0, 2600, o[1]); c.restore(); });
+  } else if (t === 3){ // confetti
+    for (i = 0; i < 120; i++){ var fy = r() * H, fx0 = r() * W; if (fy > 270 && fy < 660 && fx0 > 70 && fx0 < W - 70) continue; c.save(); c.globalAlpha = 0.75; c.translate(fx0, fy); c.rotate(r() * 6); c.fillStyle = [PX.a, PX.b, PX.p, "#FFFFFF"][Math.floor(r() * 4)]; if (i % 3) c.fillRect(-9, -5, 18 + r() * 14, 9); else { c.beginPath(); c.arc(0, 0, 6 + r() * 7, 0, 7); c.fill(); } c.restore(); }
+  } else if (t === 4){ // checks fading down from the top and up from the foot
+    for (j = 0; j < 7; j++) for (i = 0; i < 12; i++) if ((i + j) % 2){ c.fillStyle = w + (soft1 * 1.5 * (1 - j / 7)) + ")"; c.fillRect(i * 90, j * 90, 90, 90); c.fillRect(i * 90, H - (j + 1) * 90, 90, 90); }
+  } else if (t === 5){ // rings
+    c.lineWidth = 26; for (i = 1; i < 9; i++){ c.strokeStyle = i % 3 === 0 ? hexA(PX.a, 0.28) : w + soft1 + ")"; c.beginPath(); c.arc(W * 0.5, H * 0.40, i * 150, 0, 7); c.stroke(); }
+  } else if (t === 6){ // halftone growing to one corner
+    for (j = 0; j < 40; j++) for (i = 0; i < 23; i++){ var dd = (i / 23 + j / 40) / 2, rr = Math.max(0, 15 * (dd - 0.35) * 2.2); if (rr > 1){ c.fillStyle = hexA(PX.b, 0.38); c.beginPath(); c.arc(i * 48 + (j % 2) * 24, j * 48, rr, 0, 7); c.fill(); } }
+  } else if (t === 7){ // three waves at the head and the foot
+    [[PX.p, 250, 0.95], [PX.b, 170, 0.95], [PX.a, 90, 1]].forEach(function(o, k){ c.globalAlpha = o[2]; c.fillStyle = o[0]; [0, 1].forEach(function(f){ c.beginPath(); c.moveTo(0, f ? H : 0); for (var x = 0; x <= W; x += 20) c.lineTo(x, (f ? H - o[1] * 0.8 : o[1] * 0.8) + Math.sin(x / 170 + k * 1.3 + f * 2) * 44); c.lineTo(W, f ? H : 0); c.closePath(); c.fill(); }); });
+  } else if (t === 8){ // stage lights
+    if (!PX.light) c.globalCompositeOperation = "screen"; [[0.12, -0.42, deco[1]], [0.36, -0.16, deco[0]], [0.64, 0.16, deco[2]], [0.88, 0.42, deco[1]]].forEach(function(o){ c.save(); c.translate(W * o[0], -60); c.rotate(-o[1]); var q = c.createLinearGradient(0, 0, 0, 1500); q.addColorStop(0, hexA(o[2], 0.5)); q.addColorStop(1, hexA(o[2], 0)); c.fillStyle = q; c.beginPath(); c.moveTo(-30, 0); c.lineTo(30, 0); c.lineTo(260, 1500); c.lineTo(-260, 1500); c.closePath(); c.fill(); c.restore(); });
+  } else if (t === 9){ // honeycomb, some cells filled
+    var hr = 84, hw = hr * Math.sqrt(3); c.lineWidth = 4;
+    for (j = 0; j * hr * 1.5 < H + hr; j++) for (i = -1; i * hw < W + hw; i++){ var hx = i * hw + (j % 2 ? hw / 2 : 0), hy = j * hr * 1.5; c.beginPath(); for (var k2 = 0; k2 < 6; k2++){ var an = Math.PI / 6 + k2 * Math.PI / 3; c[k2 ? "lineTo" : "moveTo"](hx + (hr - 5) * Math.cos(an), hy + (hr - 5) * Math.sin(an)); } c.closePath(); if (r() < 0.14){ c.fillStyle = hexA(acc(Math.floor(r() * 3)), 0.32); c.fill(); } else { c.strokeStyle = w + soft1 + ")"; c.stroke(); } }
+  } else if (t === 10){ // flowing lines
+    c.lineWidth = 9; for (i = 0; i < 13; i++){ c.strokeStyle = hexA(i % 2 ? PX.b : PX.a, 0.24); c.beginPath(); for (var xw = 0; xw <= W; xw += 20) c[xw ? "lineTo" : "moveTo"](xw, 120 + i * 150 + Math.sin(xw / 150 + i * 0.7) * 60); c.stroke(); }
+  } else { // loose shapes: triangles, rings, bars, plus signs
+    for (i = 0; i < 30; i++){ var sx = r() * W, sy = r() * H, col = acc(i), z = 26 + r() * 34; if (sy > 250 && sy < 690 && sx > 60 && sx < W - 60) continue; c.save(); c.globalAlpha = 0.55; c.translate(sx, sy); c.rotate(r() * 6); c.fillStyle = c.strokeStyle = col; c.lineWidth = 12;
+      if (i % 4 === 0){ c.beginPath(); c.moveTo(0, -z); c.lineTo(z, z); c.lineTo(-z, z); c.closePath(); c.fill(); } else if (i % 4 === 1){ c.beginPath(); c.arc(0, 0, z, 0, 7); c.stroke(); } else if (i % 4 === 2){ roundRect(-z * 1.4, c, -9, z * 2.8, 18, 9); c.fill(); } else { c.fillRect(-z, -7, z * 2, 14); c.fillRect(-7, -z, 14, z * 2); } c.restore(); }
   }
-  if (t === 0 || t === 3){ g = c.createRadialGradient(t ? W * 0.2 : W * 0.8, 0, 60, t ? W * 0.2 : W * 0.8, 0, 1300); g.addColorStop(0, "rgba(255,208,0,.28)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-  else if (t === 1){ g = c.createRadialGradient(W / 2, H, 80, W / 2, H, 1500); g.addColorStop(0, "rgba(255,208,0,.32)"); g.addColorStop(1, "rgba(255,208,0,0)"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-  else if (t === 2){ c.save(); c.globalAlpha = 0.08; c.fillStyle = "#FFD000"; for (var k = -4; k < 12; k++){ c.beginPath(); c.moveTo(k * 220, 0); c.lineTo(k * 220 + 90, 0); c.lineTo(k * 220 - 600, H); c.lineTo(k * 220 - 690, H); c.closePath(); c.fill(); } c.restore(); }
-  else if (t === 4){ g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#1a1405"); g.addColorStop(0.5, "#070708"); g.addColorStop(1, "#1a1405"); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-  else { c.save(); c.strokeStyle = "rgba(255,208,0,.10)"; c.lineWidth = 3; for (var r = 200; r < 2200; r += 160){ c.beginPath(); c.arc(W / 2, H * 0.42, r, 0, Math.PI * 2); c.stroke(); } c.restore(); }
+  c.restore();
 }
 function adHead(c, W, logo, title, sub){
-  if (logo) c.drawImage(logo, W / 2 - 80, 70, 160, 160 * (logo.naturalHeight / logo.naturalWidth || 1));
+  mark(c, logo, W / 2 - 75, 78, 150);
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
-  var tg = c.createLinearGradient(0, 300, 0, 420); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(0.5, "#FFD000"); tg.addColorStop(1, "#B8860B");
-  c.fillStyle = tg; fit(c, title, W - 120, 104, "900"); c.fillText(title, W / 2, 400);
-  if (sub){ c.fillStyle = "#fff"; fit(c, sub, W - 140, 44, "700"); c.fillText(sub, W / 2, 470); }
+  soft(c, 1); c.fillStyle = tgrad(c, 310, 420); fit(c, title, W - 120, 108, "900"); c.fillText(title, W / 2, 410);
+  if (sub){ c.fillStyle = PX.ink; fit(c, sub, W - 140, 44, "700"); c.fillText(sub, W / 2, 490); }
+  soft(c, 0);
 }
 function adFoot(c, W, H, line){
-  c.fillStyle = "#FFD000"; roundRect(60, c, H - 230, W - 120, 130, 30); c.fill();
-  c.fillStyle = "#171300"; c.textAlign = "center"; fit(c, line, W - 180, 48, "900"); c.fillText(line, W / 2, H - 150);
-  c.fillStyle = "#bbb"; c.font = "700 30px -apple-system, system-ui, sans-serif"; c.fillText("RAJA TV", W / 2, H - 50);
+  c.save(); c.shadowColor = "rgba(0,0,0,.28)"; c.shadowBlur = 30; c.shadowOffsetY = 10; c.fillStyle = PX.a; roundRect(60, c, H - 236, W - 120, 132, 66); c.fill(); c.restore();
+  c.fillStyle = PX.on; c.textAlign = "center"; c.direction = "rtl"; fit(c, line, W - 200, 50, "900"); c.fillText(line, W / 2, H - 152);
+  c.fillStyle = PX.light && lum(PX.g[2]) < 150 ? "#FFFFFF" : PX.light ? PX.ink : "#FFFFFF"; pfont(c, 32, "800"); c.direction = "ltr"; c.fillText("RAJA TV", W / 2, H - 46); c.direction = "rtl";
 }
 function adWall(imgs, logo, title, sub, foot, labels){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
@@ -422,12 +656,16 @@ function pick(list, hour){ return list[hour % list.length]; }
 // Each press of «عرض جديد» brings the next of the offers (all of them come once before any comes back),
 // in another look and background, with the prices poster beside it.
 var OF = { ads: [] };
+var OFFER_KINDS = [["ready", "عروض جاهزة"], ["all", "خصم على الكل"], ["camp", "حملة السيرفرات"]];
 function viewOffers(main){
-  main.innerHTML = '<h2>عروض خاصة</h2><div class="small muted">6 عروض كل مرة من أكثر من 1200 عرض، وما يتكرر عرض إلا بعد ما تطلع كلها. الأسعار من «أسعار الاشتراكات» في الإعدادات.</div>' +
-    campaignCard() + discountCard() +
-    '<div id="ores" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم العرض…</div></div>';
+  if (!OFFER_KINDS.some(function(k){ return k[0] === S.offer; })) S.offer = "ready";
+  main.innerHTML = hero("🔥", "عروض وخصومات", "اختر النوع، صمّم، وانشر") +
+    '<div class="seg" id="ofk">' + OFFER_KINDS.map(function(k){ return '<button data-k="' + k[0] + '" class="' + (k[0] === S.offer ? "on" : "") + '">' + k[1] + '</button>'; }).join("") + '</div>' +
+    (S.offer === "all" ? discountCard() : S.offer === "camp" ? campaignCard() : help("6 عروض كل مرة من أكثر من 1200 عرض، وما يتكرر عرض إلا بعد ما تطلع كلها. الأسعار من «المزيد» ← «أسعار الاشتراكات».", "من وين تجي العروض؟")) +
+    '<div id="ores" class="stack" style="margin-top:14px"></div>';
+  main.querySelectorAll("#ofk button").forEach(function(b){ b.onclick = function(){ S.offer = b.dataset.k; viewOffers(main); }; });
   wireCampaign(); wireDiscount();
-  if (OF.ads.length) showOffers(); else makeOffers();
+  if (OF.ads.length && OF.mode === S.offer) showOffers(); else if (S.offer === "ready"){ document.getElementById("ores").innerHTML = waiting("جاري تصميم العروض…"); makeOffers(); }
 }
 // ---- «خصم على جميع الاشتراكات»: one percentage (50 to 88) taken off every plan's price, with its posters and message.
 function discountPct(){ var v = 70; try { v = +localStorage.getItem("discountPct") || 70; } catch (e) {} return Math.min(88, Math.max(50, Math.round(v))); }
@@ -448,8 +686,8 @@ function discountPlans(pc){
 }
 function discountCard(){
   var pc = discountPct();
-  return '<div class="card" style="margin-top:12px"><b>🏷️ خصم على جميع الاشتراكات</b>' +
-    '<div class="small muted">اختر نسبة الخصم من 50٪ إلى 88٪، وتنطبق على السنة و6 شهور و3 شهور (من «أسعار الاشتراكات» في الإعدادات).</div>' +
+  return '<div class="card"><b>🏷️ خصم على جميع الاشتراكات</b>' +
+    '<div class="small muted">اختر نسبة الخصم من 50٪ إلى 88٪، وتنطبق على السنة و6 شهور و3 شهور (من «أسعار الاشتراكات» في «المزيد»).</div>' +
     '<div class="row" style="gap:10px;align-items:center;margin-top:10px">' +
     '<input id="dpRange" type="range" min="50" max="88" step="1" value="' + pc + '" style="flex:1">' +
     '<input id="dpNum" type="number" min="50" max="88" step="1" value="' + pc + '" style="width:72px;text-align:center"><b>٪</b></div>' +
@@ -498,7 +736,7 @@ function wireDiscount(){
   set(discountPct(), null);
   document.getElementById("dpCopy").onclick = function(){ copyText(discountText(discountPct()), this); };
   document.getElementById("dpMake").onclick = function(){
-    var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز صور البطولات والمسلسلات وتصميم البوسترات… (ممكن ياخذ دقيقة)</div>';
+    var box = document.getElementById("ores"); if (box) box.innerHTML = waiting("جاري تجهيز الصور وتصميم البوسترات… (ممكن ياخذ دقيقة)");
     var pc = discountPct(), wait = function(p){ return Promise.race([p.catch(function(){ return null; }), new Promise(function(d){ setTimeout(function(){ d(null); }, 30000); })]); };
     Promise.all([wait(api("fresh")), wait(api("matches?date=" + dayStr(0))), wait(api("matches?date=" + dayStr(1)))]).then(function(r){
       // Series first (then films): the newest posters across the servers.
@@ -519,7 +757,7 @@ function wireDiscount(){
         try {
           var L = logo.complete && logo.naturalWidth ? logo : null, text = discountText(pc), plans = discountPlans(pc), w = discountWhen();
           OF.ads = ddNext(ddMood(), 6).map(function(n){ return keep(discountDesign(L, n, pc, plans, w, A)); });
-          OF.texts = OF.ads.map(function(){ return text; });
+          OF.texts = OF.ads.map(function(){ return text; }); OF.mode = "all";
           OF.prices = keep(adPrices(L, S.data.prices || {}, isFriday()));
           showOffers();
         } catch (e) { if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>'; }
@@ -590,10 +828,10 @@ function ddTag(c, text, x, y, T, seed, tilt){
 function ddPlan(c, p, x, y, w, h, T, row, hot){
   c.fillStyle = T.card; roundRect(x, c, y, w, h, 26); c.fill(); c.lineWidth = hot ? 5 : 2.5; c.strokeStyle = hot ? T.a : T.line; c.stroke();
   if (row){
-    c.textAlign = "right"; dFont(c, 54, "900"); c.fillStyle = T.ink; c.fillText(p.name, x + w - 36, y + h / 2 + 18);
-    c.textAlign = "left"; dFont(c, 96, "900"); c.fillStyle = hot ? T.a : T.ink; c.direction = "ltr"; c.fillText(String(p.now), x + 34, y + h / 2 + 34);
-    var nw = c.measureText(String(p.now)).width; dFont(c, 34, "800"); c.fillText("ريال", x + 46 + nw, y + h / 2 + 28);
-    dFont(c, 44, "800"); c.fillStyle = T.sub; var o = String(p.old), ox = x + 76 + nw + c.measureText("ريال").width; c.fillText(o, ox, y + h / 2 + 28);
+    c.textAlign = "right"; var nr = w < 640; dFont(c, nr ? 42 : 54, "900"); c.fillStyle = T.ink; c.fillText(p.name, x + w - (nr ? 24 : 36), y + h / 2 + 18);
+    c.textAlign = "left"; dFont(c, nr ? 78 : 96, "900"); c.fillStyle = hot ? T.a : T.ink; c.direction = "ltr"; c.fillText(String(p.now), x + 34, y + h / 2 + 34);
+    var nw = c.measureText(String(p.now)).width; dFont(c, nr ? 28 : 34, "800"); c.fillText("ريال", x + 46 + nw, y + h / 2 + 28);
+    dFont(c, nr ? 34 : 44, "800"); c.fillStyle = T.sub; var o = String(p.old), ox = x + 76 + nw + c.measureText("ريال").width; c.fillText(o, ox, y + h / 2 + 28);
     var ow = c.measureText(o).width; c.strokeStyle = "#FF1744"; c.lineWidth = 5; c.beginPath(); c.moveTo(ox - 4, y + h / 2 + 18); c.lineTo(ox + ow + 4, y + h / 2 + 4); c.stroke();
     c.direction = "rtl";
   } else {
@@ -661,7 +899,7 @@ function discountDesign(logo, n, pc, plans, when, A){
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
   var y, i, hot = 0;
   if (L === 0){ // logo and % side by side, three plan cards, features, call
-    ddLogo(c, logo, W - 90, 120, 150, T, "r"); ddTag(c, head, 330, 200, T, n, -0.05); ddPct(c, pc, 380, 520, 250, T);
+    ddLogo(c, logo, W - 90, 120, 150, T, "r"); ddTag(c, head, 330, 330, T, n, -0.05); ddPct(c, pc, W / 2, 610, 260, T);
     dFont(c, 50, "900"); c.fillStyle = T.ink; c.fillText("على جميع الاشتراكات", W / 2, 680);
     for (i = 0; i < 3; i++) ddPlan(c, plans[i], W - 90 - (i + 1) * 300 - i * 15 + 15, 760, 290, 340, T, false, i === hot);
     ddWhen(c, when, 1200, W, T); ddCrests(c, crests, 1290, W, 120, 6); ddFeats(c, 1520, W, T, n); ddCall(c, call, 1700, W, T);
@@ -674,7 +912,7 @@ function discountDesign(logo, n, pc, plans, when, A){
   } else if (L === 2){ // huge % with a ribbon, poster wall at the side, row plans
     ddLogo(c, logo, W - 80, 90, 130, T, "r");
     for (i = 0; i < Math.min(6, pics.length); i++) dCover(c, pics[i], 40 + (i % 2) * 170, 70 + Math.floor(i / 2) * 230, 155, 215, 14);
-    ddTag(c, head, W - 300, 420, T, n + 3, -0.06); ddPct(c, pc, W / 2 + 120, 760, 340, T);
+    ddTag(c, head, W - 300, 420, T, n + 3, -0.06); ddPct(c, pc, W / 2 + 175, 760, 270, T);
     ddBrush(c, 90, 830, W - 180, 120, T.ink === "#FFFFFF" ? "rgba(0,0,0,.45)" : "rgba(255,255,255,.7)", n + 5, 0.03);
     c.save(); c.translate(W / 2, 908); c.rotate(0.03); dFont(c, 58, "900"); c.fillStyle = T.ink === "#FFFFFF" ? "#FFFFFF" : T.ink; c.fillText("على جميع الاشتراكات", 0, 0); c.restore();
     for (i = 0; i < 3; i++) ddPlan(c, plans[i], 90, 1010 + i * 165, W - 180, 145, T, true, i === hot);
@@ -717,7 +955,7 @@ function discountDesign(logo, n, pc, plans, when, A){
     ddLogo(c, logo, W / 2, 70, 140, T, "c"); ddTag(c, head, W / 2, 420, T, n + 1, 0.04); ddPct(c, pc, W / 2, 720, 320, T);
     dFont(c, 50, "900"); c.fillStyle = T.ink; c.fillText("على جميع الاشتراكات", W / 2, 820);
     for (i = 0; i < 3; i++){ y = 880 + i * 190; ddPlan(c, plans[i], 90, y, W - 180, 160, T, true, i === hot);
-      c.save(); c.globalCompositeOperation = "destination-out"; c.beginPath(); c.arc(90, y + 80, 26, 0, 7); c.arc(W - 90, y + 80, 26, 0, 7); c.fill(); c.restore();
+      c.save(); c.fillStyle = T.g[1]; c.beginPath(); c.arc(90, y + 80, 26, 0, 7); c.arc(W - 90, y + 80, 26, 0, 7); c.fill(); c.restore();
       c.setLineDash([12, 12]); c.strokeStyle = T.line; c.lineWidth = 3; c.beginPath(); c.moveTo(W - 330, y + 20); c.lineTo(W - 330, y + 140); c.stroke(); c.setLineDash([]); }
     ddWhen(c, when, 1520, W, T); ddCrests(c, crests, 1580, W, 96, 6); ddCall(c, call, 1820, W, T);
   } else { // L 9: diagonal split, the % turned, plans below
@@ -738,7 +976,9 @@ function ddNext(mood, count){
   var left = pool.filter(function(i){ return seen.indexOf(i) < 0; });
   if (left.length < count){ seen = seen.filter(function(i){ return pool.indexOf(i) < 0; }); left = pool.slice(); }
   left.sort(function(){ return Math.random() - 0.5; });
-  var out = left.slice(0, count); try { localStorage.setItem("ddSeen", JSON.stringify(seen.concat(out))); } catch (e) {}
+  // Different colours and layouts within a set, as far as the mood allows.
+  var out = [], th = {}, la = {}; [2, 1, 0].forEach(function(want){ left.forEach(function(i){ var a = Math.floor(i / 10), b = i % 10; if (out.length < count && out.indexOf(i) < 0 && (want < 2 || !la[b]) && (want < 1 || !th[a])){ out.push(i); th[a] = la[b] = 1; } }); });
+  try { localStorage.setItem("ddSeen", JSON.stringify(seen.concat(out))); } catch (e) {}
   return out;
 }
 function ddMood(){ var v = "الكل"; try { v = localStorage.getItem("ddMood") || "الكل"; } catch (e) {} return DD_MOODS.indexOf(v) >= 0 ? v : "الكل"; }
@@ -974,8 +1214,8 @@ function cpBig(c, text, x, y, size, fill, ltr){
   c.lineWidth = size * 0.035; c.strokeStyle = "#3A2606"; c.strokeText(text, x, y); c.fillStyle = fill; c.fillText(text, x, y); c.restore();
 }
 function cpBg(c, W, H, a){
-  var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#0E0C0A"); g.addColorStop(0.6, "#060606"); g.addColorStop(1, "#000"); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  var r = c.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H * 0.4, 1100); r.addColorStop(0, hexA(a, 0.28)); r.addColorStop(1, hexA(a, 0)); c.fillStyle = r; c.fillRect(0, 0, W, H);
+  var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, shade(a, 0.42)); g.addColorStop(0.45, shade(a, 0.26)); g.addColorStop(1, shade(a, 0.09)); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  var r = c.createRadialGradient(W / 2, H * 0.4, 50, W / 2, H * 0.4, 1100); r.addColorStop(0, hexA(a, 0.36)); r.addColorStop(1, hexA(a, 0)); c.fillStyle = r; c.fillRect(0, 0, W, H);
 }
 function hexA(h, al){ var n = parseInt(h.slice(1), 16); return "rgba(" + (n >> 16) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + al + ")"; }
 // Stadium: banks of floodlights, beams, the crowd's glow and the pitch below.
@@ -1188,7 +1428,7 @@ function cpText(M, pc, srv, plans){
 function campaignCard(){
   var list = cpPrices(), sel = cpGet("srv", list[0] ? list[0].id : 0), on = cpGet("plans", ["y", "h", "q"]), mood = cpGet("mood", 0), tpl = cpGet("tpl", -1), rnd = cpGet("rnd", true), pc = cpGet("pc", 50);
   var chip = function(attr, v, label, act){ return '<button class="btn' + (act ? ' acc' : '') + '" ' + attr + '="' + v + '" style="padding:6px 12px;font-size:13px">' + esc(label) + '</button>'; };
-  return '<div class="card" style="margin-top:12px;border-color:var(--acc)"><b>🦅 RAJA TV DISCOUNT CAMPAIGN</b>' +
+  return '<div class="card"><b>🦅 RAJA TV DISCOUNT CAMPAIGN</b>' +
     '<div class="small muted">كل سيرفر بسعره الأساسي، والخصم ينحسب من السعر الأساسي فقط. الأسعار الأساسية ما تتغير.</div>' +
     '<div class="small muted" style="margin-top:10px">الأسعار الأساسية لكل سيرفر (سنة · 6 أشهر · 3 أشهر — فاضي = ما عنده هالاشتراك)</div>' +
     '<label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="radio" name="cpsrv" value="-1"' + (sel === -1 ? ' checked' : '') + '>كل السيرفرات (كل سيرفر بسعره)</label>' +
@@ -1197,13 +1437,13 @@ function campaignCard(){
     '<div class="small muted" style="margin-top:10px">الاشتراكات في البوستر</div><div class="row" id="cpPlans" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_PLANS.map(function(p){ return chip("data-p", p[0], p[1], on.indexOf(p[0]) >= 0); }).join("") + '</div>' +
     '<div class="small muted" style="margin-top:10px">نسبة الخصم</div><div class="row" style="gap:8px;align-items:center;margin-top:6px">' + chip("data-r", 1, "🎲 عشوائي 1–88%", rnd) +
     '<input id="cpPc" type="range" min="1" max="88" step="1" value="' + pc + '" style="flex:1"' + (rnd ? ' disabled' : '') + '><b id="cpPcV">' + (rnd ? "؟" : pc + "%") + '</b></div>' +
-    '<div class="small muted" style="margin-top:10px">صور اللاعبين (ارفع صورك، تنحفظ في هذا الجهاز؛ بدونها تطلع رسومات لاعبين ذهبية)</div>' +
+    '<details class="fold" style="margin:14px 0 0"><summary>خيارات أكثر: الصور والقمصان والقوالب</summary><div class="in"><div class="small muted">صور اللاعبين (ارفع صورك، تنحفظ في هذا الجهاز؛ بدونها تطلع رسومات لاعبين ذهبية)</div>' +
     '<div class="row" style="gap:6px;align-items:center;margin-top:6px"><button class="btn" id="cpUp">📷 أضف صور (' + cpGet("players", []).length + ')</button><button class="btn" id="cpClr">🗑️ حذف الصور</button><input type="file" id="cpFile" accept="image/*" multiple style="display:none"></div><div class="row" id="cpThumbs" style="gap:6px;flex-wrap:wrap;margin-top:6px"></div>' +
     '<div class="small muted" style="margin-top:10px">قمصان اللاعبين (اختر فريق أو فريقين للمواجهة)</div><div class="row" id="cpKit" style="gap:6px;flex-wrap:wrap;margin-top:6px">' +
       chip("data-k", -1, "بدون", !cpGet("kits", []).length) + CP_KITS.map(function(k, i){ return chip("data-k", i, k.n, cpGet("kits", []).indexOf(i) >= 0); }).join("") + '</div>' +
     '<div class="small muted" style="margin-top:10px">وضعية اللاعبين (قالب «لاعبين بوجوهكم»)</div><div class="row" id="cpPose" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chip("data-o", -1, "منوّعة", cpGet("pose", -1) === -1) + CP_BODY_POSES.map(function(o, i){ return chip("data-o", i, o, cpGet("pose", -1) === i); }).join("") + '</div>' +
     '<div class="small muted" style="margin-top:10px">النوع</div><div class="row" id="cpMood" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + CP_MOODS.map(function(m, i){ return chip("data-m", i, m.k, i === mood); }).join("") + '</div>' +
-    '<div class="small muted" style="margin-top:10px">القالب</div><div class="row" id="cpTpl" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chip("data-t", -1, "كل القوالب", tpl === -1) + CP_TPL.map(function(t, i){ return chip("data-t", i, t, i === tpl); }).join("") + '</div>' +
+    '<div class="small muted" style="margin-top:10px">القالب</div><div class="row" id="cpTpl" style="gap:6px;flex-wrap:wrap;margin-top:6px">' + chip("data-t", -1, "كل القوالب", tpl === -1) + CP_TPL.map(function(t, i){ return chip("data-t", i, t, i === tpl); }).join("") + '</div></div></details>' +
     '<div id="cpPrev" class="small" style="margin-top:8px"></div>' +
     '<button class="btn acc full" id="cpMake" style="margin-top:10px">🎨 صمّم بوسترات الحملة (1080×1920)</button></div>';
 }
@@ -1250,7 +1490,7 @@ function wireCampaign(){
   document.getElementById("cpMake").onclick = function(){
     var s = cpServer();
     if (!s){ alert("أضف سيرفر أولاً"); return; }
-    var box = document.getElementById("ores"); if (box) box.innerHTML = '<div class="card muted">جاري تجهيز الصور وتصميم بوسترات الحملة…</div>';
+    var box = document.getElementById("ores"); if (box) box.innerHTML = waiting("جاري تجهيز الصور وتصميم بوسترات الحملة…");
     var M = CP_MOODS[cpGet("mood", 0)] || CP_MOODS[0], tpl = cpGet("tpl", -1), tpls = tpl >= 0 ? [tpl, tpl, tpl] : CP_TPL.map(function(t, i){ return i; });
     Promise.all([ddAssets(), cpPlayerImgs(), cpArt()]).then(function(r){ var A = r[0], art = cpArtFor(r[2], M.k);
       A.players = r[1].length ? r[1] : art; A.pics = art.slice().reverse().concat(A.pics || []);
@@ -1263,9 +1503,10 @@ function wireCampaign(){
           OF.ads = tpls.map(function(t, k){
             var pc = cpGet("rnd", true) ? 1 + Math.floor(Math.random() * 88) : cpGet("pc", 50), plans = cpPlans(s, pc);
             texts.push(cpText(M, pc, s, plans));
-            return keep(campaignPoster(t, L, M, pc, plans, A, Math.floor(Math.random() * 1000) + k));
+            var Mk = Object.assign({}, M, { a: CP_MOODS[(Math.max(0, CP_MOODS.indexOf(M)) + k) % CP_MOODS.length].a });
+            return keep(campaignPoster(t, L, Mk, pc, plans, A, Math.floor(Math.random() * 1000) + k));
           });
-          OF.texts = texts; OF.prices = keep(adPrices(L, S.data.prices || {}, isFriday())); showOffers();
+          OF.texts = texts; OF.mode = "camp"; OF.prices = keep(adPrices(L, S.data.prices || {}, isFriday())); showOffers();
         } catch (e) { if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم البوستر: ' + esc(e.message || e) + '</div>'; }
       };
       logo.src = "/mark.webp";
@@ -1366,30 +1607,31 @@ function discountPoster(logo, pc, plans, when, A, style){
 }
 function makeOffers(){
   var logo = new Image();
-  logo.onload = logo.onerror = function(){
-    var box = document.getElementById("ores");
+  logo.onload = logo.onerror = function(){ Promise.all([adArt(), posterFonts()]).then(function(got){
+    var box = document.getElementById("ores"), arts = got[0], pals = {}, scenes = ["family", "stadium", "cinema", "lounge", "race", "green"].sort(function(){ return Math.random() - 0.5; });
+    if (S.offer !== "ready") return;
     try {
       var L = logo.complete && logo.naturalWidth ? logo : null, P = S.data.prices || {}, seen = adSeen();
-      if (seen.v !== 3) seen = { v: 3 };
+      if (seen.v !== AD_V) seen = { v: AD_V };
       // One of each kind: a discount, free days, both, several devices, renewal, a friend.
       var offers = adOffers(P), made = [], texts = [];
       if (seen.offerN !== offers.length){ for (var z = 0; z < 7; z++) seen["offer" + z] = null; seen.offerN = offers.length; }
       // A «عرض خيالي» first each time, and five of the six other kinds.
-      [6].concat([0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; }).slice(0, 5)).forEach(function(kd){
+      [6].concat([0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; }).slice(0, 5)).forEach(function(kd, at){
         var mine = offers.filter(function(o){ return o.kind === kd; });
         var O = mine[adDeal(seen, "offer" + kd, mine.length)];
-        made.push(keep(adOffer(L, P, O, adDeal(seen, "offerLook", 2), adDeal(seen, "offerBg", 12))));
+        made.push(keep(adOffer(L, P, O, adDeal(seen, "offerLook", 4), adDeal(seen, "offerBg", 12), dealPal(seen, pals), arts[scenes[at]])));
         texts.push(adOfferText(O, S.data.downloader_code));
       });
       try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
       AD_THEME = 0;
-      OF.ads = made; OF.texts = texts; OF.prices = keep(adPrices(L, P, isFriday()));
+      OF.ads = made; OF.texts = texts; OF.mode = "ready"; OF.prices = keep(adPrices(L, P, isFriday()));
     } catch (e) {
       if (box) box.innerHTML = '<div class="err">ما قدرنا نرسم العرض: ' + esc(e.message || e) + '</div>';
       return;
     }
     showOffers();
-  };
+  }); };
   logo.src = "/mark.webp";
 }
 // The message sent with an offer (to groups and broadcast lists): its own opening, the offer, three things
@@ -1418,18 +1660,12 @@ function copyText(t, btn){
 }
 function copyOld(t){ var a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (e) {} a.remove(); }
 function showOffers(){
-  var box = document.getElementById("ores"); if (!box) return;
-  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="ofnew">🔄 6 عروض جديدة</button><button class="btn" id="ofprice">💰 بوستر الأسعار</button></div>' +
-    '<div class="small muted">اختر العرض اللي يعجبك: «نشر» يرسل البوستر، و«نسخ النص» ينسخ رسالته عشان تلصقها في الرسايل الجماعية.</div>' +
-    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-start">' + OF.ads.map(function(c, i){
-      return '<div style="width:48%"><img data-o="' + i + '" src="' + c + '" style="width:100%;border-radius:10px;border:1px solid var(--line)">' +
-        '<div class="row" style="gap:4px;margin-top:6px"><button class="btn acc" style="flex:1;padding:8px 4px;font-size:13px" data-s="' + i + '">📤 نشر</button><button class="btn" style="flex:1;padding:8px 4px;font-size:13px" data-t="' + i + '">📋 نسخ النص</button></div>' +
-        '<div class="small muted" style="white-space:pre-line;font-size:11px;margin-top:6px;max-height:110px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px">' + esc((OF.texts || [])[i] || "") + '</div></div>';
-    }).join("") + '</div>';
+  var box = document.getElementById("ores"); if (!box || OF.mode !== S.offer) return;
+  box.innerHTML = '<div class="row">' + (OF.mode === "ready" ? '<button class="btn acc" style="flex:1" id="ofnew">🔄 6 عروض جديدة</button>' : '<b style="flex:1">البوسترات جاهزة 👇</b>') + '<button class="btn" id="ofprice">💰 بوستر الأسعار</button></div>' +
+    '<div class="small muted">اضغط البوستر تشوفه كبير مع نص رسالته. «نشر» ينسخ النص معه.</div><div id="ofgrid"></div>';
+  posterGrid(document.getElementById("ofgrid"), OF.ads, { name: "RAJA-TV-offer", texts: OF.texts });
   document.getElementById("ofprice").onclick = function(){ shareCanvases([OF.prices], "RAJA-TV-prices"); };
-  document.getElementById("ofnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم 6 عروض جديدة…</div>'; makeOffers(); };
-  box.querySelectorAll("img[data-o],button[data-s]").forEach(function(im){ im.onclick = function(){ var k = +(im.dataset.o || im.dataset.s); copyText(OF.texts[k]); shareCanvases([OF.ads[k]], "RAJA-TV-offer", OF.texts[k]); }; });
-  box.querySelectorAll("button[data-t]").forEach(function(b){ b.onclick = function(){ copyText(OF.texts[+b.dataset.t], b); }; });
+  if (OF.mode === "ready") document.getElementById("ofnew").onclick = function(){ box.innerHTML = waiting("جاري تصميم 6 عروض جديدة…"); makeOffers(); };
 }
 // ------------------------------------------------------------ «الميزات»: what the RAJA TV app has
 // Only what the app really has. Each press: four posters,
@@ -1451,6 +1687,8 @@ var APP_FEATS = [
 var APP_DESC = "📺 RAJA TV\n\nتطبيق عربي للتلفزيون والجوال يجمع لك القنوات المباشرة والأفلام والمسلسلات والمباريات في مكان واحد.\n\n" +
   APP_FEATS.map(function(f){ return f.i + " " + f.d; }).join("\n") +
   "\n\nتدخل باسم المستخدم وكلمة المرور، وتبدأ المشاهدة على طول.";
+// The scene that suits each feature, in their order.
+var FEAT_SCENE = ["family", "lounge", "lounge", "cinema", "lounge", "stadium", "cinema", "family", "cinema", "stadium", "lounge", "family"];
 var FT = { ads: [], texts: [] };
 function featText(F, others, code){
   var pick = function(a){ return a[Math.floor(Math.random() * a.length)]; };
@@ -1462,24 +1700,24 @@ function featText(F, others, code){
   return L.join("\n");
 }
 function viewFeatures(main){
-  main.innerHTML = '<h2>ميزات التطبيق</h2><div class="small muted">بوسترات لميزات RAJA TV، ومع كل بوستر نص دعائي جاهز للرسايل الجماعية، وتحت وصف كامل للتطبيق.</div>' +
-    '<div id="fres2" class="stack" style="margin-top:12px"><div class="card muted">جاري التصميم…</div></div>';
+  main.innerHTML = hero("✨", "ميزات التطبيق", "بوستر لكل ميزة ومعه نص جاهز للرسايل الجماعية") + '<div id="fres2" class="stack">' + waiting("جاري التصميم…") + '</div>';
   if (FT.ads.length) showFeatures(); else makeFeatures();
 }
 function makeFeatures(){
   var logo = new Image();
-  logo.onload = logo.onerror = function(){
-    var box = document.getElementById("fres2");
+  logo.onload = logo.onerror = function(){ Promise.all([adArt(), posterFonts()]).then(function(got){
+    var box = document.getElementById("fres2"), arts = got[0], pals = {}, looks = {}, ln;
     try {
       var L = logo.complete && logo.naturalWidth ? logo : null, code = S.data.downloader_code, seen = adSeen();
-      if (seen.v !== 3) seen = { v: 3 };
+      if (seen.v !== AD_V) seen = { v: AD_V };
       var ads = [], texts = [], used = {};
       for (var n = 0; n < 4; n++){
         var k; do { k = adDeal(seen, "feat", APP_FEATS.length); } while (used[k] && Object.keys(used).length < APP_FEATS.length);
         used[k] = 1;
         var F = APP_FEATS[k], others = APP_FEATS.filter(function(_, j){ return j !== k; }).sort(function(){ return Math.random() - 0.5; }).slice(0, 4);
         var sp = { title: F.t[adDeal(seen, "featT" + k, F.t.length)], sub: F.d, points: others.map(function(o){ return o.t[0]; }), icons: others.map(function(o){ return o.i; }),
-          foot: ["حمّل RAJA TV الحين 📲", "اشترك وجرّب بنفسك ✨", "@code", "راسلنا للاشتراك 📩"][n], look: adDeal(seen, "featL", 12), theme: adDeal(seen, "featB", 12) };
+          foot: ["حمّل RAJA TV الحين 📲", "اشترك وجرّب بنفسك ✨", "@code", "راسلنا للاشتراك 📩"][n], theme: adDeal(seen, "featB", 12), pal: dealPal(seen, pals), art: arts[FEAT_SCENE[k]] };
+        do { ln = adDeal(seen, "featL", 16); } while (looks[ln]); looks[ln] = 1; sp.look = ln;
         ads.push(keep(adPromo(sp, L, [], sp.look, code)));
         texts.push(featText(F, others, code));
       }
@@ -1491,27 +1729,19 @@ function makeFeatures(){
       return;
     }
     showFeatures();
-  };
+  }); };
   logo.src = "/mark.webp";
 }
 function showFeatures(){
   var box = document.getElementById("fres2"); if (!box) return;
-  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="ftnew">🔄 تصاميم جديدة</button></div>' +
-    '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-start">' + FT.ads.map(function(c, i){
-      return '<div style="width:48%"><img data-f="' + i + '" src="' + c + '" style="width:100%;border-radius:10px;border:1px solid var(--line)">' +
-        '<div class="row" style="gap:4px;margin-top:6px"><button class="btn acc" style="flex:1;padding:8px 4px;font-size:13px" data-fs="' + i + '">📤 نشر</button><button class="btn" style="flex:1;padding:8px 4px;font-size:13px" data-ft="' + i + '">📋 نسخ النص</button></div>' +
-        '<div class="small muted" style="white-space:pre-line;font-size:11px;margin-top:6px;max-height:110px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px">' + esc(FT.texts[i]) + '</div></div>';
-    }).join("") + '</div>' +
-    '<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>وصف التطبيق</b><button class="btn" id="ftdesc">📋 نسخ الوصف</button></div>' +
-    '<div class="small" style="white-space:pre-line;margin-top:8px">' + esc(APP_DESC) + '</div></div>';
-  document.getElementById("ftnew").onclick = function(){ box.innerHTML = '<div class="card muted">جاري تصميم بوسترات جديدة…</div>'; makeFeatures(); };
+  box.innerHTML = '<button class="btn acc full" id="ftnew">🔄 تصاميم جديدة</button><div id="ftgrid"></div>' +
+    '<details class="fold"><summary>📄 وصف التطبيق الكامل</summary><div class="in stack"><button class="btn full" id="ftdesc">نسخ الوصف</button><div class="small" style="white-space:pre-line">' + esc(APP_DESC) + '</div></div></details>';
+  posterGrid(document.getElementById("ftgrid"), FT.ads, { name: "RAJA-TV-feature", texts: FT.texts });
+  document.getElementById("ftnew").onclick = function(){ box.innerHTML = waiting("جاري تصميم بوسترات جديدة…"); makeFeatures(); };
   document.getElementById("ftdesc").onclick = function(){ copyText(APP_DESC, this); };
-  box.querySelectorAll("img[data-f],button[data-fs]").forEach(function(b){ b.onclick = function(){ var k = +(b.dataset.f || b.dataset.fs); copyText(FT.texts[k]); shareCanvases([FT.ads[k]], "RAJA-TV-feature", FT.texts[k]); }; });
-  box.querySelectorAll("button[data-ft]").forEach(function(b){ b.onclick = function(){ copyText(FT.texts[+b.dataset.ft], b); }; });
 }
 function viewAds(main){
-  main.innerHTML = '<h2>دعاية</h2><div class="small muted">8 بوسترات إعلانية لـ RAJA TV لحالة الواتساب. كل ساعة 8 إعلانات جديدة بأفكار وتصاميم مختلفة.</div>' +
-    '<div id="ares" class="stack" style="margin-top:12px"><div class="card muted">جاري تصميم البوسترات…</div></div>';
+  main.innerHTML = hero("📣", "دعاية RAJA TV", "8 إعلانات بألوان وأفكار مختلفة، تتجدد كل ساعة") + '<div id="ares" class="stack">' + waiting("جاري تصميم البوسترات…") + '</div>';
   makeAds();
 }
 // The advertising ideas: only RAJA TV itself (no titles, no matches). Each hour eight others, in another look.
@@ -1752,169 +1982,133 @@ function adSpec(subject, seen){
     foot: S0.f[r(S0.f.length)], look: r(12), theme: r(12) };
 }
 function adPromo(P, logo, imgs, look, code){
-  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000";
-  var title = P.title, sub = P.sub, bullets = P.points, foot = P.foot === "@code" ? (code ? "كود Downloader: " + code : "راسلنا للاشتراك 📩") : P.foot;
-  AD_THEME = P.theme;
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+  var title = P.title, sub = P.sub, bullets = P.points, icons = P.icons || [], foot = P.foot === "@code" ? (code ? "كود Downloader: " + code : "راسلنا للاشتراك 📩") : P.foot, art = P.art || null;
+  AD_THEME = P.theme; palette(P.pal);
+  if (look >= 12 && !art) look -= 12;
+  if (look === 0 && !imgs.some(Boolean)) look = 3;
   adBase(c, W, H);
   c.direction = "rtl"; c.textBaseline = "alphabetic";
+  var ico = function(e, x, y, size){ c.textAlign = "center"; c.fillStyle = PX.ink; c.font = size + "px -apple-system, system-ui, sans-serif"; c.fillText(e || "⭐", x, y); };
+  var head = function(y, size, max){ soft(c, 1); c.fillStyle = tgrad(c, y - size, y); fit(c, title, max || W - 120, size, "900"); c.fillText(title, c.textAlign === "right" ? W - 70 : W / 2, y); };
+  var line = function(y, size, max){ c.fillStyle = PX.ink; fit(c, sub, max || W - 140, size, "700"); c.fillText(sub, c.textAlign === "right" ? W - 70 : W / 2, y); soft(c, 0); };
   if (look === 0){
-    // As the subscribe poster: posters slanted behind, bullets with ticks.
-    c.save(); c.globalAlpha = 0.35; c.translate(W / 2, 1000); c.rotate(-0.18);
-    imgs.slice(0, 8).forEach(function(img, i){ if (img) c.drawImage(img, -1300 + i * 330, -240, 300, 450); });
+    // The newest posters slanted across the middle, the points ticked under them.
+    c.save(); c.translate(W / 2, 860); c.rotate(-0.10);
+    [PX.p, PX.a].forEach(function(col, k){ c.fillStyle = col; c.fillRect(-900, -262 + k * 26, 1800, 500); });
+    imgs.slice(0, 5).forEach(function(img, i){ if (img) fillImg(c, img, -800 + i * 325, -210, 305, 446); });
     c.restore();
-    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(7,7,8,.2)"); g.addColorStop(0.75, "rgba(7,7,8,.95)"); c.fillStyle = g; c.fillRect(0, 0, W, H);
     adHead(c, W, logo, title, sub);
-    c.textAlign = "center"; c.fillStyle = "#fff";
-    bullets.forEach(function(t, i){ fit(c, "✓  " + t, W - 160, 46, "700"); c.fillText("✓  " + t, W / 2, 1180 + i * 92); });
+    bullets.forEach(function(t, i){ c.fillStyle = PX.card; roundRect(110, c, 1190 + i * 112, W - 220, 94, 47); c.fill(); c.fillStyle = acc(i); c.beginPath(); c.arc(W - 160, 1237 + i * 112, 30, 0, 7); c.fill();
+      c.textAlign = "center"; c.fillStyle = inkOn(acc(i)); pfont(c, 34, "900"); c.fillText("✓", W - 160, 1249 + i * 112); c.fillStyle = PX.ink; fit(c, t, W - 400, 42, "700"); c.fillText(t, W / 2, 1252 + i * 112); });
   } else if (look === 1){
-    // A big word in outlined gold layers.
-    adHead(c, W, logo, "", "");
-    c.textAlign = "center";
-    fit(c, title, W - 100, 150, "900");
-    c.lineWidth = 4; c.strokeStyle = "rgba(255,208,0,.45)"; c.strokeText(title, W / 2 + 14, 774);
-    var tg = c.createLinearGradient(0, 640, 0, 780); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(1, "#B8860B"); c.fillStyle = tg; c.fillText(title, W / 2, 760);
-    c.fillStyle = "#fff"; fit(c, sub, W - 140, 52, "800"); c.fillText(sub, W / 2, 880);
-    bullets.forEach(function(t, i){
-      c.fillStyle = "rgba(255,208,0,.12)"; roundRect(120, c, 980 + i * 130, W - 240, 104, 52); c.fill();
-      c.fillStyle = "#fff"; fit(c, t, W - 320, 42, "700"); c.fillText(t, W / 2, 1047 + i * 130);
-    });
+    // A big word with a coloured echo behind it, the points as pills of different colours.
+    mark(c, logo, W / 2 - 80, 110, 160); c.textAlign = "center";
+    fit(c, title, W - 110, 150, "900"); c.fillStyle = PX.p; c.fillText(title, W / 2 + 10, 712); c.fillStyle = PX.b; c.fillText(title, W / 2 + 5, 706); head(700, 150, W - 110); line(810, 50);
+    bullets.forEach(function(t, i){ var x = i % 2 ? 70 : 170; c.fillStyle = acc(i); roundRect(x, c, 930 + i * 142, W - 240, 114, 57); c.fill(); ico(icons[i], x + W - 310, 1010 + i * 142, 60);
+      c.fillStyle = inkOn(acc(i)); fit(c, t, W - 460, 44, "800"); c.fillText(t, x + (W - 340) / 2, 1003 + i * 142); });
   } else if (look === 2){
-    // Gold slanted band with the title, black below.
-    c.fillStyle = Y; c.beginPath(); c.moveTo(0, 260); c.lineTo(W, 120); c.lineTo(W, 720); c.lineTo(0, 860); c.closePath(); c.fill();
-    if (logo) c.drawImage(logo, 60, 60, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
-    c.textAlign = "right"; c.fillStyle = "#171300"; fit(c, title, W - 140, 120, "900"); c.fillText(title, W - 70, 480);
-    fit(c, sub, W - 140, 48, "800"); c.fillText(sub, W - 70, 580);
+    // A slanted band of colour with the title, numbered points under it.
+    c.fillStyle = PX.p; c.beginPath(); c.moveTo(0, 300); c.lineTo(W, 150); c.lineTo(W, 780); c.lineTo(0, 930); c.closePath(); c.fill();
+    c.fillStyle = PX.a; c.beginPath(); c.moveTo(0, 260); c.lineTo(W, 110); c.lineTo(W, 720); c.lineTo(0, 870); c.closePath(); c.fill();
+    mark(c, logo, 90, 90, 150);
+    c.textAlign = "right"; c.fillStyle = PX.on; fit(c, title, W - 140, 124, "900"); c.fillText(title, W - 70, 500); fit(c, sub, W - 140, 48, "800"); c.fillText(sub, W - 70, 610);
     bullets.forEach(function(t, i){
-      var y = 1000 + i * 150;
-      c.fillStyle = Y; c.beginPath(); c.arc(W - 110, y - 16, 34, 0, Math.PI * 2); c.fill();
-      c.fillStyle = "#171300"; c.textAlign = "center"; c.font = "900 40px -apple-system, system-ui, sans-serif"; c.fillText(String(i + 1), W - 110, y);
-      c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, t, W - 260, 50, "800"); c.fillText(t, W - 180, y);
+      var y = 1060 + i * 152; c.fillStyle = acc(i + 1); c.beginPath(); c.arc(W - 120, y - 16, 48, 0, 7); c.fill();
+      c.fillStyle = inkOn(acc(i + 1)); c.textAlign = "center"; pfont(c, 50, "900"); c.fillText(String(i + 1), W - 120, y + 2);
+      c.textAlign = "right"; c.fillStyle = PX.ink; fit(c, t, W - 290, 52, "800"); c.fillText(t, W - 200, y + 2);
     });
   } else if (look === 4){
-    // The eagle large in a gold ring, the title under it.
-    c.save(); c.shadowColor = "rgba(255,208,0,.6)"; c.shadowBlur = 60;
-    c.lineWidth = 10; c.strokeStyle = Y; c.beginPath(); c.arc(W / 2, 520, 300, 0, Math.PI * 2); c.stroke(); c.restore();
-    if (logo){ var lw = 400, lh = lw * (logo.naturalHeight / logo.naturalWidth || 1); c.drawImage(logo, W / 2 - lw / 2, 520 - lh / 2, lw, lh); }
-    c.textAlign = "center";
-    var tg2 = c.createLinearGradient(0, 900, 0, 1020); tg2.addColorStop(0, "#FFE9A0"); tg2.addColorStop(1, "#B8860B"); c.fillStyle = tg2;
-    fit(c, title, W - 120, 120, "900"); c.fillText(title, W / 2, 1010);
-    c.fillStyle = "#fff"; fit(c, sub, W - 140, 50, "700"); c.fillText(sub, W / 2, 1100);
-    c.fillStyle = "#ddd"; fit(c, bullets.slice(0, 2).join("  ·  "), W - 120, 40, "700"); c.fillText(bullets.slice(0, 2).join("  ·  "), W / 2, 1230);
-    fit(c, bullets.slice(2).join("  ·  "), W - 120, 40, "700"); c.fillText(bullets.slice(2).join("  ·  "), W / 2, 1300);
+    // The falcon large in rings of colour.
+    [[340, PX.b], [308, PX.p], [276, PX.a]].forEach(function(o){ c.fillStyle = o[1]; c.beginPath(); c.arc(W / 2, 520, o[0], 0, 7); c.fill(); });
+    c.fillStyle = "#15131F"; c.beginPath(); c.arc(W / 2, 520, 246, 0, 7); c.fill();
+    if (logo){ var lw = 360, lh = lw * (logo.naturalHeight / logo.naturalWidth || 1); c.drawImage(logo, W / 2 - lw / 2, 520 - lh / 2, lw, lh); }
+    c.textAlign = "center"; head(1040, 122); line(1130, 48);
+    bullets.forEach(function(t, i){ var x = 70 + (i % 2) * 480, y = 1220 + Math.floor(i / 2) * 170; c.fillStyle = PX.card; roundRect(x, c, y, 460, 146, 34); c.fill(); ico(icons[i], x + 390, y + 96, 62); c.fillStyle = PX.ink; fit(c, t, 310, 40, "800"); c.fillText(t, x + 175, y + 90); });
   } else if (look === 5){
-    // A gold ticket with torn edges.
-    if (logo) c.drawImage(logo, W / 2 - 80, 80, 160, 160 * (logo.naturalHeight / logo.naturalWidth || 1));
-    var tx = 90, ty = 360, tw = W - 180, th = 1150;
-    c.fillStyle = Y; roundRect(tx, c, ty, tw, th, 40); c.fill();
-    c.fillStyle = "#070708"; [ty + 300, ty + 900].forEach(function(y){ c.beginPath(); c.arc(tx, y, 46, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(tx + tw, y, 46, 0, Math.PI * 2); c.fill(); });
-    c.setLineDash([22, 18]); c.strokeStyle = "rgba(23,19,0,.5)"; c.lineWidth = 4;
-    [ty + 300, ty + 900].forEach(function(y){ c.beginPath(); c.moveTo(tx + 70, y); c.lineTo(tx + tw - 70, y); c.stroke(); }); c.setLineDash([]);
-    c.textAlign = "center"; c.fillStyle = "#171300"; fit(c, title, tw - 120, 110, "900"); c.fillText(title, W / 2, ty + 190);
-    fit(c, sub, tw - 120, 44, "800"); c.fillText(sub, W / 2, ty + 260);
-    bullets.forEach(function(t, i){ fit(c, "★  " + t, tw - 140, 44, "800"); c.fillText("★  " + t, W / 2, ty + 420 + i * 110); });
-    c.font = "900 54px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText("RAJA TV", W / 2, ty + 1050); c.direction = "rtl";
+    // A ticket with torn edges, its stub in another colour.
+    mark(c, logo, W / 2 - 75, 90, 150);
+    var tx = 80, ty = 370, tw = W - 160, th = 1190;
+    c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 50; c.shadowOffsetY = 16; c.fillStyle = "#FFFDF6"; roundRect(tx, c, ty, tw, th, 46); c.fill(); c.restore();
+    c.save(); roundRect(tx, c, ty, tw, th, 46); c.clip(); c.fillStyle = PX.a; c.fillRect(tx, ty, tw, 330); c.fillStyle = PX.p; c.fillRect(tx, ty + th - 200, tw, 200); c.restore();
+    [ty + 330, ty + th - 200].forEach(function(y, k){ c.fillStyle = PX.g[k ? 2 : 1]; c.beginPath(); c.arc(tx, y, 44, 0, 7); c.fill(); c.beginPath(); c.arc(tx + tw, y, 44, 0, 7); c.fill(); c.setLineDash([20, 18]); c.strokeStyle = "rgba(20,14,40,.35)"; c.lineWidth = 5; c.beginPath(); c.moveTo(tx + 66, y); c.lineTo(tx + tw - 66, y); c.stroke(); c.setLineDash([]); });
+    c.textAlign = "center"; c.fillStyle = PX.on; fit(c, title, tw - 100, 112, "900"); c.fillText(title, W / 2, ty + 175); fit(c, sub, tw - 120, 42, "800"); c.fillText(sub, W / 2, ty + 262);
+    bullets.forEach(function(t, i){ ico(icons[i], tx + tw - 110, ty + 470 + i * 140, 66); c.fillStyle = "#1C1735"; c.textAlign = "right"; fit(c, t, tw - 260, 48, "800"); c.fillText(t, tx + tw - 180, ty + 466 + i * 140); });
+    c.textAlign = "center"; c.fillStyle = PX.po; c.direction = "ltr"; pfont(c, 76, "900"); c.fillText("RAJA TV", W / 2, ty + th - 72); c.direction = "rtl";
   } else if (look === 6){
-    // A gold side band with RAJA TV standing up, the points listed with their icons.
-    c.fillStyle = Y; c.fillRect(W - 170, 0, 170, H);
-    c.save(); c.translate(W - 85, H / 2); c.rotate(-Math.PI / 2); c.fillStyle = "#171300"; c.textAlign = "center"; c.direction = "ltr";
-    c.font = "900 110px -apple-system, system-ui, sans-serif"; c.fillText("RAJA TV", 0, 38); c.restore(); c.direction = "rtl";
-    if (logo) c.drawImage(logo, 60, 70, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
-    c.textAlign = "right";
-    var tg6 = c.createLinearGradient(0, 330, 0, 450); tg6.addColorStop(0, "#FFE9A0"); tg6.addColorStop(1, "#B8860B"); c.fillStyle = tg6;
-    fit(c, title, W - 300, 110, "900"); c.fillText(title, W - 230, 440);
-    c.fillStyle = "#fff"; fit(c, sub, W - 300, 46, "700"); c.fillText(sub, W - 230, 520);
-    var ic6 = P.icons || [];
-    bullets.forEach(function(t, i){
-      var y = 760 + i * 190;
-      c.font = "80px -apple-system, system-ui, sans-serif"; c.fillText(ic6[i] || "★", W - 230, y);
-      c.fillStyle = "#fff"; fit(c, t, W - 460, 50, "800"); c.fillText(t, W - 350, y - 14);
-      c.fillStyle = "rgba(255,208,0,.35)"; c.fillRect(80, y + 50, W - 310, 3);
-    });
+    // A side band with RAJA TV standing up, the points with their icons on coloured discs.
+    c.fillStyle = PX.p; c.fillRect(W - 200, 0, 200, H); c.fillStyle = PX.a; c.fillRect(W - 176, 0, 176, H);
+    c.save(); c.translate(W - 88, H / 2); c.rotate(-Math.PI / 2); c.fillStyle = PX.on; c.textAlign = "center"; c.direction = "ltr"; pfont(c, 116, "900"); c.fillText("RAJA TV", 0, 40); c.restore(); c.direction = "rtl";
+    mark(c, logo, 90, 90, 150);
+    c.textAlign = "right"; soft(c, 1); c.fillStyle = tgrad(c, 330, 450); fit(c, title, W - 330, 112, "900"); c.fillText(title, W - 250, 460); c.fillStyle = PX.ink; fit(c, sub, W - 330, 44, "700"); c.fillText(sub, W - 250, 545); soft(c, 0);
+    bullets.forEach(function(t, i){ var y = 740 + i * 215; c.fillStyle = PX.card; roundRect(60, c, y - 90, W - 310, 180, 40); c.fill(); c.fillStyle = acc(i); c.beginPath(); c.arc(W - 350, y, 66, 0, 7); c.fill(); ico(icons[i], W - 350, y + 24, 68);
+      c.textAlign = "right"; c.fillStyle = PX.ink; fit(c, t, W - 570, 46, "800"); c.fillText(t, W - 440, y + 16); });
   } else if (look === 7){
-    // Three posters fanned at the top, the title under them, the points as gold pills.
-    if (logo) c.drawImage(logo, W / 2 - 60, 40, 120, 120 * (logo.naturalHeight / logo.naturalWidth || 1));
-    [[-0.22, -300], [0, 0], [0.22, 300]].forEach(function(f, i){
-      var img = imgs[i]; c.save(); c.translate(W / 2 + f[1], 520 + Math.abs(f[1]) / 6); c.rotate(f[0]);
-      c.shadowColor = "rgba(0,0,0,.7)"; c.shadowBlur = 40; c.fillStyle = "#1c1c20"; roundRect(-160, c, -240, 320, 480, 22); c.fill(); c.shadowBlur = 0;
-      if (img){ roundRect(-160, c, -240, 320, 480, 22); c.save(); c.clip(); c.drawImage(img, -160, -240, 320, 480); c.restore(); }
-      else { c.textAlign = "center"; c.font = "150px -apple-system, system-ui, sans-serif"; c.fillStyle = "#fff"; c.fillText((P.icons || [])[i] || "📺", 0, 50); }
-      c.lineWidth = 5; c.strokeStyle = Y; roundRect(-160, c, -240, 320, 480, 22); c.stroke(); c.restore();
+    // Three pictures fanned at the top, the title under them, the points as pills.
+    [[-0.2, -290, PX.b], [0.2, 290, PX.p], [0, 0, PX.a]].forEach(function(f, i){
+      var img = imgs[i]; c.save(); c.translate(W / 2 + f[1], 500 + Math.abs(f[1]) / 5); c.rotate(f[0]); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 44; c.fillStyle = f[2]; roundRect(-180, c, -260, 360, 520, 30); c.fill(); c.shadowBlur = 0; c.shadowColor = "transparent";
+      if (img){ roundRect(-164, c, -244, 328, 488, 20); c.save(); c.clip(); fillImg(c, img, -164, -244, 328, 488); c.restore(); } else ico(icons[i] || "📺", 0, 55, 160);
+      c.restore();
     });
-    c.textAlign = "center";
-    var tg7 = c.createLinearGradient(0, 900, 0, 1010); tg7.addColorStop(0, "#FFE9A0"); tg7.addColorStop(1, "#B8860B"); c.fillStyle = tg7;
-    fit(c, title, W - 120, 110, "900"); c.fillText(title, W / 2, 1000);
-    c.fillStyle = "#fff"; fit(c, sub, W - 140, 46, "700"); c.fillText(sub, W / 2, 1080);
-    bullets.forEach(function(t, i){
-      var x = 80 + (i % 2) * 470, y = 1160 + Math.floor(i / 2) * 150;
-      c.fillStyle = Y; roundRect(x, c, y, 450, 110, 55); c.fill();
-      c.fillStyle = "#171300"; fit(c, t, 400, 40, "800"); c.fillText(t, x + 225, y + 70);
-    });
+    mark(c, logo, W / 2 - 55, 60, 110); c.textAlign = "center"; head(990, 116); line(1078, 46);
+    bullets.forEach(function(t, i){ var x = 70 + (i % 2) * 480, y = 1170 + Math.floor(i / 2) * 170; c.fillStyle = acc(i); roundRect(x, c, y, 460, 136, 68); c.fill(); c.fillStyle = inkOn(acc(i)); fit(c, t, 380, 42, "800"); c.fillText(t, x + 230, y + 84); });
   } else if (look === 8){
-    // One big icon in a glowing ring, the points in two columns.
-    var ic8 = P.icons || [];
-    c.save(); c.shadowColor = "rgba(255,208,0,.7)"; c.shadowBlur = 70; c.fillStyle = "#121214"; c.beginPath(); c.arc(W / 2, 470, 250, 0, Math.PI * 2); c.fill(); c.restore();
-    c.lineWidth = 8; c.strokeStyle = Y; c.beginPath(); c.arc(W / 2, 470, 250, 0, Math.PI * 2); c.stroke();
-    c.textAlign = "center"; c.font = "240px -apple-system, system-ui, sans-serif"; c.fillText(ic8[0] || "📺", W / 2, 555);
-    if (logo) c.drawImage(logo, 60, 60, 120, 120 * (logo.naturalHeight / logo.naturalWidth || 1));
-    var tg8 = c.createLinearGradient(0, 850, 0, 960); tg8.addColorStop(0, "#FFE9A0"); tg8.addColorStop(1, "#B8860B"); c.fillStyle = tg8;
-    fit(c, title, W - 120, 116, "900"); c.fillText(title, W / 2, 950);
-    c.fillStyle = "#fff"; fit(c, sub, W - 140, 48, "700"); c.fillText(sub, W / 2, 1035);
-    bullets.forEach(function(t, i){
-      var x = 80 + (i % 2) * 470, y = 1130 + Math.floor(i / 2) * 230;
-      c.fillStyle = "rgba(255,208,0,.10)"; roundRect(x, c, y, 450, 200, 30); c.fill();
-      c.fillStyle = "#fff"; c.font = "64px -apple-system, system-ui, sans-serif"; c.fillText(ic8[i] || "★", x + 225, y + 80);
-      c.fillStyle = "#fff"; fit(c, t, 410, 38, "800"); c.fillText(t, x + 225, y + 160);
-    });
+    // One big icon on a burst of colour, the points on tiles.
+    c.fillStyle = PX.p; star(c, W / 2, 500, 370, 300, 14, 0.1); c.fill(); c.fillStyle = PX.a; star(c, W / 2, 500, 320, 262, 14, 0.32); c.fill();
+    ico(icons[0] || "📺", W / 2, 600, 270); mark(c, logo, 90, 90, 130); c.textAlign = "center"; head(985, 120); line(1070, 46);
+    bullets.forEach(function(t, i){ var x = 70 + (i % 2) * 480, y = 1140 + Math.floor(i / 2) * 252; c.fillStyle = PX.card; roundRect(x, c, y, 460, 230, 38); c.fill(); c.fillStyle = acc(i); roundRect(x, c, y, 460, 14, 7); c.fill(); ico(icons[i], x + 230, y + 112, 74); c.fillStyle = PX.ink; fit(c, t, 410, 40, "800"); c.fillText(t, x + 230, y + 188); });
   } else if (look === 9){
-    // A magazine page: the title large to the right with a gold rule, big numbers before the points.
-    if (logo) c.drawImage(logo, 60, 70, 140, 140 * (logo.naturalHeight / logo.naturalWidth || 1));
-    c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, title, W - 140, 130, "900"); c.fillText(title, W - 70, 470);
-    c.fillStyle = Y; c.fillRect(W - 470, 510, 400, 12);
-    c.fillStyle = "#ccc"; fit(c, sub, W - 140, 46, "700"); c.fillText(sub, W - 70, 600);
-    bullets.forEach(function(t, i){
-      var y = 830 + i * 200;
-      c.fillStyle = Y; c.font = "900 120px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.textAlign = "left"; c.fillText("0" + (i + 1), 70, y + 30); c.direction = "rtl";
-      c.textAlign = "right"; c.fillStyle = "#fff"; fit(c, t, W - 400, 52, "800"); c.fillText(t, W - 70, y);
-      c.fillStyle = "rgba(255,255,255,.12)"; c.fillRect(70, y + 70, W - 140, 2);
-    });
+    // A magazine page: the title large to the right, big coloured numbers before the points.
+    mark(c, logo, 90, 90, 150); c.textAlign = "right"; head(500, 136, W - 140); c.fillStyle = PX.p; roundRect(W - 470, c, 540, 400, 20, 10); c.fill(); c.fillStyle = PX.b; roundRect(W - 560, c, 540, 70, 20, 10); c.fill(); line(640, 46, W - 140);
+    bullets.forEach(function(t, i){ var y = 850 + i * 205; c.fillStyle = PX.card; roundRect(60, c, y - 105, W - 120, 180, 40); c.fill(); c.fillStyle = [PX.a, PX.b][i % 2]; pfont(c, 124, "900"); c.direction = "ltr"; c.textAlign = "left"; c.fillText("0" + (i + 1), 100, y + 30); c.direction = "rtl"; c.textAlign = "right"; c.fillStyle = PX.ink; fit(c, t, W - 430, 50, "800"); c.fillText(t, W - 110, y + 4); });
   } else if (look === 10){
-    // A gold speech bubble holding the title.
-    if (logo) c.drawImage(logo, W / 2 - 75, 60, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
-    c.fillStyle = Y; roundRect(80, c, 280, W - 160, 520, 70); c.fill();
-    c.beginPath(); c.moveTo(W - 300, 790); c.lineTo(W - 180, 790); c.lineTo(W - 140, 900); c.closePath(); c.fill();
-    c.textAlign = "center"; c.fillStyle = "#171300"; fit(c, title, W - 260, 120, "900"); c.fillText(title, W / 2, 560);
-    fit(c, sub, W - 260, 48, "800"); c.fillText(sub, W / 2, 660);
-    var ic10 = P.icons || [];
-    bullets.forEach(function(t, i){
-      var y = 1010 + i * 150;
-      c.fillStyle = "#121214"; roundRect(90, c, y, W - 180, 120, 60); c.fill();
-      c.textAlign = "right"; c.font = "60px -apple-system, system-ui, sans-serif"; c.fillText(ic10[i] || "★", W - 130, y + 82);
-      c.fillStyle = "#fff"; fit(c, t, W - 380, 44, "800"); c.fillText(t, W - 230, y + 76);
-    });
+    // A speech bubble holding the title, the points as messages from both sides.
+    mark(c, logo, W / 2 - 70, 80, 140);
+    c.fillStyle = PX.a; roundRect(70, c, 310, W - 140, 480, 80); c.fill(); c.beginPath(); c.moveTo(W - 300, 770); c.lineTo(W - 170, 770); c.lineTo(W - 130, 890); c.closePath(); c.fill();
+    c.textAlign = "center"; c.fillStyle = PX.on; fit(c, title, W - 240, 124, "900"); c.fillText(title, W / 2, 560); fit(c, sub, W - 240, 48, "800"); c.fillText(sub, W / 2, 670);
+    bullets.forEach(function(t, i){ var y = 960 + i * 158, x = i % 2 ? 70 : 230; c.fillStyle = [PX.card, PX.p, PX.card, PX.b][i]; roundRect(x, c, y, W - 300, 128, 64); c.fill(); ico(icons[i], x + W - 380, y + 88, 64); c.fillStyle = i === 1 ? PX.po : i === 3 ? inkOn(PX.b) : PX.ink; fit(c, t, W - 540, 44, "800"); c.fillText(t, x + (W - 420) / 2, y + 80); });
   } else if (look === 11){
-    // A white card with a gold header, the points ticked.
-    if (logo) c.drawImage(logo, W / 2 - 70, 50, 140, 140 * (logo.naturalHeight / logo.naturalWidth || 1));
-    c.save(); c.shadowColor = "rgba(0,0,0,.6)"; c.shadowBlur = 50; c.fillStyle = "#f6f1e4"; roundRect(90, c, 250, W - 180, 1180, 44); c.fill(); c.restore();
-    c.save(); roundRect(90, c, 250, W - 180, 1180, 44); c.clip(); c.fillStyle = Y; c.fillRect(90, 250, W - 180, 340); c.restore();
-    c.textAlign = "center"; c.fillStyle = "#171300"; fit(c, title, W - 280, 110, "900"); c.fillText(title, W / 2, 430);
-    fit(c, sub, W - 280, 44, "800"); c.fillText(sub, W / 2, 520);
-    bullets.forEach(function(t, i){
-      var y = 760 + i * 200;
-      c.fillStyle = "#171300"; roundRect(W - 230, c, y - 60, 80, 80, 18); c.fill();
-      c.fillStyle = Y; c.font = "900 56px -apple-system, system-ui, sans-serif"; c.fillText("✓", W - 190, y);
-      c.textAlign = "right"; c.fillStyle = "#2a2410"; fit(c, t, W - 420, 50, "800"); c.fillText(t, W - 270, y - 4); c.textAlign = "center";
-    });
+    // A white card with a coloured header, each point ticked in its own colour.
+    mark(c, logo, W / 2 - 65, 60, 130);
+    c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 50; c.fillStyle = "#FFFDF6"; roundRect(80, c, 290, W - 160, 1290, 56); c.fill(); c.restore();
+    c.save(); roundRect(80, c, 290, W - 160, 1290, 56); c.clip(); c.fillStyle = PX.a; c.fillRect(80, 290, W - 160, 380); c.fillStyle = PX.p; c.fillRect(80, 670, W - 160, 18); c.restore();
+    c.textAlign = "center"; c.fillStyle = PX.on; fit(c, title, W - 260, 114, "900"); c.fillText(title, W / 2, 500); fit(c, sub, W - 260, 44, "800"); c.fillText(sub, W / 2, 595);
+    bullets.forEach(function(t, i){ var y = 850 + i * 195, col = [PX.a, PX.p, PX.b, PX.a][i]; if (lum(col) > 225) col = PX.g[1]; c.fillStyle = col; roundRect(W - 250, c, y - 72, 104, 104, 30); c.fill(); c.textAlign = "center"; c.fillStyle = lum(col) > 150 ? "#1B1230" : "#fff"; pfont(c, 60, "900"); c.fillText("✓", W - 198, y + 2); c.textAlign = "right"; c.fillStyle = "#1C1735"; fit(c, t, W - 440, 50, "800"); c.fillText(t, W - 290, y - 2); });
+  } else if (look === 12){
+    // A real scene across the top, its foot cut by three waves; the points as coloured pills.
+    fillImg(c, art, 0, 0, W, 980); var sh = c.createLinearGradient(0, 0, 0, 980); sh.addColorStop(0, hexA(PX.g[0], 0.35)); sh.addColorStop(0.4, hexA(PX.g[1], 0)); sh.addColorStop(1, hexA(PX.g[1], 0.55)); c.fillStyle = sh; c.fillRect(0, 0, W, 980);
+    [[PX.p, 820], [PX.b, 860], [PX.a, 895], [PX.g[1], 930]].forEach(function(o, k){ c.fillStyle = o[0]; c.beginPath(); c.moveTo(0, 1010); for (var x = 0; x <= W; x += 20) c.lineTo(x, o[1] + Math.sin(x / 190 + k * 0.35) * 46); c.lineTo(W, 1010); c.closePath(); c.fill(); });
+    var und = c.createLinearGradient(0, 990, 0, 1500); und.addColorStop(0, PX.g[1]); und.addColorStop(1, hexA(PX.g[1], 0)); c.fillStyle = und; c.fillRect(0, 990, W, 510);
+    mark(c, logo, W - 220, 80, 140); c.textAlign = "center"; head(1130, 122); line(1220, 48);
+    bullets.forEach(function(t, i){ var x = 70 + (i % 2) * 480, y = 1290 + Math.floor(i / 2) * 150; c.fillStyle = acc(i); roundRect(x, c, y, 460, 124, 62); c.fill(); c.fillStyle = inkOn(acc(i)); fit(c, t, 390, 42, "800"); c.fillText(t, x + 230, y + 78); });
+  } else if (look === 13){
+    // The scene in a tilted frame over blocks of colour, an icon sticker on its corner.
+    mark(c, logo, W / 2 - 65, 60, 130);
+    c.save(); c.translate(W / 2, 640); c.rotate(0.06); c.fillStyle = PX.p; roundRect(-450, c, -340, 900, 680, 50); c.fill(); c.restore();
+    c.save(); c.translate(W / 2, 640); c.rotate(-0.045); c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 50; c.fillStyle = "#FFFFFF"; roundRect(-440, c, -325, 880, 650, 44); c.fill(); c.shadowBlur = 0; c.shadowColor = "transparent"; roundRect(-416, c, -301, 832, 602, 28); c.save(); c.clip(); fillImg(c, art, -416, -301, 832, 602); c.restore(); c.restore();
+    c.fillStyle = PX.a; star(c, 180, 930, 130, 104, 12, 0.2); c.fill(); ico(icons[0], 180, 978, 130);
+    c.textAlign = "center"; head(1160, 122); line(1248, 48);
+    bullets.forEach(function(t, i){ var x = 70 + (i % 2) * 480, y = 1310 + Math.floor(i / 2) * 145; c.fillStyle = PX.card; roundRect(x, c, y, 460, 124, 32); c.fill(); c.fillStyle = acc(i); roundRect(x + 428, c, y, 32, 124, 16); c.fill(); c.fillStyle = PX.ink; fit(c, t, 370, 42, "800"); c.fillText(t, x + 215, y + 77); });
+  } else if (look === 14){
+    // The scene cut on a slash with three stripes, the title on the colour under it.
+    c.save(); c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(W, 760); c.lineTo(0, 1060); c.closePath(); c.clip(); fillImg(c, art, 0, 0, W, 1060); c.fillStyle = hexA(PX.g[0], 0.18); c.fillRect(0, 0, W, 1060); c.restore();
+    [PX.a, PX.b, PX.p].forEach(function(col, k){ c.fillStyle = col; c.beginPath(); c.moveTo(0, 1030 + k * 34); c.lineTo(W, 730 + k * 34); c.lineTo(W, 764 + k * 34); c.lineTo(0, 1064 + k * 34); c.closePath(); c.fill(); });
+    mark(c, logo, 90, 90, 150); c.textAlign = "right"; head(1235, 124, W - 140); line(1318, 46, W - 140);
+    bullets.forEach(function(t, i){ var x = 70 + (1 - i % 2) * 480, y = 1382 + Math.floor(i / 2) * 135; c.fillStyle = acc(i); c.beginPath(); c.arc(x + 400, y + 50, 54, 0, 7); c.fill(); ico(icons[i], x + 400, y + 72, 58); c.textAlign = "right"; c.fillStyle = PX.ink; fit(c, t, 320, 42, "800"); c.fillText(t, x + 330, y + 64); });
+  } else if (look === 15){
+    // Blocks: the title, the scene and the four points, each on its own colour.
+    c.fillStyle = PX.a; roundRect(50, c, 50, W - 100, 430, 48); c.fill(); mark(c, logo, 110, 110, 130);
+    c.textAlign = "right"; c.fillStyle = PX.on; fit(c, title, W - 220, 118, "900"); c.fillText(title, W - 110, 345); fit(c, sub, W - 220, 44, "800"); c.fillText(sub, W - 110, 425);
+    c.save(); roundRect(50, c, 504, W - 100, 560, 48); c.clip(); fillImg(c, art, 50, 504, W - 100, 560); c.restore();
+    bullets.forEach(function(t, i){ var x = 50 + (1 - i % 2) * 502, y = 1088 + Math.floor(i / 2) * 282, col = [PX.b, PX.p, PX.p, PX.b][i]; c.fillStyle = col; roundRect(x, c, y, 478, 258, 48); c.fill(); ico(icons[i], x + 239, y + 128, 90); c.fillStyle = inkOn(col); fit(c, t, 420, 44, "800"); c.fillText(t, x + 239, y + 212); });
   } else {
-    // Four gold-edged tiles.
+    // Four tiles, each in its own colour.
     adHead(c, W, logo, title, sub);
-    var icons = P.icons || ["📺", "🎬", "⚽", "📱"];
     bullets.forEach(function(t, i){
-      var x = 80 + (i % 2) * 470, y = 600 + Math.floor(i / 2) * 470, w = 450, h = 430;
-      c.fillStyle = "#121214"; roundRect(x, c, y, w, h, 36); c.fill();
-      c.lineWidth = 4; c.strokeStyle = "rgba(255,208,0,.6)"; roundRect(x, c, y, w, h, 36); c.stroke();
-      c.textAlign = "center"; c.font = "120px -apple-system, system-ui, sans-serif"; c.fillText(icons[i % 4], x + w / 2, y + 190);
-      c.fillStyle = "#fff"; var lines = wrap(c, t, w - 60, 44, "800"); c.fillStyle = "#fff";
-      lines.slice(0, 2).forEach(function(l, k){ c.fillText(l, x + w / 2, y + 290 + k * 56); });
+      var x = 70 + (i % 2) * 480, y = 590 + Math.floor(i / 2) * 500, w = 460, h = 470, col = [PX.a, PX.p, PX.b, PX.a][i]; if (i === 3) col = PX.card;
+      c.fillStyle = col; roundRect(x, c, y, w, h, 56); c.fill(); ico(icons[i % 4] || "📺", x + w / 2, y + 220, 150);
+      var lines = wrap(c, t, w - 60, 48, "800"); c.fillStyle = i === 3 ? PX.ink : inkOn(col);
+      lines.slice(0, 2).forEach(function(l, k){ c.fillText(l, x + w / 2, y + 330 + k * 62); });
     });
   }
   adFoot(c, W, H, foot);
@@ -1932,7 +2126,8 @@ function makeAds(){
     var logo = new Image();
     logo.onload = logo.onerror = function(){
       var L = logo.complete && logo.naturalWidth ? logo : null;
-      Promise.all(rot(pics, hour).slice(0, 8).map(function(u){ return loadImg(u); })).then(function(imgs){
+      Promise.all([Promise.all(rot(pics, hour).slice(0, 8).map(function(u){ return loadImg(u); })), adArt(), posterFonts()]).then(function(got){
+        var imgs = got[0], arts = got[1], used = {};
         try {
           var P = S.data.prices || {}, code = S.data.downloader_code;
           // Eight others each hour: the prices (on Friday its offer, first) and seven ideas, each in a look of its own.
@@ -1944,12 +2139,14 @@ function makeAds(){
           var inSeason = order.filter(function(k){ return AD_SUBJECTS[k].w; }), rest = order.filter(function(k){ return !AD_SUBJECTS[k].w; });
           var subjects = inSeason.concat(rest.filter(function(k){ return last.indexOf(k) < 0; }), rest.filter(function(k){ return last.indexOf(k) >= 0; })).slice(0, 7);
           A.subjects = subjects;
-          var seen = adSeen(); if (seen.v !== 3) seen = { v: 3 };
-          var looks = [0, 1, 2, 3, 4, 5].sort(function(){ return Math.random() - 0.5; });
-          var specs = subjects.map(function(k, n){ var sp = adSpec(k, seen); sp.look = adDeal(seen, "l" + k, 12); sp.theme = adDeal(seen, "b" + k, 12); return sp; });
+          var seen = adSeen(); if (seen.v !== AD_V) seen = { v: AD_V };
+          // Seven different looks: three with a real scene (12 to 15), four drawn.
+          var lookOf = [12, 13, 14, 15].sort(function(){ return Math.random() - 0.5; }).slice(0, 3), ln; while (lookOf.length < 7){ ln = adDeal(seen, "looks", 12); if (lookOf.indexOf(ln) < 0) lookOf.push(ln); } lookOf.sort(function(){ return Math.random() - 0.5; });
+          var pricePal = dealPal(seen, used);
+          var specs = subjects.map(function(k, n){ var sp = adSpec(k, seen), sc = AD_SCENE[k] || AD_SCENE[0]; sp.look = lookOf[n]; sp.theme = adDeal(seen, "b" + k, 12); sp.pal = dealPal(seen, used); sp.art = arts[sc[Math.floor(Math.random() * sc.length)]]; return sp; });
           try { localStorage.setItem("adSeen", JSON.stringify(seen)); } catch (e) {}
           var list = specs.map(function(sp){ return function(){ return adPromo(sp, L, imgs, sp.look, code); }; });
-          var prices = function(){ return adPrices(L, P, isFriday()); };
+          var prices = function(){ return adPrices(L, P, isFriday(), pricePal); };
           if (isFriday() && P.offer) list.unshift(prices); else list.splice(hour % 8, 0, prices);
           A.ads = list.slice(0, 8).map(function(f){ return keep(f()); });
           A.hour = hour;
@@ -1967,14 +2164,13 @@ function showAds(box){
   if (!box) return;
   if (!A.ads.length){ box.innerHTML = '<div class="card muted">ما فيه جديد ولا مباريات نسوي منها دعاية الحين.</div>'; return; }
   var next = 60 - new Date().getMinutes();
-  box.innerHTML = '<div class="row" style="gap:8px"><button class="btn acc" style="flex:1" id="adshare">📤 نشر ' + A.ads.length + ' بوسترات</button><button class="btn" id="adnew">🔄 تصاميم جديدة</button></div><div class="small muted">اضغط «تصاميم جديدة» متى ما تبي مجموعة ثانية، وكل ساعة تتجدد لحالها. اضغط بوستر لنشره لحاله.</div>' +
-    '<div class="row" style="gap:8px;flex-wrap:wrap">' + A.ads.map(function(c, i){ return '<img data-a="' + i + '" src="' + c + '" style="width:31%;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div>';
+  box.innerHTML = '<div class="row"><button class="btn acc" style="flex:1" id="adshare">📤 نشر الـ' + A.ads.length + ' كلها</button><button class="btn" id="adnew">🔄 تصاميم جديدة</button></div><div id="adgrid"></div>';
+  posterGrid(document.getElementById("adgrid"), A.ads, { name: "RAJA-TV-ad" });
   document.getElementById("adshare").onclick = function(){ shareCanvases(A.ads, "RAJA-TV-ad"); };
-  document.getElementById("adnew").onclick = function(){ A.extra++; box.innerHTML = '<div class="card muted">جاري تصميم 8 بوسترات جديدة…</div>'; makeAds(); };
-  box.querySelectorAll("img[data-a]").forEach(function(im){ im.onclick = function(){ shareCanvases([A.ads[+im.dataset.a]], "RAJA-TV-ad"); }; });
+  document.getElementById("adnew").onclick = function(){ A.extra++; box.innerHTML = waiting("جاري تصميم 8 بوسترات جديدة…"); makeAds(); };
   // Made again on the hour while the tab stays open.
   clearTimeout(A.timer);
-  A.timer = setTimeout(function(){ if (document.getElementById("ares")) { document.getElementById("ares").innerHTML = '<div class="card muted">جاري تصميم بوسترات الساعة الجديدة…</div>'; makeAds(); } }, next * 60000 + 5000);
+  A.timer = setTimeout(function(){ if (document.getElementById("ares")) { document.getElementById("ares").innerHTML = waiting("جاري تصميم بوسترات الساعة الجديدة…"); makeAds(); } }, next * 60000 + 5000);
 }
 // Each drawn image is kept as a JPEG picture and its canvas freed at once: an iPhone has little memory for
 // canvases, and when it runs out a new canvas cannot draw (the tab then hung on «جاري تجهيز الجدول»).
@@ -2038,72 +2234,64 @@ function adOffers(P){
   out.forEach(function(o){ var k = o.head + "|" + o.plan + "|" + o.now + "|" + (o.free || "") + "|" + o.when; if (!seen[k]){ seen[k] = 1; list.push(o); } });
   return list;
 }
-function adOffer(logo, P, O, look, theme){
-  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000", R = "#e5484d";
-  AD_THEME = theme; adBase(c, W, H);
+// An offer in one of four looks (a card, a ring, a real scene, a burst), its palette and background dealt apart.
+function adOffer(logo, P, O, look, theme, pal, art){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+  palette(pal); AD_THEME = theme; adBase(c, W, H);
+  if (look === 2 && !art) look = 3;
   c.direction = "rtl"; c.textAlign = "center"; c.textBaseline = "alphabetic";
-  if (logo) c.drawImage(logo, W / 2 - 75, 60, 150, 150 * (logo.naturalHeight / logo.naturalWidth || 1));
-  // The red tag.
-  c.font = "900 46px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tag = O.kind === 6 ? "عرض خيالي 💎" : "عرض خاص 🔥", tw = c.measureText(tag).width + 70;
-  c.save(); c.translate(W / 2, 330); c.rotate(look ? 0 : -0.05); c.fillStyle = R; roundRect(-tw / 2, c, -50, tw, 90, 45); c.fill(); c.fillStyle = "#fff"; c.fillText(tag, 0, 16); c.restore();
-  var tg = c.createLinearGradient(0, 420, 0, 540); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(0.5, Y); tg.addColorStop(1, "#B8860B");
-  c.fillStyle = tg; fit(c, O.head, W - 120, 120, "900"); c.fillText(O.head, W / 2, 540);
-  c.fillStyle = "#fff"; fit(c, O.plan, W - 140, 54, "800"); c.fillText(O.plan, W / 2, 630);
-  var cy = 1050;
-  if (look){
-    // A gold ring with the price inside.
-    c.save(); c.shadowColor = "rgba(255,208,0,.6)"; c.shadowBlur = 70; c.fillStyle = "#121214"; c.beginPath(); c.arc(W / 2, cy, 300, 0, Math.PI * 2); c.fill(); c.restore();
-    c.lineWidth = 12; c.strokeStyle = Y; c.beginPath(); c.arc(W / 2, cy, 300, 0, Math.PI * 2); c.stroke();
-  } else {
-    c.fillStyle = Y; roundRect(110, c, cy - 300, W - 220, 600, 50); c.fill();
-  }
-  var ink = look ? Y : "#171300", soft = look ? "#bbb" : "rgba(23,19,0,.6)";
+  var top = 0, tag = O.kind === 6 ? "عرض خيالي 💎" : "عرض خاص 🔥";
+  if (look === 2){
+    fillImg(c, art, 0, 0, W, 800); var sh = c.createLinearGradient(0, 380, 0, 805); sh.addColorStop(0, hexA(PX.g[1], 0)); sh.addColorStop(1, PX.g[1]); c.fillStyle = sh; c.fillRect(0, 380, W, 425);
+    var un = c.createLinearGradient(0, 800, 0, 1300); un.addColorStop(0, PX.g[1]); un.addColorStop(1, hexA(PX.g[1], 0)); c.fillStyle = un; c.fillRect(0, 800, W, 500); top = 270;
+    mark(c, logo, W - 220, 70, 140);
+  } else mark(c, logo, W / 2 - 75, 80, 150);
+  pfont(c, 48, "900"); var tw = c.measureText(tag).width + 90;
+  c.save(); c.translate(W / 2, 345 + top); c.rotate(look % 2 ? 0.03 : -0.05); c.fillStyle = PX.p; roundRect(-tw / 2, c, -54, tw, 100, 50); c.fill(); c.fillStyle = PX.po; c.fillText(tag, 0, 14); c.restore();
+  soft(c, 1); c.fillStyle = tgrad(c, 430 + top, 560 + top); fit(c, O.head, W - 120, 122, "900"); c.fillText(O.head, W / 2, 550 + top);
+  c.fillStyle = PX.ink; fit(c, O.plan, W - 140, 52, "800"); c.fillText(O.plan, W / 2, 645 + top); soft(c, 0);
+  var cy = look === 2 ? 1200 : look === 3 ? 1086 : 1060, ink = PX.on, ph = look === 2 ? 210 : 300;
+  c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 50; c.shadowOffsetY = 14;
+  if (look === 1){ c.fillStyle = PX.b; c.beginPath(); c.arc(W / 2, cy, 345, 0, 7); c.fill(); c.restore(); c.fillStyle = PX.p; c.beginPath(); c.arc(W / 2, cy, 318, 0, 7); c.fill(); c.fillStyle = PX.a; c.beginPath(); c.arc(W / 2, cy, 290, 0, 7); c.fill(); }
+  else if (look === 3){ c.fillStyle = PX.p; star(c, W / 2, cy, 392, 330, 18, 0); c.fill(); c.restore(); c.fillStyle = PX.a; star(c, W / 2, cy, 350, 298, 18, 0.17); c.fill(); }
+  else { c.fillStyle = PX.p; c.translate(W / 2, cy); c.rotate(0.035); roundRect(-430, c, -ph, 860, ph * 2, 60); c.fill(); c.restore(); c.fillStyle = PX.a; roundRect(110, c, cy - ph, W - 220, ph * 2, 60); c.fill(); }
   if (O.now){
-    if (O.old){
-      c.direction = "ltr"; c.fillStyle = soft; c.font = "800 70px -apple-system, system-ui, sans-serif"; c.fillText(O.old + "", W / 2, cy - 140);
-      var ow = c.measureText(O.old + "").width; c.strokeStyle = R; c.lineWidth = 9; c.beginPath(); c.moveTo(W / 2 - ow / 2 - 14, cy - 150); c.lineTo(W / 2 + ow / 2 + 14, cy - 180); c.stroke();
-    }
-    c.direction = "ltr"; c.fillStyle = ink; c.font = "900 210px -apple-system, system-ui, sans-serif"; c.fillText(O.now + "", W / 2, cy + 80);
-    c.direction = "rtl"; c.font = "900 54px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("ريال", W / 2, cy + 160);
+    var k = look === 2 ? 0.78 : 1;
+    c.direction = "ltr";
+    if (O.old){ c.fillStyle = hexA(ink, 0.72); pfont(c, 74 * k, "800"); c.fillText(O.old + "", W / 2, cy - 150 * k); var ow = c.measureText(O.old + "").width; c.strokeStyle = lum(PX.a) > 120 ? "#E0142F" : "#FFFFFF"; c.lineWidth = 11; c.beginPath(); c.moveTo(W / 2 - ow / 2 - 16, cy - 160 * k); c.lineTo(W / 2 + ow / 2 + 16, cy - 192 * k); c.stroke(); }
+    c.fillStyle = ink; pfont(c, 226 * k, "900"); c.fillText(O.now + "", W / 2, cy + 82 * k); c.direction = "rtl"; pfont(c, 58 * k, "900"); c.fillText("ريال", W / 2, cy + 165 * k);
   }
   var extra = O.free || O.note;
-  if (extra){
-    c.direction = "rtl"; c.font = "900 50px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var ew = Math.min(W - 200, c.measureText("🎁 " + extra).width + 70), ey = O.now ? cy + 230 : cy;
-    c.fillStyle = R; roundRect(W / 2 - ew / 2, c, ey - 55, ew, 96, 48); c.fill(); c.fillStyle = "#fff"; fit(c, "🎁 " + extra, ew - 50, 50, "900"); c.fillText("🎁 " + extra, W / 2, ey + 12);
+  if (extra && !O.now){ // nothing to pay: the gift itself is the big thing
+    c.fillStyle = ink; c.font = (look === 2 ? 130 : 190) + "px -apple-system, system-ui, sans-serif"; c.fillText("🎁", W / 2, cy + (look === 2 ? -30 : -20)); fit(c, extra, look === 1 || look === 3 ? 500 : 760, 100, "900"); c.fillText(extra, W / 2, cy + 120);
+  } else if (extra){
+    var ey = cy + (look === 2 ? 225 : look === 3 ? 318 : 300);
+    pfont(c, 52, "900"); var ew = Math.min(W - 160, c.measureText("🎁 " + extra).width + 90);
+    c.save(); c.translate(W / 2, ey); c.rotate(-0.025); c.fillStyle = PX.b; roundRect(-ew / 2, c, -58, ew, 108, 54); c.fill(); c.fillStyle = inkOn(PX.b); fit(c, "🎁 " + extra, ew - 60, 52, "900"); c.fillText("🎁 " + extra, 0, 14); c.restore();
   }
-  c.fillStyle = "#ccc"; var wl = (O.when || "العرض لفترة محدودة") + " · قنوات · أفلام · مسلسلات · مباريات"; fit(c, wl, W - 140, 36, "700"); c.fillText(wl, W / 2, 1490);
+  var wl = "⏳ " + (O.when || "العرض لفترة محدودة"); pfont(c, 44, "800"); var ww = c.measureText(wl).width + 80; c.fillStyle = PX.card; roundRect(W / 2 - ww / 2, c, 1512, ww, 84, 42); c.fill(); c.fillStyle = PX.ink; c.fillText(wl, W / 2, 1569);
+  c.fillStyle = PX.light ? PX.ink : "#FFFFFF"; fit(c, "قنوات · أفلام · مسلسلات · مباريات", W - 140, 38, "700"); c.fillText("قنوات · أفلام · مسلسلات · مباريات", W / 2, 1646);
   adFoot(c, W, H, "راسلنا واحجز العرض 📩");
   return cv;
 }
-function adPrices(logo, P, friday){
-  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d"), Y = "#FFD000";
-  adBase(c, W, H);
+function adPrices(logo, P, friday, pal){
+  var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H; var c = cv.getContext("2d");
+  palette(pal); AD_THEME = [0, 3, 6, 11][Math.floor(Math.random() * 4)]; adBase(c, W, H);
   var offer = friday && P.offer ? P.offer : "";
   adHead(c, W, logo, offer ? "عرض الجمعة 🔥" : "باقات RAJA TV", offer ? "لليوم فقط" : "قنوات · أفلام · مسلسلات · مباريات");
   var plans = [["year", "سنة", "offerYear", "الأوفر"], ["half", "6 شهور", "offerHalf", ""], ["quarter", "3 شهور", "offerQuarter", ""]];
   plans.forEach(function(p, i){
-    var y = 560 + i * 330, x = 80, w = W - 160, h = 290, hot = offer === p[0], price = +P[p[0]] || 0, deal = +P[p[2]] || 0;
-    c.fillStyle = hot ? "rgba(255,208,0,.14)" : "#121214"; roundRect(x, c, y, w, h, 34); c.fill();
-    c.lineWidth = hot ? 8 : 3; c.strokeStyle = hot ? Y : "rgba(255,208,0,.4)"; roundRect(x, c, y, w, h, 34); c.stroke();
-    c.direction = "rtl"; c.textAlign = "right"; c.textBaseline = "alphabetic";
-    c.fillStyle = "#fff"; c.font = "900 74px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText(p[1], x + w - 50, y + 130);
+    // Each plan on a colour of its own; the one on offer stands out with a white edge.
+    var y = 575 + i * 350, x = 70, w = W - 140, h = 310, hot = offer === p[0], price = +P[p[0]] || 0, deal = +P[p[2]] || 0, col = [PX.a, PX.p, PX.b][i], ink = i === 0 ? PX.on : i === 1 ? PX.po : inkOn(PX.b);
+    c.save(); c.shadowColor = "rgba(0,0,0,.28)"; c.shadowBlur = 34; c.shadowOffsetY = 12; c.fillStyle = col; roundRect(x, c, y, w, h, 56); c.fill(); c.restore();
+    c.save(); roundRect(x, c, y, w, h, 56); c.clip(); c.fillStyle = "rgba(255,255,255,.16)"; c.beginPath(); c.arc(x + 120, y + h + 20, 300, 0, 7); c.fill(); c.restore();
+    if (hot){ c.lineWidth = 12; c.strokeStyle = "#FFFFFF"; roundRect(x, c, y, w, h, 56); c.stroke(); }
+    c.direction = "rtl"; c.textAlign = "right"; c.textBaseline = "alphabetic"; c.fillStyle = ink; pfont(c, 82, "900"); c.fillText(p[1], x + w - 60, y + 140);
     var tag = hot ? "عرض اليوم" : p[3];
-    if (tag){ c.font = "800 34px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tw = c.measureText(tag).width + 40;
-      c.fillStyle = hot ? "#e5484d" : Y; roundRect(x + w - 50 - tw, c, y + 165, tw, 60, 30); c.fill();
-      c.fillStyle = hot ? "#fff" : "#171300"; c.fillText(tag, x + w - 70, y + 207); }
-    c.textAlign = "left"; c.direction = "ltr";
-    if (hot && deal && deal < price){
-      c.fillStyle = "#999"; c.font = "800 54px -apple-system, system-ui, sans-serif"; var old = price + "";
-      c.fillText(old, x + 50, y + 105); var ow = c.measureText(old).width;
-      c.strokeStyle = "#e5484d"; c.lineWidth = 7; c.beginPath(); c.moveTo(x + 40, y + 90); c.lineTo(x + 60 + ow, y + 70); c.stroke();
-      c.fillStyle = Y; c.font = "900 120px -apple-system, system-ui, sans-serif"; c.fillText(deal + "", x + 50, y + 235);
-      var dw = c.measureText(deal + "").width;
-      c.direction = "rtl"; c.textAlign = "left"; c.font = "800 44px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("ريال", x + 70 + dw, y + 230);
-    } else {
-      c.fillStyle = Y; c.font = "900 120px -apple-system, system-ui, sans-serif"; c.fillText(price + "", x + 50, y + 185);
-      var pw = c.measureText(price + "").width;
-      c.direction = "rtl"; c.textAlign = "left"; c.font = "800 44px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillStyle = "#fff"; c.fillText("ريال", x + 70 + pw, y + 180);
-    }
+    if (tag){ pfont(c, 36, "800"); var tw = c.measureText(tag).width + 52; c.fillStyle = "#15131F"; roundRect(x + w - 60 - tw, c, y + 182, tw, 70, 35); c.fill(); c.fillStyle = "#FFFFFF"; c.fillText(tag, x + w - 86, y + 230); }
+    c.textAlign = "left"; c.direction = "ltr"; c.fillStyle = ink; var cut = hot && deal && deal < price, big = cut ? deal : price;
+    if (cut){ pfont(c, 60, "800"); c.fillText(price + "", x + 60, y + 105); var ow = c.measureText(price + "").width; c.strokeStyle = ink; c.lineWidth = 9; c.beginPath(); c.moveTo(x + 48, y + 95); c.lineTo(x + 72 + ow, y + 72); c.stroke(); }
+    pfont(c, 146, "900"); c.fillText(big + "", x + 60, y + (cut ? 250 : 205)); var pw = c.measureText(big + "").width; c.direction = "rtl"; c.textAlign = "left"; pfont(c, 48, "800"); c.fillText("ريال", x + 84 + pw, y + (cut ? 244 : 199));
   });
   adFoot(c, W, H, offer ? "العرض ينتهي الليلة ⏳ راسلنا الحين" : "راسلنا للاشتراك 📩");
   return cv;
@@ -2121,62 +2309,53 @@ function cover(c, img, W, H){
   var r = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * r, h = img.naturalHeight * r;
   c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
 }
-// One poster 1080×1920 (a WhatsApp status).
+// The liveliest colour of a picture, made bright enough to write on: each title's poster takes its colours from it.
+function vivid(img){
+  var best = null;
+  try {
+    var q = document.createElement("canvas"); q.width = q.height = 28; var x = q.getContext("2d"); x.drawImage(img, 0, 0, 28, 28); var d = x.getImageData(0, 0, 28, 28).data, bins = {};
+    for (var i = 0; i < d.length; i += 4){ var r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx ? (mx - mn) / mx : 0; if (mx < 50 || s < 0.28) continue;
+      var h = mx === mn ? 0 : mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4, k = Math.floor(h * 2); bins[k] = bins[k] || { w: 0, h: 0 }; var w = s * mx; bins[k].w += w; bins[k].h += h * w; }
+    Object.keys(bins).forEach(function(k){ if (!best || bins[k].w > best.w) best = bins[k]; });
+  } catch (e) {}
+  return best ? Math.round(best.h / best.w * 60) : 268;
+}
+function hslHex(h, s, l){ h = ((h % 360) + 360) % 360; s /= 100; l /= 100; var f = function(n){ var k = (n + h / 30) % 12; return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; return "#" + [f(0), f(8), f(4)].map(function(v){ return (v < 16 ? "0" : "") + v.toString(16); }).join(""); }
+function ddHash(t){ var h = 7; String(t).split("").forEach(function(ch){ h = (h * 31 + ch.charCodeAt(0)) % 99991; }); return h; }
+// One poster 1080×1920 (a WhatsApp status), in the colours of the title's own picture.
 function drawFresh(o, logo){
   var x = o.x, W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  var c = cv.getContext("2d"), Y = "#FFD000";
-  c.fillStyle = "#050506"; c.fillRect(0, 0, W, H);
-  if (o.img){
-    if (x.b){ cover(c, o.img, W, H); }
-    else { c.filter = "blur(30px)"; cover(c, o.img, W, H); c.filter = "none"; }
-  }
-  var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "rgba(5,5,6,.55)"); g.addColorStop(0.35, "rgba(5,5,6,0)"); g.addColorStop(0.55, "rgba(5,5,6,.35)"); g.addColorStop(1, "rgba(5,5,6,.97)");
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  // Without a wide picture: the poster itself, whole, in a gold frame.
+  var c = cv.getContext("2d"), hue = o.img || o.poster ? vivid(o.img || o.poster) : 268, 
+      // Orange and gold turn brown when darkened: those pictures get a rich second colour instead, picked by the title.
+      warm = hue > 12 && hue < 100, dh = warm ? [268, 222, 325, 190][ddHash(x.n) % 4] : hue + 14, A1 = hslHex(hue, 94, 61), A2 = warm ? hslHex(dh + 40, 90, 68) : hslHex(hue + 48, 95, 64), deep = hslHex(dh, 70, 15), mid = hslHex(dh, 68, 34), onA = lum(A1) > 140 ? "#140C22" : "#FFFFFF";
+  var bg = c.createLinearGradient(0, 0, W, H); bg.addColorStop(0, mid); bg.addColorStop(1, deep); c.fillStyle = bg; c.fillRect(0, 0, W, H);
+  if (o.img){ if (x.b) cover(c, o.img, W, H); else { c.save(); c.globalAlpha = 0.55; c.filter = "blur(30px)"; cover(c, o.img, W, H); c.restore(); c.filter = "none"; } }
+  var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, hexA(deep, 0.6)); g.addColorStop(0.3, hexA(deep, 0)); g.addColorStop(0.52, hexA(mid, 0.45)); g.addColorStop(0.75, hexA(deep, 0.94)); g.addColorStop(1, deep); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // Slanted streaks of the two colours at the foot's edge.
+  c.save(); c.globalAlpha = 0.85; [[A1, 0, 16], [A2, 34, 8], ["#FFFFFF", 54, 4]].forEach(function(s){ c.fillStyle = s[0]; c.beginPath(); c.moveTo(0, 1230 + s[1]); c.lineTo(W, 1130 + s[1]); c.lineTo(W, 1130 + s[1] + s[2]); c.lineTo(0, 1230 + s[1] + s[2]); c.closePath(); c.fill(); }); c.restore();
+  // Without a wide picture: the poster itself, whole, over two tilted blocks.
   if (!x.b && o.poster){
-    var pw = 560, ph = 840, px = (W - pw) / 2, py = 300;
-    c.save(); roundRect(px, c, py, pw, ph, 26); c.clip(); c.drawImage(o.poster, px, py, pw, ph); c.restore();
-    c.lineWidth = 6; c.strokeStyle = Y; roundRect(px, c, py, pw, ph, 26); c.stroke();
+    var pw = 560, ph = 800, px = (W - pw) / 2, py = 300;
+    [[A2, 0.075], [A1, -0.05]].forEach(function(b){ c.save(); c.translate(W / 2, py + ph / 2); c.rotate(b[1]); c.fillStyle = b[0]; roundRect(-pw / 2 - 14, c, -ph / 2 - 6, pw + 28, ph + 12, 34); c.fill(); c.restore(); });
+    c.save(); roundRect(px, c, py, pw, ph, 28); c.clip(); fillImg(c, o.poster, px, py, pw, ph); c.restore(); c.lineWidth = 10; c.strokeStyle = "#FFFFFF"; roundRect(px, c, py, pw, ph, 28); c.stroke();
   }
-  // Top: RAJA TV | the server.
-  c.direction = "ltr"; c.textBaseline = "middle"; c.textAlign = "left";
-  if (logo) c.drawImage(logo, 50, 54, 110, 110 * (logo.naturalHeight / logo.naturalWidth || 1));
-  c.fillStyle = Y; c.font = "800 44px -apple-system, system-ui, sans-serif"; c.fillText("RAJA TV", 172, 104);
-  // The server's name in the middle, on a gold-edged plate.
-  c.direction = "rtl"; c.textAlign = "center"; fit(c, o.s.name, 560, 46, "800");
-  var sw = Math.min(640, c.measureText(o.s.name).width + 90);
-  c.fillStyle = "rgba(5,5,6,.75)"; roundRect(W / 2 - sw / 2, c, 190, sw, 84, 42); c.fill();
-  c.lineWidth = 3; c.strokeStyle = "#FFD000"; roundRect(W / 2 - sw / 2, c, 190, sw, 84, 42); c.stroke();
-  c.fillStyle = "#fff"; c.fillText(o.s.name, W / 2, 234);
-  // Bottom: the name in gold, then the details, the category, a gold line.
-  var y = H - 560;
-  if (x.k === "series" && x.se){
-    c.fillStyle = Y; roundRect(W - 60 - 300, c, y - 40, 300, 72, 16); c.fill();
-    c.fillStyle = "#171300"; c.textAlign = "center"; c.font = "800 38px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("✦ حلقة جديدة", W - 60 - 150, y - 2);
-    y += 80;
-  }
-  c.textAlign = "right"; c.textBaseline = "alphabetic";
-  var lines = wrap(c, x.n, W - 120, 92, "900");
-  var tg = c.createLinearGradient(0, y, 0, y + lines.length * 104); tg.addColorStop(0, "#FFE9A0"); tg.addColorStop(0.5, Y); tg.addColorStop(1, "#B8860B");
-  c.fillStyle = tg;
-  lines.forEach(function(l, i){ c.fillText(l, W - 60, y + 90 + i * 104); });
-  y += 90 + lines.length * 104;
-  var facts = [x.k === "movie" ? "فيلم" : "مسلسل"];
-  if (x.se) facts.push("الموسم " + x.se + " · الحلقة " + x.ep);
-  if (x.g) facts.push(String(x.g).split(/[,/،]/).slice(0, 2).map(function(s){ return s.trim(); }).join(" · "));
-  if (x.y) facts.push(x.y);
-  if (x.r) facts.push("★ " + x.r);
-  c.fillStyle = "#fff"; fit(c, facts.join("   •   "), W - 120, 40, "700"); c.fillText(facts.join("   •   "), W - 60, y + 20);
-  if (x.c){ c.fillStyle = "#E6D8A8"; fit(c, "القسم: " + x.c, W - 120, 32, "500"); c.fillText("القسم: " + x.c, W - 60, y + 80); }
-  c.fillStyle = "rgba(255,255,255,.3)"; c.fillRect(W - 60 - 420, y + 130, 420, 6);
-  c.fillStyle = Y; c.fillRect(W - 60 - 160, y + 130, 160, 6);
-  // Footer.
-  c.textAlign = "center"; c.fillStyle = Y; c.font = "800 40px -apple-system, \"SF Arabic\", system-ui, sans-serif";
-  c.fillText("متوفر الآن على RAJA TV", W / 2, H - 80);
+  // Top: the falcon and RAJA TV on one side, the server on the other.
+  mark(c, logo, 74, 74, 100); c.direction = "ltr"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillStyle = "#FFFFFF"; pfont(c, 46, "900"); c.fillText("RAJA TV", 210, 112);
+  c.direction = "rtl"; fit(c, o.s.name, 420, 40, "800"); var sw = c.measureText(o.s.name).width + 70; c.fillStyle = hexA(deep, 0.78); roundRect(W - 56 - sw, c, 72, sw, 80, 40); c.fill(); c.textAlign = "center"; c.fillStyle = "#FFFFFF"; c.fillText(o.s.name, W - 56 - sw / 2, 114);
+  // Foot: what it is, the name, the details on chips.
+  c.textBaseline = "alphabetic"; var y = 1330, lab = x.k === "series" && x.se ? "✦ حلقة جديدة" : x.k === "movie" ? "🎬 فيلم جديد" : "📺 مسلسل جديد";
+  pfont(c, 42, "900"); var lb = c.measureText(lab).width + 70; c.fillStyle = A1; roundRect(W - 60 - lb, c, y - 58, lb, 84, 42); c.fill(); c.textAlign = "center"; c.fillStyle = onA; c.fillText(lab, W - 60 - lb / 2, y);
+  c.textAlign = "right"; var lines = wrap(c, x.n, W - 120, 100, "900").slice(0, 2); c.fillStyle = "#FFFFFF"; c.save(); c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = 20; lines.forEach(function(l, i){ fit(c, l, W - 120, 100, "900"); c.fillText(l, W - 60, y + 135 + i * 116); }); c.restore();
+  y += 135 + (lines.length - 1) * 116;
+  var facts = []; if (x.se) facts.push("الموسم " + x.se + " · الحلقة " + x.ep); if (x.r) facts.push("★ " + x.r); if (x.y) facts.push(String(x.y)); if (x.g) facts.push(String(x.g).split(/[,/،]/).slice(0, 2).map(function(s){ return s.trim(); }).join(" · "));
+  var fx = W - 60; y += 48; facts.forEach(function(f, i){ pfont(c, 36, "700"); var fw = c.measureText(f).width + 52; if (fx - fw < 50) return; c.fillStyle = i ? "rgba(255,255,255,.16)" : hexA(A2, 0.95); roundRect(fx - fw, c, y, fw, 72, 36); c.fill(); c.textAlign = "center"; c.fillStyle = i ? "#FFFFFF" : "#140C22"; c.fillText(f, fx - fw / 2, y + 48); fx -= fw + 14; });
+  if (x.c){ c.textAlign = "right"; c.fillStyle = "rgba(255,255,255,.85)"; fit(c, "القسم: " + x.c, W - 120, 32, "600"); c.fillText("القسم: " + x.c, W - 60, y + 124); }
+  // The call at the foot, in the title's colour.
+  c.fillStyle = A1; roundRect(60, c, H - 160, W - 120, 104, 52); c.fill(); c.textAlign = "center"; c.fillStyle = onA; pfont(c, 46, "900"); c.fillText("متوفر الآن على RAJA TV", W / 2, H - 92);
   return cv;
 }
 function wrap(c, text, max, size, weight){
-  c.font = weight + " " + size + "px -apple-system, \"SF Arabic\", \"Geeza Pro\", system-ui, sans-serif";
+  c.font = weight + " " + size + "px " + PF;
   var words = String(text).split(/\s+/), lines = [], cur = "";
   words.forEach(function(w){ var t = cur ? cur + " " + w : w; if (c.measureText(t).width > max && cur){ lines.push(cur); cur = w; } else cur = t; });
   if (cur) lines.push(cur);
@@ -2198,9 +2377,8 @@ function arTime(ms){
   return hh + ":" + (m < 10 ? "0" : "") + m + (pm ? " م" : " ص");
 }
 function viewMatches(main){
-  main.innerHTML = '<h2>جدول المباريات</h2><div class="small muted">صورة جاهزة بمباريات اليوم والقنوات الناقلة من سيرفراتك، وتحتها «RAJA TV لن تفوتك مباراة». اضغط «نشر» وتختار واتساب أو الستوري.</div>' +
-    '<div class="row" style="margin-top:10px"><button class="btn sm" data-d="0">اليوم</button><button class="btn sm" data-d="1">بكرة</button><span class="sp"></span><span class="small muted" id="mday"></span></div>' +
-    '<div id="mres" class="stack" style="margin-top:12px"><div class="card muted">جاري تجهيز الجدول…</div></div>';
+  main.innerHTML = hero("⚽", "المباريات", "بوستر لكل مباراة بألوان الفريقين والقناة الناقلة") +
+    '<div class="seg"><button data-d="0">اليوم</button><button data-d="1">بكرة</button></div><div class="small muted" id="mday" style="margin-bottom:10px"></div><div id="mres" class="stack"></div>';
   main.querySelectorAll("button[data-d]").forEach(function(b){ b.onclick = function(){ loadMatches(dayStr(+b.dataset.d)); }; });
   loadMatches(M.day || dayStr(0));
 }
@@ -2208,7 +2386,8 @@ function loadMatches(day){
   M.day = day;
   var box = document.getElementById("mres");
   document.getElementById("mday").textContent = arDate(day);
-  box.innerHTML = '<div class="card muted">جاري تجهيز الجدول…</div>';
+  document.querySelectorAll(".seg button[data-d]").forEach(function(b){ b.classList.toggle("on", dayStr(+b.dataset.d) === day); });
+  box.innerHTML = waiting("جاري تجهيز البوسترات…");
   api("matches?date=" + day).then(function(r){
     M.data = r;
     if (!document.getElementById("mres")) return;
@@ -2218,34 +2397,33 @@ function loadMatches(day){
     function drawAll(){
       // One poster per match, in the style of the app's «جدول المباريات» channel.
       var each = r.matches.filter(function(m){ return m.state !== "post"; }).slice(0, 16);
-      box.innerHTML = '<div class="small muted">' + r.matches.length + ' مباراة' + (each.length < r.matches.length ? '، منها ' + (r.matches.length - each.length) + ' انتهت.' : '.') + ' القناة تطلع إذا لقيناها في دليل البرامج.</div>';
+      box.innerHTML = '<div class="small muted">عدد المباريات: ' + r.matches.length + (each.length < r.matches.length ? '، منها ' + (r.matches.length - each.length) + ' انتهت.' : '.') + ' القناة تطلع إذا لقيناها في دليل البرامج.</div>';
       if (!each.length) box.insertAdjacentHTML("beforeend", '<div class="card muted">كل مباريات هذا اليوم انتهت.</div>');
       if (each.length){
         M.posters = each.map(function(m){ return keep(drawMatchPoster(m, logo.complete && logo.naturalWidth ? logo : null)); });
-        box.insertAdjacentHTML("beforeend", '<button class="btn acc full" id="mpshare">📤 نشر ' + M.posters.length + ' بوستر</button>' +
-          '<div class="row" style="gap:8px;overflow-x:auto">' + M.posters.map(function(c, i){ return '<img data-i="' + i + '" src="' + c + '" style="width:150px;border-radius:10px;border:1px solid var(--line)">'; }).join("") + '</div><div class="small muted">اضغط بوستر لنشره لحاله.</div>');
+        box.insertAdjacentHTML("beforeend", '<button class="btn acc full" id="mpshare">📤 نشر الـ' + M.posters.length + ' كلها</button><div id="mgrid"></div>');
+        posterGrid(document.getElementById("mgrid"), M.posters, { name: "RAJA-TV-match" });
         document.getElementById("mpshare").onclick = function(){ shareCanvases(M.posters, "RAJA-TV-match"); };
         // The commentator of each match: from the TV guide when it names one, or typed here (redraws its poster).
-        box.insertAdjacentHTML("beforeend", '<div class="card stack"><div class="small muted">🎙️ المعلق في القنوات العربية: يطلع في البوستر وفي قناة «جدول المباريات» بالتطبيق. يتعبى من دليل القنوات إذا ذكره، وتقدر تكتبه أو تعدله.</div>' +
-          each.map(function(m, i){ return '<div><label>' + esc(m.home.ar + " × " + m.away.ar) + '</label><input data-by="' + i + '" value="' + esc(m.commentator || "") + '" placeholder="اسم المعلق (اختياري)"></div>'; }).join("") + '</div>');
+        box.insertAdjacentHTML("beforeend", '<details class="fold"><summary>🎙️ أسماء المعلقين</summary><div class="in stack"><div class="small muted">يطلع في البوستر وفي قناة «جدول المباريات» بالتطبيق. يتعبى من دليل القنوات إذا ذكره، وتقدر تكتبه أو تعدله.</div>' +
+          each.map(function(m, i){ return '<div><label>' + esc(m.home.ar + " × " + m.away.ar) + '</label><input data-by="' + i + '" value="' + esc(m.commentator || "") + '" placeholder="اسم المعلق (اختياري)"></div>'; }).join("") + '</div></details>');
         box.querySelectorAll("input[data-by]").forEach(function(inp){
           inp.onchange = function(){
             var i = +inp.dataset.by, m = each[i];
             m.commentator = inp.value.trim().slice(0, 60);
             api("commentator", "POST", { id: m.id, by: m.commentator }).catch(function(){});
             M.posters[i] = keep(drawMatchPoster(m, logo.complete && logo.naturalWidth ? logo : null));
-            var im = box.querySelector('img[data-i="' + i + '"]'); if (im) im.src = M.posters[i];
+            var im = box.querySelector('[data-v="' + i + '"] img'); if (im) im.src = M.posters[i];
           };
         });
-        box.querySelectorAll("img[data-i]").forEach(function(im){ im.onclick = function(){ shareCanvases([M.posters[+im.dataset.i]], "RAJA-TV-match"); }; });
       }
     }
     loadCrests(r.matches).then(function(){ logo.src = "/mark.webp"; });
   }).catch(function(e){ box.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
-// ---- a match poster (1080×1920), as the app channel draws a match: the screen split on a gold slash in the teams'
-// colours, their names large behind, the teams in gold hexagons, VS, the competition on a gold tag, and three
-// paper cards (the channel, the stadium, the time). Nothing made up: what is not known says «غير متوفر».
+// ---- a match poster (1080×1920): the screen split on a slash in the two teams' full colours under floodlights, the teams
+// in hexagons, VS on a burst, the competition on a gold tag, and coloured cards (time, channel, commentator, stadium).
+// Nothing made up: what is not known says «غير متوفر».
 var CH_AR = [[/be\s*in/i, "بي إن سبورتس"], [/\bssc\b/i, "إس إس سي"], [/ksa sport|saudi sport/i, "السعودية الرياضية"], [/thmanyah/i, "ثمانية"],
   [/\bad\s*sport|abu\s*dhabi\s*sport/i, "أبوظبي الرياضية"], [/dubai sport/i, "دبي الرياضية"], [/al\s*kass|alkass/i, "الكأس"], [/\bon\s*sport/i, "أون سبورت"]];
 function channelAr(n){
@@ -2273,62 +2451,68 @@ function tornCard(c, x, y, w, h, fill){
   c.fillStyle = "rgba(0,0,0,.4)"; c.save(); c.translate(0, 10); c.fill(); c.restore();
   c.fillStyle = fill; c.fill();
 }
+// A team's colour for its half: strong enough for white text, and told apart from the other team's.
+function kitColor(t, other){
+  var rgb = function(h){ var n = parseInt(String(h || "").slice(1), 16); return isNaN(n) ? [33, 48, 79] : [n >> 16 & 255, n >> 8 & 255, n & 255]; }, far = function(a, b){ a = rgb(a); b = rgb(b); return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); };
+  var col = t.color || "#21304f";
+  if (other && far(col, other) < 110) col = t.alt && far(t.alt, other) >= 110 ? t.alt : lum(col) > 90 ? "#1C2340" : "#D9782B";
+  return /^#[0-9a-f]{6}$/i.test(col) ? col : "#21304f";
+}
 function drawMatchPoster(m, logo){
   var W = 1080, H = 1920, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
-  var c = cv.getContext("2d"), Y = "#FFD000";
-  // The two halves on a slanted line: home on the right, away on the left.
-  var away = c.createLinearGradient(0, 0, W * 0.6, H); away.addColorStop(0, shade(m.away.color, 0.65)); away.addColorStop(1, shade(m.away.color, 0.25));
-  var home = c.createLinearGradient(W, 0, W * 0.4, H); home.addColorStop(0, shade(m.home.color, 0.65)); home.addColorStop(1, shade(m.home.color, 0.25));
-  c.fillStyle = away; c.beginPath(); c.moveTo(0, 0); c.lineTo(W * 0.62, 0); c.lineTo(W * 0.38, H); c.lineTo(0, H); c.closePath(); c.fill();
-  c.fillStyle = home; c.beginPath(); c.moveTo(W * 0.62, 0); c.lineTo(W, 0); c.lineTo(W, H); c.lineTo(W * 0.38, H); c.closePath(); c.fill();
-  c.strokeStyle = Y; c.lineWidth = 16; c.beginPath(); c.moveTo(W * 0.62, -20); c.lineTo(W * 0.38, H + 20); c.stroke();
+  var c = cv.getContext("2d"), Y = "#FFCB1F", hc = kitColor(m.home), ac = kitColor(m.away, hc), r = ddRng(String(m.id || m.home.ar).length * 11 + 5), i;
+  // White or very light kits are toned down, so the names stay readable on them.
+  var tone = function(h, k){ var l = lum(h); return shade(h, l > 190 ? k * 0.62 : l > 140 ? k * 0.82 : l < 40 ? k * 1.5 + 0.2 : k); };
+  // The two halves on a slanted line: home on the right, away on the left, in full colour.
+  var half = function(col, right){ var g = c.createLinearGradient(right ? W : 0, 0, W / 2, H); g.addColorStop(0, tone(col, 1.08)); g.addColorStop(0.55, tone(col, 0.72)); g.addColorStop(1, tone(col, 0.34)); c.fillStyle = g; c.beginPath(); c.moveTo(right ? W : 0, 0); c.lineTo(W * 0.62, 0); c.lineTo(W * 0.38, H); c.lineTo(right ? W : 0, H); c.closePath(); c.fill(); };
+  half(ac, false); half(hc, true);
+  // Floodlights, streaks and confetti in the teams' second colours.
+  c.save(); c.globalCompositeOperation = "lighter";
+  [[90, 60], [W - 90, 60]].forEach(function(o){ var b = c.createRadialGradient(o[0], o[1], 5, o[0], o[1], 620); b.addColorStop(0, "rgba(255,255,255,.75)"); b.addColorStop(0.12, "rgba(255,255,255,.26)"); b.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = b; c.fillRect(o[0] - 620, 0, 1240, 700); });
+  c.restore();
+  c.save(); for (i = 0; i < 16; i++){ var right = i % 2, sx = right ? W * 0.5 + r() * W * 0.55 : r() * W * 0.45 - 60, sy = r() * H; c.globalAlpha = 0.10 + r() * 0.10; c.fillStyle = "#FFFFFF"; c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + 26, sy); c.lineTo(sx - 60, sy + 420); c.lineTo(sx - 86, sy + 420); c.closePath(); c.fill(); }
+  for (i = 0; i < 90; i++){ var px = r() * W, py = r() * 1240, t0 = px > W / 2 ? m.home : m.away; c.save(); c.globalAlpha = 0.85; c.translate(px, py); c.rotate(r() * 6); c.fillStyle = [Y, "#FFFFFF", /^#[0-9a-f]{6}$/i.test(t0.alt || "") ? t0.alt : Y][i % 3]; c.fillRect(-8, -4, 12 + r() * 14, 8); c.restore(); } c.restore();
   // The teams' names, large and outlined, behind.
-  c.save(); c.translate(W / 2, 820); c.rotate(-Math.PI / 2); c.direction = "ltr"; c.textAlign = "center"; c.textBaseline = "middle";
-  c.font = "900 230px -apple-system, system-ui, sans-serif"; c.lineWidth = 3; c.strokeStyle = "rgba(255,255,255,.16)";
-  c.strokeText(String(m.home.name || "").toUpperCase(), -40, -260); c.strokeText(String(m.away.name || "").toUpperCase(), 40, 260); c.restore();
-  // The app's logo, large, at the top.
-  c.direction = "rtl"; c.textBaseline = "alphabetic";
-  if (logo){ var lw = 190, lh = lw * (logo.naturalHeight / logo.naturalWidth || 1); c.drawImage(logo, W / 2 - lw / 2, 50, lw, lh); }
-  c.textAlign = "center"; c.fillStyle = Y; c.font = "900 46px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText("RAJA TV", W / 2, 300); c.direction = "rtl";
-  // The competition on a slanted gold tag.
-  c.font = "800 42px -apple-system, \"SF Arabic\", system-ui, sans-serif"; var tw = Math.min(W - 160, c.measureText(m.league_ar).width + 90);
-  c.fillStyle = Y; c.beginPath(); c.moveTo(W / 2 - tw / 2 + 20, 345); c.lineTo(W / 2 + tw / 2, 345); c.lineTo(W / 2 + tw / 2 - 20, 425); c.lineTo(W / 2 - tw / 2, 425); c.closePath(); c.fill();
-  c.fillStyle = "#050506"; fit(c, m.league_ar, tw - 60, 42, "800"); c.fillText(m.league_ar, W / 2, 400);
-  // The teams in gold hexagons, with their names; VS between.
-  [[m.home, W * 0.73], [m.away, W * 0.27]].forEach(function(p){
-    var t = p[0], cx = p[1], cy = 700;
-    hexPath(c, cx, cy, 330, 372); c.fillStyle = Y; c.fill();
-    hexPath(c, cx, cy, 284, 320); c.fillStyle = "#fff"; c.fill();
+  c.save(); c.translate(W / 2, 820); c.rotate(-Math.PI / 2); c.direction = "ltr"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "900 230px -apple-system, system-ui, sans-serif"; c.lineWidth = 4; c.strokeStyle = "rgba(255,255,255,.20)";
+  c.strokeText(String(m.home.name || "").toUpperCase(), -40, 270); c.strokeText(String(m.away.name || "").toUpperCase(), 40, -270); c.restore();
+  // The slash between them, three lines.
+  [["#FFFFFF", 34], [Y, 20]].forEach(function(s){ c.strokeStyle = s[0]; c.lineWidth = s[1]; c.beginPath(); c.moveTo(W * 0.6225, -20); c.lineTo(W * 0.3775, H + 20); c.stroke(); });
+  c.direction = "rtl"; c.textBaseline = "alphabetic"; mark(c, logo, W / 2 - 80, 74, 160); c.textAlign = "center";
+  // The competition on a slanted tag.
+  pfont(c, 46, "900"); var tw = Math.min(W - 160, c.measureText(m.league_ar).width + 110);
+  c.save(); c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 26; c.fillStyle = Y; c.beginPath(); c.moveTo(W / 2 - tw / 2 + 24, 318); c.lineTo(W / 2 + tw / 2, 318); c.lineTo(W / 2 + tw / 2 - 24, 412); c.lineTo(W / 2 - tw / 2, 412); c.closePath(); c.fill(); c.restore();
+  c.fillStyle = "#15131F"; fit(c, m.league_ar, tw - 80, 46, "900"); c.fillText(m.league_ar, W / 2, 381);
+  // The teams in hexagons edged in white and gold, their names on dark plates.
+  [[m.home, W * 0.745, hc], [m.away, W * 0.255, ac]].forEach(function(p){
+    var t = p[0], cx = p[1], cy = 690;
+    c.save(); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 50; hexPath(c, cx, cy, 392, 442); c.fillStyle = "#FFFFFF"; c.fill(); c.restore();
+    hexPath(c, cx, cy, 366, 412); c.fillStyle = Y; c.fill(); hexPath(c, cx, cy, 336, 378); c.fillStyle = "#FFFFFF"; c.fill();
     var img = t.logo && CRESTS[t.logo];
-    if (img && img.ok) c.drawImage(img, cx - 95, cy - 95, 190, 190);
-    else { c.fillStyle = shade(t.color, 0.8); c.textAlign = "center"; c.font = "900 76px -apple-system, system-ui, sans-serif"; c.direction = "ltr"; c.fillText(String(t.abbr || t.short || "?").slice(0, 3).toUpperCase(), cx, cy + 26); c.direction = "rtl"; }
-    c.fillStyle = "#fff"; c.textAlign = "center"; fit(c, t.ar, 420, 54, "900"); c.fillText(t.ar, cx, cy + 270);
+    if (img && img.ok) c.drawImage(img, cx - 115, cy - 115, 230, 230);
+    else { hexPath(c, cx, cy, 296, 334); c.fillStyle = tone(p[2], 0.95); c.fill(); c.fillStyle = "#FFFFFF"; c.textAlign = "center"; c.direction = "ltr"; pfont(c, 92, "900"); c.fillText(String(t.abbr || t.short || "?").slice(0, 3).toUpperCase(), cx, cy + 32); c.direction = "rtl"; }
+    fit(c, t.ar, 400, 56, "900"); var nw = Math.min(480, c.measureText(t.ar).width + 70); c.fillStyle = "rgba(14,12,26,.82)"; roundRect(cx - nw / 2, c, cy + 252, nw, 96, 48); c.fill(); c.fillStyle = "#FFFFFF"; c.textAlign = "center"; c.fillText(t.ar, cx, cy + 319);
   });
-  c.textAlign = "center"; c.fillStyle = Y; c.shadowColor = "rgba(255,208,0,.7)"; c.shadowBlur = 40;
-  c.font = "900 120px -apple-system, system-ui, sans-serif"; c.direction = "ltr";
-  var live = m.state === "in";
-  c.fillText(live ? (m.home.score + " - " + m.away.score) : "VS", W / 2, 1180); c.shadowBlur = 0; c.direction = "rtl";
-  if (live){ c.fillStyle = "#ff6b6b"; c.font = "800 40px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText("🔴 مباشر الحين", W / 2, 1250); }
-  // Three paper cards: the channel, the stadium, the time.
+  // VS (or the score) on a burst between them.
+  var live = m.state === "in", vs = live ? (m.home.score + " - " + m.away.score) : "VS";
+  c.save(); c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 40; c.fillStyle = live ? "#E5203F" : "#15131F"; star(c, W / 2, 1150, live ? 170 : 142, live ? 146 : 122, 14, 0.1); c.fill(); c.restore();
+  c.textAlign = "center"; c.fillStyle = live ? "#FFFFFF" : Y; pfont(c, live ? 92 : 100, "900"); c.direction = "ltr"; c.fillText(vs, W / 2, 1184); c.direction = "rtl";
+  if (live){ pfont(c, 40, "900"); c.fillStyle = "#FFFFFF"; roundRect(W / 2 - 165, c, 1280, 330, 74, 37); c.fill(); c.fillStyle = "#D3142F"; c.fillText("🔴 مباشر الحين", W / 2, 1331); }
+  // The cards: when, the channel, the commentator, the stadium, each in its own colour. What is not known says so.
   var cards = [
-    ["#1b1b1f", Y, "القناة الناقلة", m.channels && m.channels.length ? channelAr(m.channels[0]) : "غير متوفر", "📺"],
-    ["#efe3c4", "#1a1408", "الملعب", (m.venue_ar || m.venue) ? (m.venue_ar || m.venue) + (m.city ? " · " + m.city : "") : "غير متوفر", "🏟️"],
-    [Y, "#1a1408", "موعد المباراة", arTime(m.time) + " بتوقيت السعودية", "🕘"]
+    [Y, "#15131F", "موعد المباراة", arTime(m.time) + " بتوقيت السعودية", "🕘"],
+    ["#FFFFFF", "#15131F", "القناة الناقلة", m.channels && m.channels.length ? channelAr(m.channels[0]) : "غير متوفر", "📺"],
+    ["#15131F", "#FFFFFF", "الملعب", (m.venue_ar || m.venue) ? (m.venue_ar || m.venue) + (m.city ? " · " + m.city : "") : "غير متوفر", "🏟️"]
   ];
   // The commentator (Arabic channels), when the guide names one or it was typed in: a fourth card.
-  var by = String(m.commentator || "").trim();
-  if (by) cards.splice(1, 0, ["#2b2b31", "#fff", "المعلق", by, "🎙️"]);
-  var step = cards.length > 3 ? 132 : 170, ch = cards.length > 3 ? 116 : 140, top = cards.length > 3 ? 1300 : 1330;
+  var by = String(m.commentator || "").trim(); if (by) cards.splice(2, 0, ["#19B37B", "#FFFFFF", "المعلق", by, "🎙️"]);
+  var step = cards.length > 3 ? 131 : 166, ch = cards.length > 3 ? 116 : 146, top = live ? 1372 : cards.length > 3 ? 1318 : 1336; if (live){ step = cards.length > 3 ? 118 : 156; ch = cards.length > 3 ? 106 : 138; }
   cards.forEach(function(k, i){
-    var x = 70, y = top + i * step, w = W - 140, h = ch, tilt = [-0.012, 0.01, -0.008, 0.009][i];
-    c.save(); c.translate(W / 2, y + h / 2); c.rotate(tilt); c.translate(-W / 2, -(y + h / 2));
-    tornCard(c, x, y, w, h, k[0]);
-    c.fillStyle = "#1a1408"; c.beginPath(); c.arc(W / 2, y + 4, 12, 0, Math.PI * 2); c.fill(); c.fillStyle = Y; c.beginPath(); c.arc(W / 2, y + 4, 7, 0, Math.PI * 2); c.fill();
-    c.textAlign = "right"; c.fillStyle = k[1]; c.globalAlpha = 0.75; c.font = "700 28px -apple-system, \"SF Arabic\", system-ui, sans-serif"; c.fillText(k[2], x + w - 40, y + h * 0.37); c.globalAlpha = 1;
-    fit(c, k[3], w - 200, 46, "900"); c.fillText(k[3], x + w - 40, y + h * 0.77);
-    c.textAlign = "left"; c.font = "70px -apple-system, system-ui, sans-serif"; c.fillText(k[4], x + 30, y + h * 0.7);
-    c.restore();
+    var x = 60, y = top + i * step, w = W - 120, h = ch;
+    c.save(); c.shadowColor = "rgba(0,0,0,.35)"; c.shadowBlur = 22; c.shadowOffsetY = 8; c.fillStyle = k[0]; roundRect(x, c, y, w, h, 36); c.fill(); c.restore();
+    c.textAlign = "right"; c.fillStyle = k[1]; c.globalAlpha = 0.78; pfont(c, h > 130 ? 30 : 26, "700"); c.fillText(k[2], x + w - 44, y + h * (h > 130 ? 0.34 : 0.32)); c.globalAlpha = 1; fit(c, k[3], w - 210, h > 130 ? 50 : 42, "900"); c.fillText(k[3], x + w - 44, y + h * 0.80);
+    c.textAlign = "center"; c.font = "72px -apple-system, system-ui, sans-serif"; c.fillText(k[4], x + 84, y + h / 2 + 26);
   });
+  c.textAlign = "center"; c.fillStyle = "rgba(14,12,26,.85)"; roundRect(W / 2 - 280, c, H - 76, 560, 60, 30); c.fill(); c.fillStyle = "#FFFFFF"; pfont(c, 34, "800"); c.fillText("RAJA TV · لن تفوتك مباراة", W / 2, H - 34);
   return cv;
 }
 function shareSchedule(){
@@ -2377,7 +2561,7 @@ function loadCrests(list){
 }
 function fit(c, text, max, size, weight){
   var s = size;
-  do { c.font = weight + " " + s + "px -apple-system, \"SF Arabic\", \"Geeza Pro\", system-ui, sans-serif"; s -= 2; } while (c.measureText(text).width > max && s > 18);
+  do { c.font = weight + " " + s + "px " + PF; s -= 2; } while (c.measureText(text).width > max && s > 18);
 }
 function drawSchedule(list, day, page, pages, logo){
   var W = 1080, H = 1350, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
@@ -2491,8 +2675,9 @@ function waMessage(server, groups){
 }
 
 function viewRequests(main){
-  main.innerHTML = '<h2>طلبات الأفلام والمسلسلات</h2><div class="small muted">العملاء يطلبونها من التطبيق. أرسل الجديد لمورد كل سيرفر بضغطة على واتساب. اللوحة تدوّر في مكتبة السيرفر كل 3 ساعات، ولما تلقى الطلب يصير «متوفر» ويوصل العميل تنبيه في التطبيق.</div>' +
-    '<button class="btn full" id="chk" style="margin-top:10px">🔍 دوّر في مكتبات السيرفرات الحين</button><div id="rq" class="stack" style="margin-top:12px"><div class="card muted">جاري التحميل…</div></div>';
+  main.innerHTML = hero("📩", "طلبات العملاء", "أفلام ومسلسلات طلبوها من التطبيق") +
+    help("أرسل الطلب الجديد لمورد السيرفر بضغطة على واتساب. اللوحة تدوّر في مكتبة السيرفر كل 3 ساعات، ولما تلقى الطلب يصير «متوفر» ويوصل العميل تنبيه في التطبيق.") +
+    '<div id="rq" class="stack">' + waiting("جاري التحميل…") + '</div><button class="btn full" id="chk" style="margin-top:14px">🔍 دوّر في مكتبات السيرفرات الحين</button>';
   document.getElementById("chk").onclick = function(){
     var b = this; b.disabled = true; b.textContent = "جاري البحث… (حتى دقيقة)";
     api("requests/check", "POST", {}).then(function(r){ toast(r.found ? "لقينا " + r.found + " طلب متوفر ✓" : "ما لقينا شي جديد في المكتبات"); fillRequests(); })
@@ -2514,26 +2699,23 @@ function fillRequests(){
       var groups = all[sid], fresh = groups.filter(function(g){ return g.status === "new"; });
       h += '<div class="card stack" data-sid="' + sid + '"><div class="row"><b style="flex:1">🖥️ ' + esc(srv.name) + '</b>' +
         (srv.whatsapp ? '<span class="small muted" dir="ltr">+' + esc(srv.whatsapp) + '</span>' : '<span class="chip off">بدون رقم مورد</span>') + '</div>';
-      if (fresh.length > 1) h += '<button class="btn full" data-a="wa">📲 أرسل كل الجديد في رسالة وحدة (' + fresh.length + ')</button><div class="small muted">الأفضل ترسل كل طلب لحاله من زره تحت، عشان تطلع صورته في واتساب.</div>';
+      if (fresh.length > 1) h += '<button class="btn full" data-a="wa">📲 أرسل كل الجديد في رسالة وحدة (' + fresh.length + ')</button><div class="small dim">إرسال كل طلب لحاله يطلع صورته في واتساب.</div>';
       if (!srv.whatsapp) h += '<div class="small muted">أضف رقم واتساب المورد من تبويب السيرفرات ← تعديل، عشان تنفتح محادثته على طول.</div>';
-      groups.forEach(function(g, i){
-        var st = REQ_STATUS[g.status] || ["", g.status];
+      var item = function(g, i){
+        var st = REQ_STATUS[g.status] || ["", g.status], open = g.status === "new" || g.status === "sent";
         var extra = [g.year, g.kind === "series" && g.seasons ? "المواسم " + g.seasons : "", g.lang === "dubbed" ? "مدبلج" : g.lang === "subtitled" ? "مترجم" : ""].filter(Boolean).join(" · ");
-        h += '<div class="cust" data-i="' + i + '"><div class="top row">' +
-          (g.poster ? '<img src="' + esc(g.poster) + '" alt="" style="width:44px;height:64px;object-fit:cover;border-radius:6px">' : '<span>' + (g.kind === "series" ? "📺" : "🎬") + '</span>') +
-          '<b class="nm" style="flex:1">' + esc(g.title) + (extra ? '<div class="small muted">' + esc(extra) + '</div>' : '') + '</b>' +
-          (g.ids.length > 1 ? '<span class="chip">طلبه ' + g.ids.length + '</span>' : '') + '<span class="chip ' + st[0] + '">' + st[1] + '</span></div>' +
-          '<div class="small muted">' + esc(g.customers.slice(0, 5).join("، ")) + (g.customers.length > 5 ? "…" : "") + ' · ' + ago(g.created) + '</div>' +
+        return '<div class="cust" data-i="' + i + '" style="background:var(--s2);border-radius:16px;padding:12px"><div class="top">' +
+          (g.poster ? '<img src="' + esc(g.poster) + '" alt="" style="width:52px;height:76px;object-fit:cover;border-radius:10px;flex:none">' : '<span class="av" style="background:' + (g.kind === "series" ? "#7A3FF2" : "#C24A05") + '">' + (g.kind === "series" ? "📺" : "🎬") + '</span>') +
+          '<div class="nm">' + esc(g.title) + (extra ? '<span>' + esc(extra) + '</span>' : '') + '</div><span class="chip ' + st[0] + '">' + st[1] + '</span></div>' +
+          '<div class="small muted">' + (g.ids.length > 1 ? '<b>طلبه ' + g.ids.length + ' عملاء</b> · ' : '') + esc(g.customers.slice(0, 5).join("، ")) + (g.customers.length > 5 ? "…" : "") + ' · ' + ago(g.created) + '</div>' +
           (g.found ? '<div class="small">موجود في السيرفر باسم: <b>' + esc(g.found) + '</b></div>' : '') +
           (g.status === "rejected" && g.reason ? '<div class="small">سبب الرفض: <b>' + esc(g.reason) + '</b></div>' : '') +
-          '<div class="row" style="margin-top:6px">' +
-          (g.status === "new" || g.status === "sent" ? '<button class="btn sm acc" data-s="wa1">📲 أرسل للمورد</button>' : '') +
-          (g.status === "new" ? '<button class="btn sm" data-s="sent">تم الإرسال</button>' : '') +
-          (g.status === "new" || g.status === "sent" ? '<button class="btn sm" data-s="available">صار متوفر</button><button class="btn sm" data-s="rejected">رفض</button>' : '') +
-          (g.status === "available" || g.status === "rejected" ? '<button class="btn sm" data-s="new">رجّعه جديد</button>' : '') +
-          '<button class="btn sm red" data-s="delete">حذف</button></div></div>';
-      });
-      h += '</div>';
+          '<div class="row">' + (open ? '<button class="btn sm acc" data-s="wa1" style="flex:1">📲 ' + (g.status === "sent" ? "أرسله مرة ثانية" : "أرسل للمورد") + '</button><button class="btn sm" data-s="available">صار متوفر</button>' : '<button class="btn sm" data-s="new" style="flex:1">رجّعه جديد</button>') +
+          '<button class="btn sm" data-s="more" aria-label="خيارات الطلب">⋯</button></div></div>';
+      };
+      var live = [], done = [];
+      groups.forEach(function(g, i){ (g.status === "new" || g.status === "sent" ? live : done).push(item(g, i)); });
+      h += live.join("") + (done.length ? '<details class="fold"' + (live.length ? '' : ' open') + '><summary>المنتهية (' + done.length + ')</summary><div class="in stack">' + done.join("") + '</div></details>' : '') + '</div>';
       all[sid].srv = srv;
     });
     box.innerHTML = h;
@@ -2550,6 +2732,11 @@ function fillRequests(){
       card.querySelectorAll(".cust button[data-s]").forEach(function(b){
         b.onclick = function(){
           var g = groups[+b.closest(".cust").dataset.i], st = b.dataset.s;
+          if (st === "more"){ menuSheet(g.title, [g.status === "new" ? ["sent", "✅", "تم الإرسال", "أرسلته للمورد بنفسك"] : null, g.status === "new" || g.status === "sent" ? ["rejected", "🚫", "رفض", "العميل يشوف السبب في التطبيق"] : null, ["delete", "🗑️", "حذف الطلب"]], function(a){ act(g, a); }); return; }
+          act(g, st);
+        };
+      });
+      var act = function(g, st){
           if (st === "wa1"){
             sendRequest(srv, g);
             if (g.status === "new") api("requests/status", "POST", { ids: g.ids, status: "sent" }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
@@ -2558,31 +2745,35 @@ function fillRequests(){
           if (st === "rejected"){ rejectRequest(g); return; }
           if (st === "delete" && !confirm("حذف طلب «" + g.title + "»؟")) return;
           api("requests/status", "POST", { ids: g.ids, status: st }).then(function(){ fillRequests(); load(); }).catch(function(e){ toast(e.message); });
-        };
-      });
+      };
     });
   }).catch(function(e){ var b = document.getElementById("rq"); if (b) b.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
 }
 
 // ------------------------------------------------------------ customers
 function viewCustomers(main){
-  var cs = S.data.customers, active = 0, off = 0;
-  cs.forEach(function(c){ var s = statusOf(c).k; if (s === "off") off++; else active++; });
+  var n = { "": S.data.customers.length, ok: 0, soon: 0, off: 0 };
+  S.data.customers.forEach(function(c){ n[statusOf(c).k]++; });
+  var kinds = [["", "الكل", "#2F6BFF", ""], ["ok", "فعّال", "#0B8A50", ""], ["soon", "ينتهي قريباً", "#FFB340", "#2A1700"], ["off", "منتهي أو موقوف", "#C62F48", ""]];
   main.innerHTML =
-    '<div class="stats"><div class="stat"><b>' + cs.length + '</b><span class="small muted">الكل</span></div>' +
-    '<div class="stat g"><b>' + active + '</b><span class="small muted">فعّال</span></div>' +
-    '<div class="stat r"><b>' + off + '</b><span class="small muted">موقوف/منتهي</span></div></div>' +
-    '<div class="stack" style="margin-top:14px"><input id="q" placeholder="ابحث بالاسم أو اسم المستخدم" value="' + esc(S.q) + '">' +
-    '<div class="grid2"><select id="fs"><option value="">كل السيرفرات</option>' + S.data.servers.map(function(s){
-      return '<option value="' + s.id + '"' + (String(s.id) === S.server ? " selected" : "") + '>' + esc(s.name) + ' (' + s.count + ')</option>'; }).join("") +
-    '</select><select id="fst"><option value="">كل الحالات</option><option value="ok"' + (S.status==="ok"?" selected":"") + '>فعّال</option>' +
-    '<option value="soon"' + (S.status==="soon"?" selected":"") + '>ينتهي قريباً</option><option value="off"' + (S.status==="off"?" selected":"") + '>موقوف/منتهي</option></select></div></div>' +
+    '<div class="row" style="flex-wrap:nowrap;margin-bottom:12px"><input id="q" type="search" placeholder="ابحث بالاسم أو المستخدم" value="' + esc(S.q) + '" style="flex:1"><button class="btn acc" data-go="add" style="white-space:nowrap">➕ جديد</button></div>' +
+    '<div class="pills" id="fst">' + kinds.map(function(k){ return '<button class="pill' + (S.status === k[0] ? " on" : "") + '" data-f="' + k[0] + '" style="--k:' + k[2] + (k[3] ? ";--ki:" + k[3] : "") + '">' + k[1] + '<b>' + n[k[0]] + '</b></button>'; }).join("") + '</div>' +
+    (S.data.servers.length > 1 ? '<select id="fs" aria-label="السيرفر"><option value="">كل السيرفرات</option>' + S.data.servers.map(function(s){
+      return '<option value="' + s.id + '"' + (String(s.id) === S.server ? " selected" : "") + '>' + esc(s.name) + ' (' + s.count + ')</option>'; }).join("") + '</select>' : '') +
     '<div id="list" class="stack" style="margin-top:14px"></div>';
-  var q = document.getElementById("q");
+  wireGo(main);
+  var q = document.getElementById("q"), fs = document.getElementById("fs");
   q.oninput = function(){ S.q = q.value; drawList(); };
-  document.getElementById("fs").onchange = function(e){ S.server = e.target.value; drawList(); };
-  document.getElementById("fst").onchange = function(e){ S.status = e.target.value; drawList(); };
+  if (fs) fs.onchange = function(){ S.server = fs.value; drawList(); }; else S.server = "";
+  main.querySelectorAll("#fst button").forEach(function(b){ b.onclick = function(){ S.status = b.dataset.f; main.querySelectorAll("#fst button").forEach(function(x){ x.classList.toggle("on", x === b); }); drawList(); }; });
   drawList();
+}
+// A short menu from the foot of the screen: [key, emoji, name, note].
+function menuSheet(title, items, done){
+  sheet('<h2>' + esc(title) + '</h2><div class="lst">' + items.filter(Boolean).map(function(m){ return '<button class="li" data-m="' + m[0] + '"' + (/^del/.test(m[0]) ? ' style="color:var(--red)"' : '') + '><i>' + m[1] + '</i><div>' + m[2] + (m[3] ? '<small>' + m[3] + '</small>' : '') + '</div></button>'; }).join("") + '</div><button class="btn full" id="mx" style="margin-top:12px">إغلاق</button>', function(sh, close){
+    sh.querySelector("#mx").onclick = close;
+    sh.querySelectorAll("[data-m]").forEach(function(b){ b.onclick = function(){ close(); done(b.dataset.m); }; });
+  });
 }
 
 // ------------------------------------------------------------ period, devices, connection quality
@@ -2599,21 +2790,17 @@ function qualityOf(c){
   return worst;
 }
 function lineInfoHtml(c){
-  var bits = [];
-  if (c.server_created) bits.push("📅 من " + esc(c.server_created));
-  var left = daysLeft(c);
-  if (left !== null) bits.push(left >= 0 ? "باقي " + left + " يوم" : "انتهى قبل " + (-left) + " يوم");
-  else if (c.server_exp === "never") bits.push("بدون انتهاء");
-  var devs = devicesOf(c);
-  var cons = c.max_cons != null ? "📱 " + (c.active_cons != null ? c.active_cons : "?") + " شغّال من " + c.max_cons : "";
-  if (cons) bits.push(cons);
-  if (devs.length) bits.push(devs.length + " جهاز بالتطبيق");
-  var q = qualityOf(c);
-  var full = c.max_cons != null && devs.filter(function(d){ return Date.now() - d.last_seen < 15 * 60000; }).length > c.max_cons;
-  return '<div class="kv small">' + bits.map(function(b){ return '<span>' + b + '</span>'; }).join("") +
-    (c.trial ? '<span class="chip soon">تجريبي</span>' : '') +
-    (q ? '<span class="chip ' + QUALITY[q][0] + '">📶 الاتصال ' + QUALITY[q][1] + '</span>' : '') +
-    (full ? '<span class="chip off">⚠ أجهزة أكثر من المسموح</span>' : '') + '</div>';
+  var bits = [], devs = devicesOf(c), q = qualityOf(c), link = linkedOf(c);
+  if (c.max_cons != null) bits.push('<span class="chip">📱 ' + (c.active_cons != null ? c.active_cons : "?") + ' شغّال من ' + c.max_cons + '</span>');
+  if (devs.length) bits.push('<span class="chip">' + devs.length + ' جهاز بالتطبيق</span>');
+  if (c.max_cons != null && devs.filter(function(d){ return Date.now() - d.last_seen < 15 * 60000; }).length > c.max_cons) bits.push('<span class="chip off">⚠ أجهزة أكثر من المسموح</span>');
+  if (c.trial) bits.push('<span class="chip soon">تجريبي</span>');
+  if (q) bits.push('<span class="chip ' + QUALITY[q][0] + '">📶 الاتصال ' + QUALITY[q][1] + '</span>');
+  if (link) bits.push('<span class="chip">🔗 مربوط بـ ' + esc(link.name || link.username) + ' · ' + esc(serverName(link.server_id)) + '</span>');
+  if (c.ref_code) bits.push('<span class="chip">🎁 <code>' + esc(c.ref_code) + '</code></span>');
+  if (c.balance) bits.push('<span class="chip ok">رصيد ' + c.balance + ' ريال</span>');
+  bits.push('<span class="chip">🕘 ' + ago(c.last_login) + '</span>');
+  return '<div class="row" style="gap:6px">' + bits.join("") + '</div>';
 }
 function devicesSheet(c){
   var draw = function(sh){
@@ -2687,32 +2874,29 @@ function drawList(){
   }
   if (!rows.length){ list.innerHTML = '<div class="card muted">' + (S.data.customers.length ? 'ما فيه عملاء بهذا البحث.' : 'ما دخل أي عميل بعد. أي خط تسويه في لوحة الريسيلر، يدخل فيه العميل باليوزر والرمز وينضاف هنا تلقائياً.') + '</div>'; return; }
   var shown = rows.slice(0, 300);
-  list.innerHTML = shown.map(function(c){
-    var st = statusOf(c);
-    return '<div class="card cust" data-id="' + c.id + '"><div class="top"><div class="nm">' + esc(c.name || c.username) + '</div>' +
-      '<span class="chip ' + st.k + '">' + st.t + '</span></div>' +
-      '<div class="kv"><span>المستخدم: <code>' + esc(c.username) + '</code></span><span>🖥️ ' + esc(serverName(c.server_id)) + '</span>' +
-      (expOf(c) ? '<span>ينتهي: ' + esc(expOf(c)) + '</span>' : '') + '<span class="dim">' + ago(c.last_login) + '</span></div>' +
-      (c.ref_code ? '<div class="small">🎁 كود الإحالة: <code dir="ltr">' + esc(c.ref_code) + '</code>' + (c.balance ? ' · الرصيد: <b>' + c.balance + ' ريال</b>' : '') + '</div>' : '') +
-      lineInfoHtml(c) +
-      (linkedOf(c) ? '<div class="small">🔗 مربوط بـ <b>' + esc(linkedOf(c).name || linkedOf(c).username) + '</b> · ' + esc(serverName(linkedOf(c).server_id)) + '</div>' : '') +
-      (c.note ? '<div class="small muted">' + esc(c.note) + '</div>' : '') +
-      '<div class="row"><button class="btn sm acc" data-a="copy">📋 نسخ البيانات</button><button class="btn sm" data-a="dev">📱 الأجهزة</button><button class="btn sm" data-a="link">🔗 ربط</button><button class="btn sm" data-a="msg">إرسال</button><button class="btn sm" data-a="edit">تعديل</button>' +
-      '<button class="btn sm" data-a="toggle">' + (c.enabled ? "إيقاف" : "تفعيل") + '</button><button class="btn sm red" data-a="del">حذف</button></div></div>';
+  list.innerHTML = '<div class="small dim">' + rows.length + ' عميل</div>' + shown.map(function(c){
+    var st = statusOf(c), e = expOf(c), left = daysLeft(c), who = c.name || c.username;
+    return '<div class="card cust k-' + st.k + '" data-id="' + c.id + '"><div class="top"><div class="av">' + esc(who.trim().charAt(0).toUpperCase()) + '</div><div class="nm">' + esc(who) + '<span>' + esc(serverName(c.server_id)) + ' · <bdi>' + esc(c.username) + '</bdi></span></div>' +
+      '<span class="chip ' + st.k + '">' + (st.k === "soon" ? "ينتهي قريباً" : st.t) + '</span></div>' +
+      '<div class="left"><span>' + (e ? "ينتهي " + esc(e) : c.server_exp === "never" ? "اشتراك بدون انتهاء" : "بدون تاريخ انتهاء") + '</span>' + (left === null ? '' : '<b>' + (left > 0 ? "باقي " + left + " يوم" : left === 0 ? "ينتهي اليوم" : "انتهى قبل " + (-left) + " يوم") + '</b>') + '</div>' +
+      lineInfoHtml(c) + (c.note ? '<div class="small muted">📝 ' + esc(c.note) + '</div>' : '') +
+      '<div class="acts"><button class="btn sm acc" data-a="copy">📋 نسخ البيانات</button><button class="btn sm" data-a="msg">إرسال</button><button class="btn sm" data-a="more" aria-label="خيارات العميل">⋯</button></div></div>';
   }).join("") + (rows.length > shown.length ? '<div class="small muted">يظهر أول 300 من ' + rows.length + '. استخدم البحث.</div>' : '');
   list.querySelectorAll(".cust button").forEach(function(b){
-    b.onclick = function(){
-      var id = +b.closest(".cust").dataset.id, c = S.data.customers.find(function(x){ return x.id === id; });
-      var a = b.dataset.a;
-      if (a === "edit") customerSheet(c);
-      if (a === "dev") devicesSheet(c);
-      if (a === "link") linkSheet(c);
-      if (a === "msg") sendToCustomer(c);
-      if (a === "copy") copyCustomer(c, b);
-      if (a === "toggle") api("customers/" + id, "PUT", Object.assign({}, c, { enabled: !c.enabled })).then(function(){ toast(c.enabled ? "تم الإيقاف" : "تم التفعيل"); return load(); }).catch(function(e){ toast(e.message); });
-      if (a === "del" && confirm("حذف " + (c.name || c.username) + "؟\n\nلو دخل التطبيق مرة ثانية ينضاف من جديد. لمنعه استخدم «إيقاف» بدل الحذف.")) api("customers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
-    };
+    b.onclick = function(){ var id = +b.closest(".cust").dataset.id; customerAction(S.data.customers.find(function(x){ return x.id === id; }), b.dataset.a, b); };
   });
+}
+function customerAction(c, a, b){
+  var id = c.id;
+  if (a === "more") menuSheet(c.name || c.username, [["edit", "✏️", "تعديل", "الاسم وكلمة المرور والانتهاء"], ["dev", "📱", "الأجهزة", "جودة الاتصال وآخر ظهور"], ["link", "🔗", "ربط بخط ثاني", "الصورة من خط والتعليق من خط"],
+    ["toggle", c.enabled ? "⏸️" : "▶️", c.enabled ? "إيقاف الاشتراك" : "تفعيل الاشتراك"], ["del", "🗑️", "حذف العميل"]], function(k){ customerAction(c, k); });
+  if (a === "edit") customerSheet(c);
+  if (a === "dev") devicesSheet(c);
+  if (a === "link") linkSheet(c);
+  if (a === "msg") sendToCustomer(c);
+  if (a === "copy") copyCustomer(c, b);
+  if (a === "toggle") api("customers/" + id, "PUT", Object.assign({}, c, { enabled: !c.enabled })).then(function(){ toast(c.enabled ? "تم الإيقاف" : "تم التفعيل"); return load(); }).catch(function(e){ toast(e.message); });
+  if (a === "del" && confirm("حذف " + (c.name || c.username) + "؟\n\nلو دخل التطبيق مرة ثانية ينضاف من جديد. لمنعه استخدم «إيقاف» بدل الحذف.")) api("customers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
 }
 
 /** The referral rewards: the waiting ones with their two choices, then the last given. */
@@ -2853,16 +3037,18 @@ function customerSheet(c){
 
 // ------------------------------------------------------------ add
 function viewAdd(main){
-  main.innerHTML =
-    '<h2>إضافة جماعية</h2><div class="card stack">' +
+  var many = S.many ? 1 : 0;
+  main.innerHTML = hero("➕", "عميل جديد", "واحد، أو مجموعة دفعة وحدة") +
+    '<div class="seg" id="am"><button data-m="0" class="' + (many ? "" : "on") + '">عميل واحد</button><button data-m="1" class="' + (many ? "on" : "") + '">إضافة جماعية</button></div>' +
+    '<div class="card" id="one"' + (many ? ' hidden' : '') + '>' + customerForm(null) + '<div id="oe" style="margin-top:10px"></div><button class="btn acc full" id="ogo" style="margin-top:12px">إضافة العميل</button></div>' +
+    '<div class="card stack" id="lot"' + (many ? '' : ' hidden') + '>' +
     '<div class="small muted">سطر لكل عميل. الصق رابط الخط كامل (get.php أو m3u فيه username و password) وينضاف السيرفر تلقائياً، ' +
     'أو اكتب <code dir="ltr">user pass</code> واختر السيرفر تحت. تقدر تكتب اسم العميل بعدها في نفس السطر.</div>' +
     '<textarea id="bulk" dir="ltr" placeholder="http://server.com:8080/get.php?username=ali&amp;password=123&amp;type=m3u_plus Ali&#10;ahmed 4567 Ahmed"></textarea>' +
     '<div class="grid2"><div><label>السيرفر للأسطر اللي بدون رابط</label><select id="bs">' + serverOptions(null, "— بدون —") + '</select></div>' +
     '<div><label>ينتهي في (اختياري، للكل)</label><input id="bx" type="date" dir="ltr"></div></div>' +
-    '<div id="br"></div><button class="btn acc full" id="bgo">إضافة الكل</button></div>' +
-    '<h2>عميل واحد</h2><div class="card" id="one">' + customerForm(null) +
-    '<div id="oe" style="margin-top:10px"></div><button class="btn acc full" id="ogo" style="margin-top:12px">إضافة العميل</button></div>';
+    '<div id="br"></div><button class="btn acc full" id="bgo">إضافة الكل</button></div>';
+  main.querySelectorAll("#am button").forEach(function(b){ b.onclick = function(){ S.many = b.dataset.m === "1"; document.getElementById("one").hidden = S.many; document.getElementById("lot").hidden = !S.many; main.querySelectorAll("#am button").forEach(function(x){ x.classList.toggle("on", x === b); }); }; });
   document.getElementById("bgo").onclick = function(){
     var b = this, r = document.getElementById("br");
     b.disabled = true;
@@ -2886,15 +3072,15 @@ function viewAdd(main){
     var one = document.getElementById("one"), c = readForm(one);
     api("customers", "POST", c).then(function(j){
       toast("انضاف العميل");
-      return load().then(function(){ S.tab = "customers"; S.q = j.customer.username; render(); });
+      return load().then(function(){ S.q = j.customer.username; S.status = S.server = ""; go("customers"); });
     }).catch(function(e){ document.getElementById("oe").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   };
 }
 
 // ------------------------------------------------------------ servers
 function viewServers(main){
-  main.innerHTML = '<h2>السيرفرات</h2><div class="small muted">أضف رابط كل سيرفر عندك (مثل http://server.com:8080). العميل الجديد يكتب اليوزر والرمز فقط، والتطبيق يجرّبها على هذه السيرفرات ويضيفه هنا تلقائياً. ولو المزوّد غيّر الرابط، عدّله هنا مرة وحدة.</div>' +
-    '<div class="stack" style="margin-top:12px">' + (S.data.servers.length ? S.data.servers.map(function(s){
+  main.innerHTML = hero("🖥️", "السيرفرات", S.data.servers.length + " سيرفر، وعملاؤهم") + help('أضف رابط كل سيرفر عندك (مثل http://server.com:8080). العميل الجديد يكتب اليوزر والرمز فقط، والتطبيق يجرّبها على هذه السيرفرات ويضيفه هنا تلقائياً. ولو المزوّد غيّر الرابط، عدّله هنا مرة وحدة.') +
+    '<div class="stack">' + (S.data.servers.length ? S.data.servers.map(function(s){
       return '<div class="card" data-id="' + s.id + '"><div class="top row"><b style="flex:1">' + esc(s.name) + '</b><span class="chip">' + s.count + ' عميل</span></div>' +
         '<div class="kv" style="margin:6px 0 10px"><code>' + esc(s.url) + '</code></div>' +
         (s.whatsapp ? '<div class="small muted" style="margin-bottom:8px">📲 المورد: <span dir="ltr">+' + esc(s.whatsapp) + '</span></div>' : '') +
@@ -2907,7 +3093,7 @@ function viewServers(main){
   main.querySelectorAll(".card[data-id] button").forEach(function(b){
     b.onclick = function(){
       var id = +b.closest(".card").dataset.id, s = S.data.servers.find(function(x){ return x.id === id; });
-      if (b.dataset.a === "list"){ S.tab = "customers"; S.server = String(id); S.q = ""; render(); }
+      if (b.dataset.a === "list"){ S.server = String(id); S.q = S.status = ""; go("customers"); }
       if (b.dataset.a === "del" && confirm("حذف " + s.name + "؟")) api("servers/" + id, "DELETE", {}).then(function(){ toast("تم الحذف"); return load(); }).catch(function(e){ toast(e.message); });
       if (b.dataset.a === "edit") sheet('<h2 style="margin-top:0">تعديل السيرفر</h2><div class="stack"><div><label>الاسم</label><input name="name" value="' + esc(s.name) + '"></div>' +
         '<div><label>الرابط</label><input name="url" dir="ltr" value="' + esc(s.url) + '"></div>' +
@@ -2928,32 +3114,45 @@ function viewServers(main){
 }
 
 // ------------------------------------------------------------ settings
+// «المزيد»: the servers and every setting as a list.
+function viewMore(main){
+  var refs = (S.data.referrals || []).filter(function(r){ return r.status === "pending"; }).length, cr = (S.data.crashes || []).length;
+  var li = function(to, e, t, sub, k, n){ return '<button class="li" data-go="' + to + '"><i style="--k:' + k + '">' + e + '</i><div>' + t + (sub ? '<small>' + sub + '</small>' : '') + '</div>' + (n ? '<span class="n">' + n + '</span>' : '') + '</button>'; };
+  var se = function(k, n){ return li("settings/" + k, SECS[k][0], SECS[k][1], SECS[k][2], SECS[k][3], n); };
+  main.innerHTML = '<h2 style="margin-top:4px">الشغل</h2><div class="lst">' + li("servers", "🖥️", "السيرفرات", S.data.servers.length + " سيرفر", "#2F6BFF") + se("prices") + se("ref", refs) + li("unknown", "❓", "أعمال بدون دولة", "حدد دولة المسلسلات العربية الجديدة", "#7A3FF2") + '</div>' +
+    '<h2>التطبيق</h2><div class="lst">' + se("dl") + se("rel") + se("crash", cr) + '<a class="li" href="/admin/four"><i style="--k:#0B8A50">🏟️</i><div>ملعب الأربعة<small>القنوات الأربع والمعاينة</small></div></a></div>' +
+    '<h2>اللوحة</h2><div class="lst">' + se("mv") + se("pf") + '</div><button class="btn red full" id="out" style="margin-top:16px">تسجيل الخروج</button>';
+  wireGo(main);
+  document.getElementById("out").onclick = function(){ api("logout", "POST", {}).then(start).catch(start); };
+}
 function viewSettings(main){
-  main.innerHTML = '<h2>نقل البيانات من اللوحة القديمة</h2><div class="card stack" id="mv">' +
+  if (!S.sec) return viewMore(main);
+  main.innerHTML = hero(SECS[S.sec][0], SECS[S.sec][1], SECS[S.sec][2]) + '<section data-sec="mv"><div class="card stack" id="mv">' +
     '<div class="small muted">ينسخ السيرفرات والعملاء وربط الاشتراكات وكود Downloader من اللوحة القديمة لهذي اللوحة. ما يحذف ولا يغيّر شي موجود هنا، ولو ضغطته مرتين ما يكرر أحد. كلمة السر تستخدم مرة وحدة وما تنحفظ.</div>' +
     '<div><label>رابط اللوحة القديمة</label><input name="url" dir="ltr" value="https://raja-tv.ctcnvzw6kj.workers.dev"></div>' +
     '<div><label>كلمة سر أدمن اللوحة القديمة</label><input type="password" name="password"></div>' +
     '<div id="me"></div><button class="btn acc full" id="mgo">انقل البيانات</button></div>' +
-    '<h2>إصدارات التطبيق</h2><div class="card stack" id="rel"><div class="small muted">جاري التحميل…</div></div>' +
-    '<h2>🛠️ أعطال التطبيق</h2><div class="card stack"><div class="small muted">آخر مرات توقف فيها التطبيق عند العملاء، مع سببها (بدون أي بيانات حساب). صوّرها وأرسلها عشان تنحل.</div>' +
+    '</section><section data-sec="rel"><div class="card stack" id="rel"><div class="small muted">جاري التحميل…</div></div>' +
+    '</section><section data-sec="crash"><div class="card stack"><div class="small muted">آخر مرات توقف فيها التطبيق عند العملاء، مع سببها (بدون أي بيانات حساب). صوّرها وأرسلها عشان تنحل.</div>' +
     ((S.data.crashes || []).length ? (S.data.crashes || []).slice(0, 5).map(function(c){
       return '<div style="border-top:1px solid var(--line);padding-top:8px"><div class="small">' + esc(new Date(c.at).toLocaleString("ar-SA")) + ' · ' + esc(c.app) + ' · ' + esc(c.device) + '</div>' +
         '<pre dir="ltr" style="white-space:pre-wrap;font-size:11px;max-height:220px;overflow:auto;margin:6px 0 0">' + esc(c.text) + '</pre></div>';
     }).join("") : '<div class="small muted">ما فيه أعطال مسجلة.</div>') + '</div>' +
-    '<h2>أسعار الاشتراكات (ريال)</h2><div class="card stack" id="pr"><div class="small muted">تطلع في بوستر الأسعار بتبويب «دعاية». كل جمعة اختر الباقة اللي عليها العرض.</div>' +
+    '</section><section data-sec="prices"><div class="card stack" id="pr"><div class="small muted">تطلع في بوستر الأسعار بتبويب «دعاية». كل جمعة اختر الباقة اللي عليها العرض.</div>' +
     priceRow("سنة", "year", "offerYear") + priceRow("6 شهور", "half", "offerHalf") + priceRow("3 شهور", "quarter", "offerQuarter") +
     '<div><label>عرض الجمعة على</label><select name="offer"><option value="">بدون عرض</option><option value="year">سنة</option><option value="half">6 شهور</option><option value="quarter">3 شهور</option></select></div>' +
     '<div id="pre"></div><button class="btn acc full" id="pgo2">حفظ الأسعار</button></div>' +
-    '<h2>كود Downloader</h2><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
+    '</section><section data-sec="dl"><div class="card stack" id="dl"><div class="small muted">الكود اللي يكتبه العميل في تطبيق Downloader. يطلع في رسالة العميل. لو تركته فاضي، يطلع الرابط الكامل بداله.</div>' +
     '<input name="downloader_code" dir="ltr" inputmode="numeric" value="' + esc(S.data.downloader_code) + '"><div id="de"></div><button class="btn acc full" id="dgo">حفظ الكود</button></div>' +
-    '<h2>🎁 نظام الولاء (الإحالة)</h2><div class="card stack" id="ref"><div class="small muted">كل عميل له كود يطلع في رسالته. لو عميل جديد اشترك بكوده، صاحب الكود ياخذ نسبة من اشتراك الجديد، وأنت تختار: أيام مجانية (نسبة من مدة اشتراكه) أو رصيد بالريال (نسبة مما دفع). الأيام تنضاف في اللوحة، وجدّد خطه عند المزوّد بنفس المدة.</div>' +
-    '<div><label>النسبة %</label><input name="pct" type="number" min="1" max="100" dir="ltr" value="' + (S.data.ref_pct || 25) + '"></div><button class="btn acc full" id="rgo">حفظ النسبة</button>' +
-    '<div id="rl">' + refList() + '</div></div>' +
     '<h2>رابط تحميل التطبيق</h2><div class="card stack"><code dir="ltr" style="word-break:break-all">' + esc(S.data.download) + '</code>' +
     '<button class="btn" id="cp">نسخ الرابط</button></div>' +
-    '<h2>تغيير كلمة سر المدير</h2><div class="card stack" id="pf"><div><label>الحالية</label><input type="password" name="current"></div>' +
+    '</section><section data-sec="ref"><div class="card stack" id="ref"><div class="small muted">كل عميل له كود يطلع في رسالته. لو عميل جديد اشترك بكوده، صاحب الكود ياخذ نسبة من اشتراك الجديد، وأنت تختار: أيام مجانية (نسبة من مدة اشتراكه) أو رصيد بالريال (نسبة مما دفع). الأيام تنضاف في اللوحة، وجدّد خطه عند المزوّد بنفس المدة.</div>' +
+    '<div><label>النسبة %</label><input name="pct" type="number" min="1" max="100" dir="ltr" value="' + (S.data.ref_pct || 25) + '"></div><button class="btn acc full" id="rgo">حفظ النسبة</button>' +
+    '<div id="rl">' + refList() + '</div></div>' +
+    '</section><section data-sec="pf"><div class="card stack" id="pf"><div><label>الحالية</label><input type="password" name="current"></div>' +
     '<div><label>الجديدة (8 أحرف أو أكثر)</label><input type="password" name="next"></div><div id="pe"></div><button class="btn acc full" id="pgo">تغيير</button></div>' +
-    '<a href="/admin/four">إدارة ملعب الأربعة</a><h2>الجلسة</h2><button class="btn red full" id="out">تسجيل الخروج</button>';
+    '</section>';
+  main.querySelectorAll("section[data-sec]").forEach(function(x){ x.hidden = x.dataset.sec !== S.sec; });
   document.getElementById("cp").onclick = function(){ copy(S.data.download); };
   var P = S.data.prices || {};
   document.querySelectorAll("#pr input").forEach(function(i){ if (P[i.name] != null) i.value = P[i.name]; });
@@ -2991,11 +3190,10 @@ function viewSettings(main){
       .catch(function(e){ document.getElementById("de").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   };
   document.getElementById("pgo").onclick = function(){
-    api("password", "POST", readForm(document.getElementById("pf"))).then(function(){ toast("تغيّرت كلمة السر"); render(); })
+    api("password", "POST", readForm(document.getElementById("pf"))).then(function(){ toast("تغيّرت كلمة السر"); go("settings"); })
       .catch(function(e){ document.getElementById("pe").innerHTML = '<div class="err">' + esc(e.message) + '</div>'; });
   };
-  document.getElementById("out").onclick = function(){ api("logout", "POST", {}).then(start).catch(start); };
-  loadReleases();
+  if (S.sec === "rel") loadReleases();
 }
 
 // The versions the customers can be sent back to. A rollback rebuilds the old version with a new number,
@@ -3226,38 +3424,32 @@ function osDraw(cv, d, mark, img, scale){
 function osSave(){ return api("offer-studio", "POST", { designs: OS.designs, prices: OS.prices }); }
 function osLoad(){ return api("offer-studio").then(function(r){ OS.designs = r.designs || []; OS.prices = r.prices || {}; OS.images = r.images || []; OS.loaded = true; }); }
 function viewDiscountStudio(main){
-  if (!OS.loaded){ main.innerHTML = '<div class="card muted">جاري التحميل…</div>'; osLoad().then(function(){ viewDiscountStudio(main); }).catch(function(e){ main.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }); return; }
+  if (!OS.loaded){ main.innerHTML = waiting("جاري التحميل…"); osLoad().then(function(){ viewDiscountStudio(main); }).catch(function(e){ main.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }); return; }
   if (!OS.d){ try { OS.d = JSON.parse(localStorage.getItem("os_current") || "null"); } catch (e) {} OS.d = Object.assign(osNew(), OS.d || {}); }
   var d = OS.d, servers = osServers();
   main.style.minWidth = "0";
   if (!servers.some(function(s){ return s.id === d.server; })) d.server = servers.length ? servers[0].id : null;
   var opt = function(v, t, sel){ return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + '>' + esc(t) + '</option>'; };
-  main.innerHTML = '<h2>🎨 استوديو العروض والخصومات</h2><div class="small muted">36 خيارًا للتصميم (18 أصلي + 18 خيارًا بخلفيات نظيفة، بعضها مشترك). السعر بعد الخصم = السعر الأساسي للسيرفر × (1 − النسبة ÷ 100).</div>' +
-    '<div class="card stack" style="margin-top:10px"><b>الأسعار الأساسية لكل سيرفر</b><div class="small muted">سنة · 6 أشهر · 3 أشهر (فاضي = السيرفر ما عنده هالمدة). تنحفظ في اللوحة.</div>' +
-    (servers.length ? servers.map(function(s){ return '<div class="row" style="gap:6px;align-items:center"><span style="flex:1">' + esc(s.name) + '</span>' + OS_PLANS.map(function(p){ return '<input data-osp="' + s.id + ':' + p[0] + '" type="number" min="0" step="0.01" value="' + (s[p[0]] === "" ? "" : s[p[0]]) + '" placeholder="—" style="width:76px;text-align:center">'; }).join("") + '</div>'; }).join("") : '<div class="muted">أضف سيرفر من «السيرفرات» أولاً.</div>') +
-    '<button class="btn" id="osPricesSave">💾 حفظ الأسعار</button></div>' +
-    '<div class="card stack"><div class="row" style="gap:8px"><label style="flex:1">السيرفر<select id="osSrv">' + servers.map(function(s){ return opt(s.id, s.name, s.id === d.server); }).join("") + '</select></label>' +
+  var canvasCard = '<div class="card stack"><canvas id="osCv" style="display:block;width:100%;max-width:420px;max-height:56vh;object-fit:contain;height:auto;margin:auto;border-radius:16px"></canvas>' +
+    '<div id="osCalc" style="font-size:17px;font-weight:700;text-align:center"></div><button class="btn acc full" id="osPng">⬇️ تحميل PNG بدقة 4K</button></div>';
+  var step = function(t, open){ return '<details class="fold"' + (open ? ' open' : '') + '><summary>' + t + '</summary><div class="in stack">'; };
+  main.innerHTML = hero("🎨", "استوديو العروض", "عدّل تحت، والتصميم يتغير قدامك") + canvasCard + '<div style="height:12px"></div>' + step("1 · السيرفر والخصم", 1) + ('<div class="row" style="gap:8px"><label style="flex:1">السيرفر<select id="osSrv">' + servers.map(function(s){ return opt(s.id, s.name, s.id === d.server); }).join("") + '</select></label>' +
     '<label style="flex:1">المدة<select id="osPlan">' + OS_PLANS.map(function(p){ return opt(p[0], p[1], p[0] === d.plan); }).join("") + '</select></label></div>' +
     '<label>نسبة الخصم (1–88)<div class="row" style="gap:8px;align-items:center"><input id="osPctR" type="range" min="1" max="88" step="1" value="' + d.pct + '" style="flex:1"><input id="osPct" type="number" min="1" max="88" step="1" value="' + d.pct + '" style="width:76px;text-align:center"><b>%</b></div></label>' +
-    '<div id="osCalc" style="font-size:17px;font-weight:700"></div></div>' +
-    '<div class="card stack"><b>🎨 18 تصميمًا معتمدًا — إعلانات قابلة للتعديل</b><div class="small muted">اختر قالبًا معتمدًا ثم عدّل العنوان والخصم والسعر والألوان وصدّر الإعلان النهائي بصيغة PNG. تُحسب الأسعار من بيانات السيرفر تلقائيًا. تم استبدال الخلفيات ذات النصوص المدمجة بخلفيات نظيفة. جميع النصوص والأسعار تُرسم داخل التصميم نفسه دون شريط منفصل.</div><div id="osApproved" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div></div>' +
-    '<div class="card stack"><b>القالب</b><div id="osGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"></div></div>' +
-    '<div class="card stack"><b>النصوص والألوان</b>' +
+    '') + '</div></details>' + step("2 · اختر التصميم", 1) + ('<b>🎨 18 تصميمًا معتمدًا — إعلانات قابلة للتعديل</b><div class="small muted">اختر قالب، بعدها عدّل العنوان والخصم والألوان.</div><div id="osApproved" style="display:grid;grid-auto-flow:column;grid-auto-columns:150px;gap:10px;overflow-x:auto;padding-bottom:6px"></div>') + ('<b>القالب</b><div id="osGrid" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"></div>') + '</div></details>' + step("3 · النصوص والألوان والمقاس") + ('' +
     '<label>نوع الخط<select id="osFont">' + OS_FONTS.map(function(f){return opt(f[0],f[1],(d.font || "kufi") === f[0]);}).join("") + '</select></label>' +
     '<label>تأثير الخط<select id="osEffect">' + [["plain","عادي"],["gold","ذهبي معدني"],["silver","فضي معدني"]].map(function(f){return opt(f[0],f[1],d.effect === f[0]);}).join("") + '</select></label>' +
     '<label>العنوان<input id="osTitle" maxlength="70" value="' + esc(d.title) + '"></label><label>السطر الثاني<input id="osSub" maxlength="80" value="' + esc(d.sub) + '"></label>' +
     '<label>ملاحظة (اختياري، مثل مدة العرض)<input id="osNote" maxlength="80" value="' + esc(d.note) + '"></label><label>زر الدعوة<input id="osCta" maxlength="40" value="' + esc(d.cta) + '"></label>' +
     '<div class="row" style="gap:8px"><label style="flex:1">الخلفية<input type="color" id="osBg"></label><label style="flex:1">اللون المميز<input type="color" id="osA"></label><label style="flex:1">النص<input type="color" id="osI"></label></div>' +
     '<button class="btn" id="osColorsReset">↺ ألوان القالب الأصلية</button>' +
-    '<label>المقاس<select id="osSize">' + opt("story", "ستوري 1080×1920 (تيك توك، سناب، واتساب)", d.size === "story") + opt("post", "منشور 1080×1350", d.size === "post") + '</select></label></div>' +
-    '<div class="card stack"><b>الصورة</b><div class="small muted">ارفع صور لاعبين أو أعمال ترفيهية عندك حق استخدامها (ترخيص أو تصميمك). تنحفظ في اللوحة.</div>' +
+    '<label>المقاس<select id="osSize">' + opt("story", "ستوري 1080×1920 (تيك توك، سناب، واتساب)", d.size === "story") + opt("post", "منشور 1080×1350", d.size === "post") + '</select></label>') + '</div></details>' + step("4 · الصورة") + ('<div class="small muted">ارفع صور لاعبين أو أعمال ترفيهية عندك حق استخدامها (ترخيص أو تصميمك). تنحفظ في اللوحة.</div>' +
     '<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="osLic" style="width:22px;height:22px;flex:none;margin:0"> أقرّ أن لدي حق استخدام الصورة في الإعلان</label>' +
     '<div class="row" style="gap:6px"><select id="osKind" style="flex:1">' + opt("player", "صورة لاعب") + opt("show", "عمل ترفيهي") + '</select><button class="btn" id="osUp">📷 رفع صورة</button><input type="file" id="osFile" accept="image/*" style="display:none"></div>' +
-    '<div id="osImgs" class="row" style="gap:6px;flex-wrap:wrap"></div></div>' +
-    '<div class="card stack"><canvas id="osCv" style="display:block;width:100%;max-width:420px;max-height:65vh;object-fit:contain;height:auto;margin:auto;border-radius:10px;border:1px solid var(--line)"></canvas>' +
-    '<button class="btn acc full" id="osPng">⬇️ تحميل PNG بدقة 4K</button>' +
-    '<div class="row" style="gap:6px"><input id="osName" placeholder="اسم التصميم" style="flex:1"><button class="btn" id="osKeep">💾 حفظ التصميم</button></div>' +
-    '<div id="osSaved" class="stack"></div></div>';
+    '<div id="osImgs" class="row" style="gap:6px;flex-wrap:wrap"></div>') + '</div></details>' + step("5 · حفظ التصميم والتصاميم المحفوظة") + ('<div class="row" style="gap:6px"><input id="osName" placeholder="اسم التصميم" style="flex:1"><button class="btn" id="osKeep">💾 حفظ التصميم</button></div>' +
+    '<div id="osSaved" class="stack"></div>') + '</div></details>' + step("الأسعار الأساسية لكل سيرفر") + ('<div class="small muted">سنة · 6 أشهر · 3 أشهر (فاضي = السيرفر ما عنده هالمدة). تنحفظ في اللوحة.</div>' +
+    (servers.length ? servers.map(function(s){ return '<div class="row" style="gap:6px;align-items:center"><span style="flex:1">' + esc(s.name) + '</span>' + OS_PLANS.map(function(p){ return '<input data-osp="' + s.id + ':' + p[0] + '" type="number" min="0" step="0.01" value="' + (s[p[0]] === "" ? "" : s[p[0]]) + '" placeholder="—" style="width:76px;text-align:center">'; }).join("") + '</div>'; }).join("") : '<div class="muted">أضف سيرفر من «السيرفرات» أولاً.</div>') +
+    '<button class="btn" id="osPricesSave">💾 حفظ الأسعار</button>') + '</div></details>';
   var $ = function(id){ return document.getElementById(id); };
   var renderVersion = 0;
   var redraw = function(){
@@ -3272,11 +3464,11 @@ function viewDiscountStudio(main){
   OS_T.forEach(function(t, i){ var b = document.createElement("button"); b.className = "btn"; b.style.cssText = "min-height:64px;padding:6px;font-size:12px;background:" + t.bg + ";color:" + t.i + ";border:2px solid " + t.a;
     b.textContent = (i + 1) + ". " + t.n; b.onclick = function(){ d.tpl = i; d.approved = -1; d.bg = d.a = d.i = ""; redraw(); }; $("osGrid").appendChild(b); });
   OS_APPROVED_REFERENCES.forEach(function(ref, i){
-    var card = document.createElement("div"); card.style.cssText = "border:1px solid var(--line);border-radius:10px;padding:7px;text-align:center";
+    var card = document.createElement("div"); card.style.cssText = "background:var(--s1);border-radius:16px;padding:8px;text-align:center";
     var pic = document.createElement("img"); pic.src = ref.data; pic.alt = ref.name; pic.loading = "lazy"; pic.style.cssText = "width:100%;height:auto;border-radius:6px;display:block";
     var name = document.createElement("div"); name.textContent = ref.name; name.style.cssText = "font-weight:700;margin:7px 0";
     
-    var use = document.createElement("button"); use.className = "btn acc"; use.textContent = "اختيار القالب وتعديله";
+    var use = document.createElement("button"); use.className = "btn acc"; use.textContent = "اختيار";
     use.onclick = function(){ d.approved = i; d.img = ""; d.title = "عرض " + ref.name; $("osTitle").value = d.title; redraw(); toast("تم اختيار قالب معتمد — عدّل بياناته ثم صدّر الإعلان النهائي"); };
     card.appendChild(pic);card.appendChild(name);card.appendChild(use); $("osApproved").appendChild(card);
   });
