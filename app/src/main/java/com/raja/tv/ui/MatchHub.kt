@@ -84,7 +84,7 @@ private fun FourBoard() {
                         }
                     }
                 }
-                Column(Modifier.weight(1f).padding(8.dp), horizontalAlignment = Alignment.End) {
+                if (guide?.optString("table").orEmpty().isNotBlank()) Column(Modifier.weight(1f).padding(8.dp), horizontalAlignment = Alignment.End) {
                     if (guide?.optString("table").orEmpty().isNotBlank()) Text("ترتيب الفرق", style = head(15))
                     Text(guide?.optString("table").orEmpty(), color = Color.White)
                 }

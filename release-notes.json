@@ -1,10 +1,12 @@
 {
   "ar": [
-    "الضغط على المباراة يفتح قناتها حتى لو اسمها مكتوب بشكل مختلف في اشتراكك.",
-    "إذا كانت قناة المباراة غير معروفة، تطلع لك قنواتك الرياضية تختار منها، ونحفظ اختيارك."
+    "الضغط على المباراة يفتح قناتها، وإذا كانت غير معروفة تختارها من قنواتك الرياضية ونحفظ اختيارك.",
+    "صفحة المباريات مرتبة: المباشر، ثم القادمة، ثم المنتهية، والبطولات الكبيرة أول.",
+    "بحث جديد أسرع، وبنر المباراة بألوان الفريقين، وبلاطات القنوات بألوان شعاراتها."
   ],
   "en": [
-    "Pressing a match opens its channel however your subscription spells it.",
-    "When a match's channel isn't known, pick it from your sports channels; your choice is kept."
+    "Pressing a match opens its channel; when it isn't known, pick it from your sports channels and it is kept.",
+    "The matches page in order: live, coming up, finished, with the big competitions first.",
+    "A new, quicker search, a match banner in both teams' colours, and channel tiles in their logos' colours."
   ]
 }

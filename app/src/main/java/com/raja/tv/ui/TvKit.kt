@@ -472,7 +472,7 @@ private fun mainColor(b: android.graphics.Bitmap): Int {
     }
     val i = weight.indices.maxBy { weight[it] }
     if (seen == 0 || weight[i] < seen * 0.06f) return 0
-    return android.graphics.Color.HSVToColor(floatArrayOf(hue[i] / weight[i], 0.62f, 0.30f))
+    return android.graphics.Color.HSVToColor(floatArrayOf(hue[i] / weight[i], 0.60f, 0.23f))
 }
 
 /**
@@ -665,7 +665,7 @@ fun MatchColours(m: Panel.Fixture, modifier: Modifier = Modifier) {
                 moveTo(from + cut, 0f); lineTo(to + cut, 0f); lineTo(to - cut, size.height); lineTo(from - cut, size.height); close()
             }, c)
             // The home side stands next to the text.
-            slab(if (rtl) mid else cut, if (rtl) size.width - cut else mid, home)
+            slab(if (rtl) mid else 0f, if (rtl) size.width else mid, home)
             slab(if (rtl) -cut * 2 else mid, if (rtl) mid else size.width + cut * 2, away)
         },
         verticalAlignment = Alignment.CenterVertically
