@@ -10,7 +10,9 @@
 
 import { editFour, fourGuide, fourMedia } from "./four.js";
 import { FOUR_PAGE } from "./four-page.js";
+import { SAFE_PAGE } from "./safe-page.js";
 import { SAFE_PREVIEW_PAGE } from "./safe-preview.js";
+import { migrateSafe, validateSafe, safeKey } from "./safe.js";
 import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
 import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
@@ -39,6 +41,7 @@ export const typed = (s) => String(s || "")
   .replace(/[\s\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "");
 
 export function migrate(db) {
+  migrateSafe(db);
   db.all("CREATE TABLE IF NOT EXISTS four_tickets(token TEXT PRIMARY KEY, customer_id INTEGER NOT NULL, expires INTEGER NOT NULL)");
   db.all(`CREATE TABLE IF NOT EXISTS servers(
     id INTEGER PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL UNIQUE, created INTEGER)`);
@@ -328,11 +331,11 @@ export class PanelApp {
         const bytes = Uint8Array.from(atob(path === "/logo.webp" ? LOGO_WEBP_B64 : MARK_WEBP_B64), (c) => c.charCodeAt(0));
         return new Response(bytes, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
       }
-      // Owner-only RAJA Safe preview. No public lookup, database, VOD or customer-app changes.
-      if (path === "/admin/safe" && method === "GET") {
+      if ((path === "/admin/safe" || path === "/admin/safe-preview") && method === "GET") {
         if (!this.authed(request)) return Response.redirect(new URL("/admin", request.url), 302);
-        return new Response(SAFE_PREVIEW_PAGE, {headers: {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-frame-options":"DENY","referrer-policy":"no-referrer"}});
+        return new Response(path.endsWith("-preview") ? SAFE_PREVIEW_PAGE : SAFE_PAGE, {headers: {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-frame-options":"DENY","referrer-policy":"no-referrer"}});
       }
+      if (path === "/api/safe" && method === "POST") return await this.safeLookup(request);
       if (path === "/admin/four") return new Response(FOUR_PAGE, {headers: {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-frame-options":"DENY"}});
       if (path === "/api/four" && method === "POST") return await fourGuide(this, request, today());
       const media = path.match(/^\/api\/four\/media\/([0-3])\/([0-9a-f-]{36})\.(ts|m3u8)$/);
@@ -721,6 +724,29 @@ export class PanelApp {
       return fail(415, "json", "JSON only");
     }
 
+    if (route === "safe" && method === "GET") {
+      const servers = this.db.all("SELECT id,name FROM servers ORDER BY name");
+      const items = this.db.all("SELECT server_id,item_key,duration_ms,version,ranges,published,updated FROM safe_timelines ORDER BY updated DESC").map(r=>({...r,ranges:JSON.parse(r.ranges)}));
+      return json({ok:true,servers,items});
+    }
+    if (route === "safe" && method === "POST") {
+      let b;
+      try { b = validateSafe(await this.body(request)); } catch(e) { return fail(400,"invalid",e.message); }
+      const server = this.db.one("SELECT url FROM servers WHERE id = ?",b.server_id);
+      if (!server) return fail(404,"server","السيرفر غير موجود.");
+      this.db.all(`INSERT INTO safe_timelines(server_id,server_url,item_key,duration_ms,version,ranges,published,updated)
+        VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(server_id,item_key) DO UPDATE SET server_url=excluded.server_url,duration_ms=excluded.duration_ms,
+        version=excluded.version,ranges=excluded.ranges,published=excluded.published,updated=excluded.updated`,
+        b.server_id,server.url,b.key,b.duration_ms,b.version,JSON.stringify(b.ranges),b.published?1:0,Date.now());
+      return json({ok:true,published:b.published});
+    }
+    if (route === "safe" && method === "DELETE") {
+      const b = await this.body(request);
+      if (!Number.isSafeInteger(b.server_id) || !safeKey(b.key)) return fail(400,"invalid","معرّف غير صحيح.");
+      this.db.all("DELETE FROM safe_timelines WHERE server_id=? AND item_key=?",b.server_id,b.key);
+      return json({ok:true});
+    }
     if (route === "four") return await editFour(this, request, method);
     if (route === "logout" && method === "POST") {
       const t = cookieToken(request);
@@ -1355,6 +1381,23 @@ export class PanelApp {
     list.unshift({ at: Date.now(), app: str(b.app, 40), device: str(b.device, 80), text });
     this.setMeta("crashes", JSON.stringify(list.slice(0, 15)));
     return json({ ok: true });
+  }
+
+  /** A reviewed map for the signed-in customer's own server only. No links or credentials in response. */
+  async safeLookup(request) {
+    const ip = request.headers.get("cf-connecting-ip") || "local";
+    if (this.limited("safe:" + ip, 30)) return fail(429,"too_many","حاول لاحقاً.");
+    const b = await this.body(request);
+    const c = this.customerFor(b);
+    if (!c || !c.enabled || (c.expires && c.expires < today())) {
+      this.failed("safe:" + ip);
+      return fail(401,"auth","سجّل الدخول مرة ثانية.");
+    }
+    if (!safeKey(b.key)) return fail(400,"invalid","معرّف غير صحيح.");
+    const r = this.db.one(`SELECT t.duration_ms,t.version,t.ranges,t.updated FROM safe_timelines t JOIN servers s ON s.id=t.server_id
+      WHERE t.server_id=? AND t.item_key=? AND t.published=1 AND t.server_url=s.url`,c.server_id,b.key);
+    if (!r) return json({ok:true,supported:false});
+    return json({ok:true,supported:true,duration_ms:r.duration_ms,version:r.version,ranges:JSON.parse(r.ranges),updated:r.updated});
   }
 
   /** A customer asks for a film or a series from the app. */
