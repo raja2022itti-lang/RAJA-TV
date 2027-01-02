@@ -10,6 +10,7 @@
 
 import { editFour, fourGuide, fourMedia } from "./four.js";
 import { FOUR_PAGE } from "./four-page.js";
+import { SAFE_PREVIEW_PAGE } from "./safe-preview.js";
 import { PAGE } from "./page.js";
 import { SITE, ICON_PNG_B64 } from "./site.js";
 import { LOGO_WEBP_B64, MARK_WEBP_B64 } from "./brand.js";
@@ -326,6 +327,11 @@ export class PanelApp {
       if (path === "/logo.webp" || path === "/mark.webp") {
         const bytes = Uint8Array.from(atob(path === "/logo.webp" ? LOGO_WEBP_B64 : MARK_WEBP_B64), (c) => c.charCodeAt(0));
         return new Response(bytes, { headers: { "content-type": "image/webp", "cache-control": "public, max-age=86400" } });
+      }
+      // Owner-only RAJA Safe preview. No public lookup, database, VOD or customer-app changes.
+      if (path === "/admin/safe" && method === "GET") {
+        if (!this.authed(request)) return Response.redirect(new URL("/admin", request.url), 302);
+        return new Response(SAFE_PREVIEW_PAGE, {headers: {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-frame-options":"DENY","referrer-policy":"no-referrer"}});
       }
       if (path === "/admin/four") return new Response(FOUR_PAGE, {headers: {"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-frame-options":"DENY"}});
       if (path === "/api/four" && method === "POST") return await fourGuide(this, request, today());
