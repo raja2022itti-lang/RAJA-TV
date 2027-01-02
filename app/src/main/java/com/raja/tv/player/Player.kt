@@ -84,6 +84,9 @@ import com.raja.tv.ui.tvClick
 import com.raja.tv.ui.txt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CancellationException
+import androidx.media3.exoplayer.SeekParameters
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -271,6 +274,18 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     var duration by remember { mutableLongStateOf(0L) }
     var buffered by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(true) }
+    // RAJA Safe is VOD-only and opt-in. Once requested, never fall back to unfiltered playback
+    // on an unreviewed episode, a server error or a mismatched version.
+    var safeRequested by remember { mutableStateOf(false) }
+    var safeCover by remember { mutableStateOf(false) }
+    var safeReady by remember { mutableStateOf(false) }
+    var safeFailure by remember { mutableStateOf<String?>(null) }
+    var safeFrame by remember { mutableLongStateOf(0L) }
+    var safeManual by remember { mutableStateOf<Long?>(null) }
+    var safeResume by remember { mutableStateOf(true) }
+    var safeVolume by remember { mutableStateOf(1f) }
+    var safeSpeed by remember { mutableStateOf(1f) }
+    fun safeText(ar: String, en: String) = if (Lang.en) en else ar
     val rootFocus = remember { FocusRequester() }
 
     // What is on screen: a new value loads a new stream (the episode list growing around it does not).
@@ -335,6 +350,50 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         }
     }
 
+    fun blockSafe(message: String) {
+        safeCover = true
+        safeReady = false
+        safeFailure = message
+        player.playWhenReady = false
+        player.volume = 0f
+    }
+
+    fun toggleSafe() {
+        if (live) return
+        if (safeRequested) {
+            safeRequested = false
+            safeReady = false
+            safeFailure = null
+            safeManual = null
+            safeCover = false
+            player.volume = safeVolume
+            player.setPlaybackSpeed(safeSpeed)
+            player.setSeekParameters(SeekParameters.DEFAULT)
+            player.play()
+            show(safeText("المشاهدة الأصلية", "Original playback"))
+        } else {
+            safeVolume = player.volume
+            safeSpeed = player.playbackParameters.speed
+            player.setPlaybackSpeed(1f)
+            safeCover = true
+            safeReady = false
+            safeFailure = null
+            player.pause()
+            player.volume = 0f
+            safeRequested = true
+        }
+    }
+
+    fun safeSeek(target: Long) {
+        if (!safeRequested) { player.seekTo(target); return }
+        if (!safeReady || safeCover || safeFailure != null) return
+        safeResume = player.playWhenReady
+        safeCover = true
+        player.pause()
+        player.volume = 0f
+        safeManual = target
+    }
+
     fun switchTo(i: Int) {
         if (count == 0) return
         saveVod()
@@ -344,6 +403,14 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             // Another match: the commentary goes back to the channel's own.
             mixCh = null
         }
+        if (!live && safeRequested && n != index) {
+            safeCover = true
+            safeReady = false
+            safeFailure = null
+            safeManual = null
+            player.pause()
+            player.volume = 0f
+        }
         index = n
         nextIn = -1
         bannerOn = true
@@ -351,6 +418,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     }
 
     fun togglePlay() {
+        if (safeRequested && (!safeReady || safeCover || safeFailure != null)) return
         if (player.isPlaying) player.pause() else {
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
             player.play()
@@ -362,8 +430,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         val d = player.duration
         var t = player.currentPosition + ms
         t = if (d > 0 && d != C.TIME_UNSET) t.coerceIn(0L, (d - 1_000L).coerceAtLeast(0L)) else t.coerceAtLeast(0L)
-        player.seekTo(t)
-        position = t
+        if (safeRequested) safeSeek(t) else player.seekTo(t)
+        if (!safeRequested) position = t
         show(if (ms > 0) S.SeekForward.f(ms / 1000) else S.SeekBack.f(-ms / 1000))
         openPanel(Panel.CONTROLS)
     }
@@ -443,8 +511,94 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 show(S.ResumedAt.f(time(saved.positionMs)))
             }
             player.prepare()
-            player.playWhenReady = true
+            player.playWhenReady = !safeRequested
             openPanel(Panel.CONTROLS)
+        }
+    }
+
+    // Only a single stream is used: the map is small and the approved cuts are skipped locally.
+    // Start the skip one second early; remain covered and quiet until the new frame is decoded.
+    // This is an experimental safety aid, not frame-perfect censorship on all Android devices.
+    LaunchedEffect(currentKey, safeRequested) {
+        if (live || !safeRequested) return@LaunchedEffect
+        val entry = items.getOrNull(index) ?: return@LaunchedEffect
+        safeCover = true
+        safeReady = false
+        safeFailure = null
+        safeManual = null
+        player.pause()
+        player.volume = 0f
+        val map = try {
+            withTimeoutOrNull(20_000L) { com.raja.tv.data.Panel.safeTimeline(entry.key, entry.url) }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
+        if (map == null) {
+            blockSafe(safeText("هذه النسخة غير مراجعة أو تعذر تحميل توقيتها. اختر المشاهدة الأصلية من الإعدادات.", "No verified map for this version. Choose original playback in settings."))
+            return@LaunchedEffect
+        }
+        val prepared = withTimeoutOrNull(20_000L) {
+            while (player.currentMediaItem?.localConfiguration?.uri?.toString() != entry.url ||
+                player.playbackState != Player.STATE_READY || player.duration <= 0) delay(50)
+            true
+        } == true
+        if (safeFailure != null) return@LaunchedEffect
+        if (!prepared || !map.matchesDuration(player.duration) || !player.isCurrentMediaItemSeekable) {
+            blockSafe(safeText("مدة النسخة أو إمكانية التخطي غير مطابقة. أوقفت المشاهدة النقية.", "Version duration or seekability does not match. Filtered playback stopped."))
+            return@LaunchedEffect
+        }
+        player.setSeekParameters(SeekParameters.EXACT)
+        suspend fun jump(target: Long, resume: Boolean): Boolean {
+            if (target >= map.durationMs - 100L) {
+                // A forbidden tail: end here without ever reopening that tail.
+                Repo.clearResume(entry.key)
+                if (index + 1 < items.size) switchTo(index + 1) else onExit()
+                return false
+            }
+            safeCover = true
+            player.pause()
+            player.volume = 0f
+            val frame = safeFrame
+            player.seekTo(target)
+            val fresh = withTimeoutOrNull(7_000L) {
+                while (safeFrame <= frame || player.playbackState != Player.STATE_READY ||
+                    player.currentPosition < target - 80L) delay(40)
+                true
+            } == true
+            if (!fresh || safeFailure != null || !map.matchesDuration(player.duration) || map.skipTarget(player.currentPosition) != null) {
+                blockSafe(safeText("تعذر التحقق من التخطي؛ أوقفت المشاهدة النقية.", "Skip could not be verified. Filtered playback stopped."))
+                return false
+            }
+            safeCover = false
+            player.volume = safeVolume
+            player.playWhenReady = resume
+            return true
+        }
+        if (map.skipTarget(player.currentPosition) != null) {
+            if (!jump(map.allowedTarget(player.currentPosition), true)) return@LaunchedEffect
+        } else {
+            safeCover = false
+            player.volume = safeVolume
+            player.play()
+        }
+        safeReady = true
+        show(safeText("مشاهدة نقية تجريبية · " + map.version, "Reviewed filter · " + map.version))
+        while (true) {
+            if (safeFailure != null) return@LaunchedEffect
+            if (player.duration > 0 && !map.matchesDuration(player.duration)) {
+                blockSafe(safeText("تغيّرت مدة النسخة؛ أوقفت المشاهدة النقية.", "Duration changed. Filtered playback stopped."))
+                return@LaunchedEffect
+            }
+            val manual = safeManual
+            if (manual != null) {
+                safeManual = null
+                if (!jump(map.allowedTarget(manual), safeResume)) return@LaunchedEffect
+            } else {
+                val target = map.skipTarget(player.currentPosition)
+                if (target != null) {
+                    if (!jump(target, player.playWhenReady)) return@LaunchedEffect
+                    show(safeText("تم تخطي مشهد", "Scene skipped"))
+                }
+            }
+            delay(50)
         }
     }
 
@@ -542,6 +696,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
 
     DisposableEffect(Unit) {
         val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() { safeFrame++ }
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
                     Player.STATE_BUFFERING -> loading = true
@@ -565,6 +720,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (safeRequested) {
+                    blockSafe(safeText("تعذر تشغيل النسخة المنقاة. جرّب لاحقاً.", "Filtered playback failed. Try again later."))
+                    loading = false
+                    return
+                }
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
                     // Fell behind the live stream: back to live at once.
                     player.seekToDefaultPosition()
@@ -582,9 +742,11 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 scope.launch {
                     // Live: a little longer each time, so a line with one connection is free again before the retry.
                     delay(if (live) minOf(2_000L * retries, 8_000L) else if (retries <= 3) 1_500L else 5_000L)
-                    if (!live && at > 0) player.seekTo(at)
-                    player.prepare()
-                    player.playWhenReady = true
+                    if (!safeRequested) {
+                        if (!live && at > 0) player.seekTo(at)
+                        player.prepare()
+                        player.playWhenReady = true
+                    }
                 }
             }
         }
@@ -683,7 +845,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 openPanel(Panel.CONTROLS)
             }
             KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                player.play()
+                if (!safeRequested || (safeReady && !safeCover && safeFailure == null)) player.play()
                 openPanel(Panel.CONTROLS)
             }
             KeyEvent.KEYCODE_MEDIA_PAUSE -> {
@@ -699,7 +861,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
                 if (player.currentPosition > 10_000 || index == 0) {
-                    player.seekTo(0)
+                    if (safeRequested) safeSeek(0) else player.seekTo(0)
                     show(S.FromStartNote.t)
                     openPanel(Panel.CONTROLS)
                 } else switchTo(index - 1)
@@ -799,6 +961,12 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             } else Modifier.fillMaxSize()
         )
 
+        if (!live && safeRequested && (safeCover || safeFailure != null)) {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Text(safeFailure ?: safeText("جارٍ تجهيز المشاهدة النقية…", "Preparing filtered playback…"),
+                    style = txt(19, true), modifier = Modifier.padding(48.dp))
+            }
+        }
         if (live && rememberStartCover(player)) Box(Modifier.fillMaxSize().background(Color.Black))
         if (live && com.raja.tv.ui.ScheduleChannel.isIt(channels.getOrNull(index))) {
             com.raja.tv.ui.ScheduleBroadcast(Modifier.fillMaxSize())
@@ -924,6 +1092,9 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (panel == Panel.TRACKS) {
             TracksPanel(
                 player, live, aspect,
+                safeRequested = safeRequested,
+                safeInfo = if (!live) items.getOrNull(index)?.let { it.key + " · " + duration + " ms" } else null,
+                onSafe = { toggleSafe() },
                 upscale = PixelCleaner.upscaleOn(),
                 onUpscale = { on ->
                     val restart = PixelCleaner.chooseUpscale(context, player, on)
@@ -962,7 +1133,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 onMix = { openPanel(Panel.MIX) },
                 onSync = { openPanel(Panel.SYNC) },
                 onMixOff = { mixCh = null },
-                Modifier
+                modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
                     .width(420.dp),
@@ -1328,6 +1499,9 @@ private fun TracksPanel(
     onUpscale: (Boolean) -> Unit,
     cleanLevel: Int,
     onClean: (Int) -> Unit,
+    safeRequested: Boolean = false,
+    safeInfo: String? = null,
+    onSafe: () -> Unit = {},
     /** null: no commentary option; false: off; true: on. */
     mix: Boolean?,
     onMix: () -> Unit,
@@ -1342,8 +1516,16 @@ private fun TracksPanel(
     onDone: () -> Unit
 ) {
     val focus = rememberListFocus()
-    val opts = remember {
+    val opts = remember(safeRequested, safeInfo) {
         val out = ArrayList<Opt>()
+        if (!live) {
+            val title = if (Lang.en) "RAJA Safe (experimental)" else "مشاهدة نقية (تجريبية)"
+            val label = if (safeRequested) {
+                if (Lang.en) "Return to original" else "العودة للمشاهدة الأصلية"
+            } else if (Lang.en) "Enable reviewed filters" else "تفعيل التنقية المراجعة"
+            out += Opt(title, label, safeRequested) { onSafe() }
+            if (safeInfo != null) out += Opt(title, safeInfo, false) {}
+        }
         // «مباراة اليوم»: choose its picture and commentary again, and show or hide its clock.
         if (matchMode) {
             out += Opt(S.MatchSection.t, S.MatchChange.t, false) { onMatchChange() }
@@ -1405,12 +1587,14 @@ private fun TracksPanel(
             }
         }
         ASPECTS.forEachIndexed { i, a -> out += Opt(S.PictureSize.t, a.second.t, i == aspect) { onAspect(i) } }
+        if (!safeRequested) {
         out += Opt(S.UpscaleSection.t, S.UpscaleOff.t, !upscale) { onUpscale(false) }
         out += Opt(S.UpscaleSection.t, S.UpscaleOn.t, upscale) { onUpscale(true) }
         CleanLevel.values().forEach { l ->
             out += Opt(S.CleanSection.t, cleanName(l), l.id == cleanLevel) { onClean(l.id) }
         }
-        if (!live) {
+        }
+        if (!live && !safeRequested) {
             val speed = player.playbackParameters.speed
             SPEEDS.forEach { s ->
                 val label = if (s == 1f) S.NormalSpeed.t else "×${if (s % 1f == 0f) s.toInt().toString() else s.toString()}"

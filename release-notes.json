@@ -1,12 +1,4 @@
 {
-  "ar": [
-    "تسجيل الدخول صار أقوى: إذا ما رد السيرفر أول مرة يحاول التطبيق مرة ثانية لحاله.",
-    "يدخل حتى لو الراوتر ما يعرف عنوان الخدمة أو أعطى عنوان غلط.",
-    "رسالة الخطأ صارت توضح السبب: النت أو سيرفر الاشتراك."
-  ],
-  "en": [
-    "A sturdier sign-in: when the server doesn't answer at first, the app tries again by itself.",
-    "It signs in even when the router doesn't know the service's address, or gives a wrong one.",
-    "The error message now says what failed: the internet or the subscription's server."
-  ]
+  "ar": ["إضافة مشاهدة نقية (تجريبية) كخيار اختياري في إعدادات مشغل الأفلام والمسلسلات.", "تخطي المقاطع المحددة بعد اعتماد توقيت النسخة في اللوحة. لا تتوفر التنقية تلقائيًا لكل عمل.", "المشاهدة الأصلية تبقى الافتراضية. الوضع قيد الاختبار وليس ضمانًا لتنقية كل لقطة."],
+  "en": ["Optional experimental RAJA Safe mode for movies and episodes.", "Skips reviewed and approved scene ranges; not available automatically for every title.", "Original playback remains the default. Filtering is experimental, not guaranteed frame-perfect."]
 }

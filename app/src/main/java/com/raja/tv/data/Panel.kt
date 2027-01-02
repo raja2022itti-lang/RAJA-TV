@@ -325,6 +325,29 @@ object Panel {
         answer(code, result)
     }
 
+    /** The panel gives only manually approved timestamps scoped to this customer's server.
+     *  Missing, offline, alternate versions and any malformed maps are deliberately unsupported. */
+    suspend fun safeTimeline(key: String, videoUrl: String): com.raja.tv.player.SafeTimeline? = withContext(Dispatchers.IO) {
+        val account = Repo.store.account ?: return@withContext null
+        if (!account.panel || !account.isXtream) return@withContext null
+        val server = runCatching { java.net.URI(account.server) }.getOrNull() ?: return@withContext null
+        val media = runCatching { java.net.URI(videoUrl) }.getOrNull() ?: return@withContext null
+        fun port(uri: java.net.URI) = if (uri.port != -1) uri.port else if (uri.scheme == "https") 443 else 80
+        if (media.scheme !in listOf("http", "https") || !media.host.equals(server.host, true) || port(media) != port(server)) return@withContext null
+        // Do not apply movie/episode maps to another stream, local file or edited download.
+        val prefix = if (key.startsWith("ep:")) "series" else if (key.startsWith("movie:")) "movie" else return@withContext null
+        val parts = media.path.orEmpty().trim('/').split('/')
+        if (parts.size < 4 || parts[parts.size - 4] != prefix || parts.last().substringBeforeLast('.') != key.substringAfter(':')) return@withContext null
+        val (code, o) = post("/api/safe", creds().put("key", key))
+        if (code !in 200..299 || !o.optBoolean("ok") || !o.optBoolean("supported")) return@withContext null
+        val ranges = o.getJSONArray("ranges")
+        if (ranges.length() > 500) return@withContext null
+        com.raja.tv.player.SafeTimeline(o.getLong("duration_ms"), o.getString("version"), (0 until ranges.length()).map { i ->
+            val r = ranges.getJSONObject(i)
+            com.raja.tv.player.SafeRange(r.getLong("start_ms"), r.getLong("end_ms"))
+        })
+    }
+
     private fun creds(): JSONObject {
         val a = Repo.store.account ?: throw PanelDenied("سجّل الدخول.", "auth")
         return JSONObject().put("username", a.user).put("password", a.pass)
