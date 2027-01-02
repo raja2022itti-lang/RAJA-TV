@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SafeTimelineTest {
+    @Test fun liveNeverActivatesSafeEvenWithStaleOptIn() {
+        assertFalse(SafePlaybackPolicy.active(live = true, requested = false))
+        assertFalse(SafePlaybackPolicy.active(live = true, requested = true))
+        assertFalse(SafePlaybackPolicy.active(live = false, requested = false))
+        assertTrue(SafePlaybackPolicy.active(live = false, requested = true))
+    }
+    @Test fun staleLiveRetriesCannotRestartRecoveredOrChangedChannel() {
+        assertTrue(LiveRecoveryPolicy.shouldRetry(true, true, true))
+        assertFalse(LiveRecoveryPolicy.shouldRetry(false, true, true))
+        assertFalse(LiveRecoveryPolicy.shouldRetry(true, false, true))
+        assertFalse(LiveRecoveryPolicy.shouldRetry(true, true, false))
+    }
     @Test fun mergesAndPads() {
         val map = SafeTimeline(60_000L, "licensed test cut", listOf(SafeRange(10_000, 12_000), SafeRange(12_500, 14_000)))
         assertEquals(listOf(SafeRange(9_000, 14_300)), map.skips)

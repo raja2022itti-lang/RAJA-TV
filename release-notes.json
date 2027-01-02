@@ -1,4 +1,1 @@
-{
-  "ar": ["إضافة مشاهدة نقية (تجريبية) كخيار اختياري في إعدادات مشغل الأفلام والمسلسلات.", "تخطي المقاطع المحددة بعد اعتماد توقيت النسخة في اللوحة. لا تتوفر التنقية تلقائيًا لكل عمل.", "المشاهدة الأصلية تبقى الافتراضية. الوضع قيد الاختبار وليس ضمانًا لتنقية كل لقطة."],
-  "en": ["Optional experimental RAJA Safe mode for movies and episodes.", "Skips reviewed and approved scene ranges; not available automatically for every title.", "Original playback remains the default. Filtering is experimental, not guaranteed frame-perfect."]
-}
+{"ar":["عزل مشاهدة نقية تمامًا عن تشغيل البث المباشر.","منع محاولات إعادة الاتصال القديمة من إعادة تشغيل قناة استعادت البث أو قناة تم تغييرها.","مشاهدة نقية اختيارية للأفلام والمسلسلات المراجعة فقط."],"en":["Isolate RAJA Safe from live playback.","Prevent stale retries from restarting recovered or newly selected live streams.","RAJA Safe remains optional for reviewed VOD only."]}

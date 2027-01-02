@@ -26,3 +26,13 @@ class SafeTimeline(val durationMs: Long, val version: String, raw: List<SafeRang
         return skipTarget(target) ?: target
     }
 }
+
+/** Live streams always follow original playback, even if a stale opt-in flag is set. */
+internal object SafePlaybackPolicy {
+    fun active(live: Boolean, requested: Boolean): Boolean = !live && requested
+}
+
+/** Ignore stale live retry callbacks after recovery or changing channels. */
+internal object LiveRecoveryPolicy {
+    fun shouldRetry(sameItem: Boolean, sameError: Boolean, idle: Boolean): Boolean = sameItem && sameError && idle
+}

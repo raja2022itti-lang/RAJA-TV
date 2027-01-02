@@ -227,6 +227,11 @@ private val PLAYER_KEYS = setOf(
 
 @Composable
 fun PlayerScreen(play: Play, onExit: () -> Unit) {
+    androidx.compose.runtime.key(play is LivePlay) { PlayerScreenInternal(play, onExit) }
+}
+
+@Composable
+private fun PlayerScreenInternal(play: Play, onExit: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val live = play is LivePlay
@@ -285,6 +290,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     var safeResume by remember { mutableStateOf(true) }
     var safeVolume by remember { mutableStateOf(1f) }
     var safeSpeed by remember { mutableStateOf(1f) }
+    fun safeActive() = SafePlaybackPolicy.active(live, safeRequested)
     fun safeText(ar: String, en: String) = if (Lang.en) en else ar
     val rootFocus = remember { FocusRequester() }
 
@@ -351,6 +357,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     }
 
     fun blockSafe(message: String) {
+        if (!safeActive()) return
         safeCover = true
         safeReady = false
         safeFailure = message
@@ -385,7 +392,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     }
 
     fun safeSeek(target: Long) {
-        if (!safeRequested) { player.seekTo(target); return }
+        if (!safeActive()) { player.seekTo(target); return }
         if (!safeReady || safeCover || safeFailure != null) return
         safeResume = player.playWhenReady
         safeCover = true
@@ -403,7 +410,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             // Another match: the commentary goes back to the channel's own.
             mixCh = null
         }
-        if (!live && safeRequested && n != index) {
+        if (safeActive() && n != index) {
             safeCover = true
             safeReady = false
             safeFailure = null
@@ -418,7 +425,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     }
 
     fun togglePlay() {
-        if (safeRequested && (!safeReady || safeCover || safeFailure != null)) return
+        if (safeActive() && (!safeReady || safeCover || safeFailure != null)) return
         if (player.isPlaying) player.pause() else {
             if (player.playbackState == Player.STATE_IDLE) player.prepare()
             player.play()
@@ -430,8 +437,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         val d = player.duration
         var t = player.currentPosition + ms
         t = if (d > 0 && d != C.TIME_UNSET) t.coerceIn(0L, (d - 1_000L).coerceAtLeast(0L)) else t.coerceAtLeast(0L)
-        if (safeRequested) safeSeek(t) else player.seekTo(t)
-        if (!safeRequested) position = t
+        if (safeActive()) safeSeek(t) else player.seekTo(t)
+        if (!safeActive()) position = t
         show(if (ms > 0) S.SeekForward.f(ms / 1000) else S.SeekBack.f(-ms / 1000))
         openPanel(Panel.CONTROLS)
     }
@@ -511,7 +518,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 show(S.ResumedAt.f(time(saved.positionMs)))
             }
             player.prepare()
-            player.playWhenReady = !safeRequested
+            player.playWhenReady = !safeActive()
             openPanel(Panel.CONTROLS)
         }
     }
@@ -519,8 +526,8 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     // Only a single stream is used: the map is small and the approved cuts are skipped locally.
     // Start the skip one second early; remain covered and quiet until the new frame is decoded.
     // This is an experimental safety aid, not frame-perfect censorship on all Android devices.
-    LaunchedEffect(currentKey, safeRequested) {
-        if (live || !safeRequested) return@LaunchedEffect
+    if (!live) LaunchedEffect(currentKey, safeRequested) {
+        if (!safeActive()) return@LaunchedEffect
         val entry = items.getOrNull(index) ?: return@LaunchedEffect
         safeCover = true
         safeReady = false
@@ -624,7 +631,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     LaunchedEffect(loading, currentKey) {
         if (!live || !loading) return@LaunchedEffect
         delay(20_000)
-        if (loading) {
+        if (loading && player.playbackState == Player.STATE_BUFFERING && player.playerError == null) {
             val now = player.currentMediaItem ?: return@LaunchedEffect
             player.stop()
             player.setMediaItem(now)
@@ -695,12 +702,15 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
     }
 
     DisposableEffect(Unit) {
+        var liveRetry: kotlinx.coroutines.Job? = null
         val listener = object : Player.Listener {
-            override fun onRenderedFirstFrame() { safeFrame++ }
+            override fun onRenderedFirstFrame() { if (safeActive()) safeFrame++ }
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
                     Player.STATE_BUFFERING -> loading = true
                     Player.STATE_READY -> {
+                        // A recovered live stream must not be reopened by an earlier delayed retry.
+                        if (live) { liveRetry?.cancel(); liveRetry = null }
                         loading = false
                         status = null
                         retries = 0
@@ -720,13 +730,15 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                if (safeRequested) {
+                if (safeActive()) {
                     blockSafe(safeText("تعذر تشغيل النسخة المنقاة. جرّب لاحقاً.", "Filtered playback failed. Try again later."))
                     loading = false
                     return
                 }
                 if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
-                    // Fell behind the live stream: back to live at once.
+                    liveRetry?.cancel()
+                    liveRetry = null
+                    // The server removed this part of its live window; the remaining position is unavailable.
                     player.seekToDefaultPosition()
                     player.prepare()
                     return
@@ -739,13 +751,30 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 }
                 status = if (live && retries > 3) S.ChannelDown.t else S.Reconnecting.t
                 val at = player.currentPosition
-                scope.launch {
-                    // Live: a little longer each time, so a line with one connection is free again before the retry.
-                    delay(if (live) minOf(2_000L * retries, 8_000L) else if (retries <= 3) 1_500L else 5_000L)
-                    if (!safeRequested) {
-                        if (!live && at > 0) player.seekTo(at)
-                        player.prepare()
-                        player.playWhenReady = true
+                if (live) {
+                    // Only retry the same failed stream. A stale retry must not restart recovered
+                    // playback or a newly selected channel (which can repeat/skip live seconds).
+                    val failedItem = player.currentMediaItem
+                    liveRetry?.cancel()
+                    liveRetry = scope.launch {
+                        delay(minOf(2_000L * retries, 8_000L))
+                        if (LiveRecoveryPolicy.shouldRetry(
+                                sameItem = failedItem != null && player.currentMediaItem == failedItem,
+                                sameError = player.playerError === error,
+                                idle = player.playbackState == Player.STATE_IDLE
+                            )) {
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
+                    }
+                } else {
+                    scope.launch {
+                        delay(if (retries <= 3) 1_500L else 5_000L)
+                        if (!safeActive()) {
+                            if (at > 0) player.seekTo(at)
+                            player.prepare()
+                            player.playWhenReady = true
+                        }
                     }
                 }
             }
@@ -754,6 +783,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         PixelCleaner.onTrip = { show(S.CleanTripped.t) }
         PixelCleaner.onUpscaleTrip = { show(S.UpscaleTripped.t) }
         onDispose {
+            liveRetry?.cancel()
             PixelCleaner.onTrip = null
             PixelCleaner.onUpscaleTrip = null
             saveVod()
@@ -845,7 +875,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
                 openPanel(Panel.CONTROLS)
             }
             KeyEvent.KEYCODE_MEDIA_PLAY -> {
-                if (!safeRequested || (safeReady && !safeCover && safeFailure == null)) player.play()
+                if (!safeActive() || (safeReady && !safeCover && safeFailure == null)) player.play()
                 openPanel(Panel.CONTROLS)
             }
             KeyEvent.KEYCODE_MEDIA_PAUSE -> {
@@ -861,7 +891,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             }
             KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_CHANNEL_DOWN -> {
                 if (player.currentPosition > 10_000 || index == 0) {
-                    if (safeRequested) safeSeek(0) else player.seekTo(0)
+                    if (safeActive()) safeSeek(0) else player.seekTo(0)
                     show(S.FromStartNote.t)
                     openPanel(Panel.CONTROLS)
                 } else switchTo(index - 1)
@@ -961,7 +991,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
             } else Modifier.fillMaxSize()
         )
 
-        if (!live && safeRequested && (safeCover || safeFailure != null)) {
+        if (safeActive() && (safeCover || safeFailure != null)) {
             Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
                 Text(safeFailure ?: safeText("جارٍ تجهيز المشاهدة النقية…", "Preparing filtered playback…"),
                     style = txt(19, true), modifier = Modifier.padding(48.dp))
@@ -1092,7 +1122,7 @@ fun PlayerScreen(play: Play, onExit: () -> Unit) {
         if (panel == Panel.TRACKS) {
             TracksPanel(
                 player, live, aspect,
-                safeRequested = safeRequested,
+                safeRequested = safeActive(),
                 safeInfo = if (!live) items.getOrNull(index)?.let { it.key + " · " + duration + " ms" } else null,
                 onSafe = { toggleSafe() },
                 upscale = PixelCleaner.upscaleOn(),
